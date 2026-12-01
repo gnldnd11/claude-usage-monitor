@@ -279,20 +279,134 @@ function swingsOf(step) { return Math.round((workOf(step) || FIST_WORK) / TOK_PE
 // cannot be answered by jumping to the step that lifts it
 function nextStep(step) { return Math.min((step >= 1 ? step : 0) + 1, TOP_STEP); }
 
-// THE FOUR BANDS, which are the gate steps. The screen draws a band and not a step (four looks, not
-// five hundred), so this is the one place the two are tied together, and the rows a band opens are
-// the rows whose gate is at or below its first step.
+// THE FOUR BANDS, WHICH ARE THE GATE STEPS AND NOTHING ELSE SINCE 1.45.0. A band is a set of rows
+// the wall gives up: the rows whose gate is at or below its first step, and the four of them are
+// exactly the four sets the seam table has. It is NOT what the screen draws any more -- that is
+// TIERS below -- and the two were one thing for three releases, which is why this comment is long.
 //
 // THEY ARE 1.41.0'S FOUR, FIVE TIMES OVER (1.42.0): 1 / 10 / 35 / 70 became 1 / 50 / 175 / 350, and
 // the first band is the first step at either length because it is the step that replaces the fist.
 // That is what lets a stored record keep the key it paid for: `clean` multiplies its step by SUB,
 // so a reader who bought the idol open at step 70 of a hundred is at step 350 of five hundred with
-// the idol still open, and nothing about the wall changed under them
+// the idol still open, and nothing about the wall changed under them.
+//
+// AND THIS IS STILL WHAT `save` PROJECTS `pick` ONTO, which is the one reason these four may not be
+// renumbered or added to: a 1.41.0 window reads that field through its own `migrateStep` and its
+// own table has four rows in it. See `save`, which is the whole argument
 const BANDS = Object.freeze([1, 50, 175, 350]);
 function bandOf(step) {
   let b = 0;
   for (let i = 0; i < BANDS.length; i++) if (step >= BANDS[i]) b = i + 1;
   return b;
+}
+
+// --- the looks: TEN TOOLS OVER FIVE HUNDRED STEPS (1.45.0) --------------------------------------
+//
+// The screen draws a tool and not a step, so the five hundred rungs have to come down to a count
+// the eye can hold. UNTIL NOW THAT COUNT WAS THE GATE LADDER'S FOUR, and the reader's words for
+// what that bought were that the pick "ends at the glowing gold one": the fourth and last drawing
+// is fitted at step 350, which this reader's own throughput reaches on day 8 of 94, and the other
+// 86 days of climbing changed nothing in the claw. A ladder whose last 150 rungs all look the same
+// is a ladder with no top half.
+//
+// SO THE LOOK IS ITS OWN AXIS NOW. There are ten of them, the gates are still four, and the one
+// rule tying the two together is that A LOOK MAY NOT SPAN A GATE: every band's first step is also
+// a tier's first step (the load-time check below), so "the drawing changed" is never the answer to
+// "did the wall just open". The gates and the prices did not move for this -- not one figure in
+// the seam table, the ceiling, the price curve or the work curve is touched by it.
+//
+// WHERE THE TEN THRESHOLDS ARE, AND WHY THERE (days are this reader's own 1,054,575-credit climb,
+// which test/mine.test.js prints and the price curve's own note derives):
+//
+//   tier  step   credits spent   day   the gap before it
+//   1     1      5               0.00  -            the step that replaces the fist
+//   2     50     383             0.03  0.03         gate: the fever
+//   3     175    4,951           0.44  0.41         gate: the old coin
+//   4     290    33,989          3.03  2.59
+//   5     325    60,394          5.38  2.35
+//   6     350    90,963          8.11  2.72         gate: the crab idol
+//   7     430    336,352        29.98  21.87
+//   8     465    595,625        53.09  23.11
+//   9     485    825,569        73.59  20.50
+//   10    500    1,054,575      94.00  20.41        the top of the ladder
+//
+// THE SIX THRESHOLDS THAT ARE NOT GATES ARE CUT BY EQUAL SPEND, which is equal TIME: the price
+// curve is what a day of this reader's work buys, so a share of the total is a share of the climb.
+// 290 and 325 split the stretch between the coin and the idol into three even parts (2.59 / 2.35 /
+// 2.72 days), and 430 / 465 / 485 split everything above the idol into four (21.9 / 23.1 / 20.5 /
+// 20.4 days). Rounded to multiples of five, which is one rung of 1.41.0's ladder.
+//
+// WHY SIX BELOW THE TOP GATE AND FOUR ABOVE IT, and not the other way round. Below 350 the reader
+// is pressing the button every few minutes and a new tool every two and a half days is the pace
+// they are already feeling; above it a press is days apart, so the four thresholds there are what
+// the complaint was actually about -- 86 days that drew nothing now draw something every three
+// weeks. Spread evenly instead (ten thresholds at a tenth of the spend each) the first nine would
+// all land past step 360, which is the same defect upside down.
+//
+// AND NOTHING ABOUT A TIER IS STORED, which is why this change needs no migration at all. The look
+// is `tierOf(step)` read fresh on every view, the step is the stored thing, and the step is
+// untouched: a reader who had the fourth of four drawings at step 350 is at step 350 with the sixth
+// of ten, with the same keys, the same depth, the same money and the same place on the ladder.
+//
+// SO THE FOUR READINGS A STORED STEP CAN NEED ARE ALL DECIDED SOMEWHERE ELSE, and every one of
+// them lands on a drawing by the same single comparison:
+//
+//   a step between two thresholds   wears the threshold BELOW it, which is 490 of the 500 steps.
+//                                   The ladder is one way, so that is the last drawing the reader
+//                                   was handed and it is still the one they own
+//   a step from a shorter ladder    `clean` rescales it by the fraction of the climb and rounds UP
+//                                   (`rescaleStep`), so a 1.41.0 rung lands on a step at least as
+//                                   fast. The drawing follows the step and needs no rule of its own
+//   a step from a LONGER ladder     the same function divides instead, for the same reason
+//   a hand-edited step              `clean` holds it against the ladder the record NAMES and a
+//                                   figure past that reads as nothing at all, which is bare hands.
+//                                   There is nothing to forge about a drawing because there is no
+//                                   field for one
+//
+// THE ONE THING THAT WOULD HAVE NEEDED MIGRATING IS THE FIELD THAT IS NOT A TIER. `save` writes
+// `pick`, the four gate bands, for a 1.41.0 window to read, and it is still four: renumbering it
+// to ten would hand that window a figure its own four-row table cannot read. See `save`
+const TIERS = Object.freeze([1, 50, 175, 290, 325, 350, 430, 465, 485, 500]);
+
+// What each one is called. THE NAMES ARE PRODUCT STRINGS AND THEY ARE THE ONE THING ON THIS SCREEN
+// THE READER IS TOLD IN WORDS when a purchase changes the tool (`fitted` below, and the screen's
+// own notice). That is also what makes ten drawings honest where four were argued to be the limit:
+// games/mine/tools.js's rule is that a reader sees one pick at a time and so cannot RANK two
+// shades of one shape, and it is still true -- what ranks them is the name and the ordinal beside
+// it, and what the drawing has to do is only be a different drawing.
+//
+// THE SEVENTH IS NOT THE NAME THE READER SAID. They listed a well-known game's own alloy for the
+// step above diamond, and this extension does not take another product's names (CLAUDE.md, the
+// room themes keep the same rule). `Blacksteel` is the same thing said in plain words: a dark metal
+// above the gem, which is what that rung is for
+const TIER_NAMES = Object.freeze([
+  'Wood pick', 'Stone pick', 'Copper pick', 'Iron pick', 'Obsidian pick',
+  'Diamond pick', 'Blacksteel pick', 'Hellfire pick', 'Glacier pick', 'Cosmic pick'
+]);
+
+// WHICH OF THE TEN A STEP WEARS, 0 being bare hands. One comparison, the same shape bandOf has,
+// and it is the only reader of TIERS: the panel is sent the answer and never the table
+function tierOf(step) {
+  let t = 0;
+  for (let i = 0; i < TIERS.length; i++) if (step >= TIERS[i]) t = i + 1;
+  return t;
+}
+// ...and what it is called. '' for the fist, which has no name because it is not a tool
+function tierName(step) { const t = tierOf(step); return t ? TIER_NAMES[t - 1] : ''; }
+
+// DID THIS PURCHASE PUT A DIFFERENT TOOL IN THE CLAW? The host asks this and the screen is told the
+// answer, because a panel that worked it out off the step would be holding the threshold table --
+// which is the same rule that keeps the gate, the price and the depth on this side (games/README.md
+// section 2). Null for a step that wears the drawing it already had, which is 490 presses in 500.
+//
+// IT IS AN EVENT AND NOT A FIELD. Nothing about it is stored, for `sweep`'s own reason: a record
+// that kept the last one would celebrate it again after a reload. The handler holds it for exactly
+// one reply and the merge decides whether it happened at all (games/mine/meta.js)
+function fitted(before, after) {
+  const was = tierOf(before >= 1 ? before : FIST);
+  const now = tierOf(after >= 1 ? after : FIST);
+  if (now <= was) return null;
+  return { tier: now, name: TIER_NAMES[now - 1], step: after };
 }
 
 // --- the ceiling --------------------------------------------------------------------------------
@@ -381,8 +495,10 @@ const BUCKETS = 64;
 //   gate 50+  the row is in the rock for everybody and OUT OF REACH below that step. It is still
 //             drawn (`seamsAhead` sends it with `locked`), because a thing you can see and cannot
 //             take is the whole of what the next band is for
-//   BANDS     every gate is the first step of a band, so the four looks the screen draws are
-//             exactly the four sets of rows. The load-time check below refuses anything else
+//   BANDS     every gate is the first step of a band, so the four bands are exactly the four sets
+//             of rows. The load-time check below refuses anything else. They were also the four
+//             drawings until 1.45.0 and they are not any more (TIERS): what the two still share is
+//             that no DRAWING spans a gate, which is a check of its own
 //
 // AND A LOCKED ROW STILL CLEARS ITS NEIGHBOURS. The spacing rule (`seamAt`) reads the LAYOUT, which
 // is the same at every step, so an idol a first-step pick cannot lift still keeps the two cells
@@ -594,6 +710,26 @@ const CLAIM_CELLS = 256;
   }
   if (!free) throw new Error('mine: bare hands can take nothing out of the wall');
   if (!top) throw new Error('mine: the top band opens nothing the band below it cannot take');
+  // THE LOOKS ARE A LADDER TOO, and these are the four things a retune of TIERS can break without
+  // any figure in this file moving (1.45.0). They throw rather than only being tested for the
+  // reason every other rule here does: a table that said something else would ship a screen
+  // drawing a tool at a step it is not fitted at.
+  if (TIERS.length !== TIER_NAMES.length) throw new Error('mine: a look has no name, or a name no look');
+  for (const n of TIER_NAMES) if (!n || typeof n !== 'string') throw new Error('mine: a look has no name');
+  // the first look is the step that replaces the fist, at any ladder length: below it is the hand,
+  // and a first threshold above 1 would draw bare hands for steps that were paid for
+  if (TIERS[0] !== 1) throw new Error('mine: the first look is not the first step');
+  if (TIERS[TIERS.length - 1] > STEPS) throw new Error('mine: a look is past the end of the ladder');
+  for (let i = 1; i < TIERS.length; i++) {
+    if (TIERS[i] <= TIERS[i - 1]) throw new Error('mine: the looks are not a rising ladder');
+  }
+  // A LOOK MAY NOT SPAN A GATE, which is the one rule tying the two axes together. Every band's
+  // first step is a threshold, so the drawing changes ON the step the wall opens at and never a
+  // rung either side of it -- otherwise "the tool changed" would be the reader's cue for a gate
+  // that opened two presses ago, or has not opened yet
+  for (const g of BANDS) {
+    if (TIERS.indexOf(g) < 0) throw new Error('mine: band ' + g + ' is not a look boundary');
+  }
 })();
 
 // --- the record ---------------------------------------------------------------------------------
@@ -812,7 +948,10 @@ function depthOf(rec, tok) { return rec.anchorDepth + rec.bonus + cutOf(rec, tok
 // stays because every reader of the gate goes through it (the claim, the lookahead, the fold) and
 // one place is what makes them agree
 function stepOf(rec) { return hasPick(rec) ? rec.step : FIST; }
-// ...and which of the four looks that is. The screen draws a band, never a step
+// ...AND WHICH OF THE FOUR BANDS THAT IS, which is the set of rows the wall gives it up. Since
+// 1.45.0 this is read by exactly one caller and it is not the screen: `save` projects it onto the
+// write-only `pick` field for a 1.41.0 window to read (see `save`). What the screen draws is
+// `tierOf`, and the ten of those are not these four
 function bandIn(rec) { return bandOf(stepOf(rec)); }
 
 // HOW FAR INTO THE STONE IN HAND THE WORK HAS GOT, in swings, which is the reader's own unit for
@@ -1344,13 +1483,17 @@ function opensFor(rec, step) {
 
 // What the one button fits, what it costs, HOW FAST IT CUTS and WHAT IT OPENS.
 //
-// `lose` went with the loss it described, `reach` with the durability that was the only thing it
-// could have measured, and `name` with the four names: five hundred steps cannot have five hundred names,
-// so the button carries the STEP NUMBER and the price, which is fewer glyphs than a name as well as
-// being true at every step.
+// `lose` went with the loss it described and `reach` with the durability that was the only thing it
+// could have measured. The button still carries the STEP NUMBER and the price and NOT the name,
+// which is games/mine/panel.js's measurement (`Upgrade 12,500` is 95px of a 172px button and the
+// pair clips at the narrowest the panel goes).
 //   swings  how many swings a stone takes once it is fitted. Beside `stone.of` in the view, that is
 //           the reader's own sentence for the whole ladder ("ten swings, then nine")
 //   opens   the rows this purchase takes out of `locked`, measured against the key in HAND
+//   name    WHICH TOOL THIS PRESS WOULD PUT IN THE CLAW (1.45.0). It is the same name at 490 of the
+//           500 steps, so it is not news and the button's FACE may not carry it; it rides here for
+//           the tooltip and the aria-label, which are the one place on this screen a comparison is
+//           possible (the title already says the step, the ladder's length and the rate)
 function offerFor(rec) {
   // NOTHING IS OFFERED WHEN THE PURCHASE WOULD DO NOTHING. The screen hides the button on a null
   // offer (games/mine/panel.js), and no word is sent with it: there is no sentence on this screen
@@ -1358,8 +1501,10 @@ function offerFor(rec) {
   if (sealed(rec)) return null;
   const next = nextStep(rec.step);
   return {
-    // `tier` and not `band`, because that is the name the view uses for the four looks
-    step: next, tier: bandOf(next), price: priceOf(next),
+    // `tier` is the LOOK and `band` is the key. They were one figure until 1.45.0 and the view's
+    // own note says why the screen's word for the drawing stayed `tier`
+    step: next, tier: tierOf(next), price: priceOf(next),
+    name: tierName(next),
     swings: swingsOf(next),
     opens: opensFor(rec, next)
   };
@@ -1376,18 +1521,26 @@ function offerFor(rec) {
 // window last told the screen about, or -1, and it is the handler's too: the stones that broke
 // between two replies are a fact about this window's last reply and not about the record.
 //
-// WHAT THE TOOL IS, in four fields, because no one of them can stand for the others:
+// `up` is the tool a purchase just put in the claw, or null. The handler's too, for `ev`'s reason:
+// a purchase is a moment, and a record that stored the last one would show the notice again on
+// every redraw and after a reload.
+//
+// WHAT THE TOOL IS, in five fields, because no one of them can stand for the others:
 //   tool    'pick' or 'claw': whether anything has been bought. The tool in the crab's claw hangs
 //           off this and nothing else does, now that there is no line and no veil to hang
 //   step    0..steps, the step in hand, 0 being the fist
-//   tier    0..4, WHICH OF THE FOUR LOOKS that step wears, and it keeps the name it has had since
+//   tier    0..10, WHICH OF THE TEN LOOKS that step wears, and it keeps the name it has had since
 //           1.40.0 because that is what the screen always meant by it: `.mn-pick.t3` is a drawing
-//           and not a rung. Five hundred steps cannot be five hundred drawings, and the four bands are
-//           exactly the four sets of rows the gate opens, so the look and the key are one thing
+//           and not a rung. It was 0..4 and the same figure as the gate band until 1.45.0, when the
+//           drawing became its own axis (TIERS): the reader's complaint was that the fourth and
+//           last tool is fitted on day 8 of 94
+//   name    what that tool is CALLED, or '' for bare hands. The one word on this screen that is not
+//           the unit or a kind, and it is here because a count of pictures has to be announced
+//           somehow (games/README.md section 4): the band's label reads it out and the notice
+//           prints it on the beat a purchase changes it
 //   stone   { at, of } in SWINGS: how far into the stone in hand the work has got. The screen draws
 //           the next stone from this pair and the reader reads their own "ten swings" off `of`
-// NO WORDS ANYWHERE IN HERE. Every kind is a `row` subscript and every figure is a number.
-function view(rec, free, tok, ev, since) {
+function view(rec, free, tok, ev, since, up) {
   const st = rec || fresh('', tok);
   const depth = depthOf(st, tok);
   const step = stepOf(st);
@@ -1412,8 +1565,9 @@ function view(rec, free, tok, ev, since) {
     tool: hasPick(st) ? 'pick' : 'claw',
     step: step,
     steps: STEPS,
-    tier: bandOf(step),
-    tiers: BANDS.length,
+    tier: tierOf(step),
+    tiers: TIERS.length,
+    name: tierName(step),
     stone: stoneOf(st, tok),
     // HOW MANY STONES BROKE SINCE THIS WINDOW LAST DREW, so the screen knows how many times to run
     // the chip of rock flying off. 0 when this window has not drawn yet, because the first draw is
@@ -1433,6 +1587,12 @@ function view(rec, free, tok, ev, since) {
     // the dash: where it ended, how many seams it passed (the screen's pacing divides by this) and
     // what they came to. A fever's own pay is 0; this is the ground's
     fever: (ev && ev.grant) ? { to: ev.depth, hits: ev.dashHits, pay: ev.dashWorth } : null,
+    // A NEW TOOL, which is the one piece of news on this screen a press makes (1.45.0). It is the
+    // handler's event and not a reading of `tier`: a screen comparing this reply's tier with the
+    // last one it drew would announce one on its first open, on a reload and on any reply that
+    // arrived out of order, and it would announce nothing at all to a window that was shut while
+    // another window bought the step
+    fitted: (up && up.tier > 0) ? { tier: up.tier, name: up.name, step: up.step } : null,
     offer: offerFor(st),
     pays: paysFor(step)
   };
@@ -1442,6 +1602,8 @@ module.exports = {
   // the ruler, the stone and the ladder
   TOK_PER_MT, STONE_M, TOK_PER_SWING, UNIT, FIST_DIV, FIST, STEPS, SUB, LADDER_1_41, TOP_STEP, BANDS,
   WORK, PRICE, hasStep, workOf, FIST_WORK, priceOf, swingsOf, nextStep, bandOf,
+  // the ten looks, which are the gate ladder's four plus six and are not the gates
+  TIERS, TIER_NAMES, tierOf, tierName, fitted,
   // the ceiling claim (a) is made against
   EARN_CAP_NUM, EARN_CAP_DEN,
   // the layout and the window

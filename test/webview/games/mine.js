@@ -24,8 +24,10 @@
 module.exports = {
   id: 'mine',
   // `mine-tiers` is the fifth thing this file holds and it arrived with 1.40.1: WHICH pick is in
-  // hand became something the band draws, so there is a picture that has four values and a fifth
-  // for none, and four of those five cannot be reached without spending 14,240 credits in order.
+  // hand became something the band draws, so there is a picture with a value for none and one per
+  // look, and every one of those costs money in order. It was four looks and 14,240 credits then;
+  // it is TEN and the whole 1,054,575-credit ladder since 1.45.0, because the thresholds stopped
+  // being the gate steps (mine.js, TIERS) and the last of them is the top of the ladder.
   //
   // THREE MORE ARRIVED WITH 1.41.0, and each one is a thing that was shipped twice without being
   // looked at (docs/mine-mockup/spec-dig.md):
@@ -59,17 +61,27 @@ module.exports = {
   //              LIT FACE rather than a shelf of rock laid over the drawing
   //   mine-bite  THE MARK A BLOW LEAVES, and the quiet wall that has none. Nothing in the rock
   //              ever changed when a stone broke, which is what the second sentence was about
+  //   mine-rank        A NEW TOOL IN THE CLAW, which is the event this screen lost in 1.41.0 and
+  //                    got back in 1.45.0: the plate that says what was just fitted and what
+  //                    number it is, the flare at the claw, and the 490 presses in 500 that say
+  //                    nothing at all
+  //   mine-rank-reduce ...and the same for a reader who asked for less motion, where the split is
+  //                    the one this band always makes: the words stay and the burst goes
   modes: ['mine', 'mine-reduce', 'mine-tiers', 'mine-break', 'mine-bag', 'mine-glow',
     'mine-camera', 'mine-edge', 'mine-cull', 'mine-rest', 'mine-rest-bare', 'mine-work-reduce',
-    'mine-seam', 'mine-bite'],
+    'mine-seam', 'mine-bite', 'mine-rank', 'mine-rank-reduce'],
   // Deep enough that no pick on the ladder is refused for money: what is being measured is a
   // screen, and a refused purchase is a different reply with a different rule. The glow page
   // climbs the WHOLE five hundred steps, which is 1,054,575 credits (1.42.0; it was 410,383 over a
   // hundred steps, and a purse left at 600,000 stopped the climb at step 100 with the top two
   // lights never drawn)
   start: {
-    mine: 20000, 'mine-reduce': 20000, 'mine-tiers': 120000,
+    // ...and `mine-tiers` climbs the WHOLE ladder since 1.45.0: the tenth drawing is the top step,
+    // so the purse is the glow page's (it was 120,000, which stopped at the fourth gate)
+    mine: 20000, 'mine-reduce': 20000, 'mine-tiers': 1200000,
     'mine-break': 20000, 'mine-bag': 20000, 'mine-glow': 1200000,
+    // the notice pages buy two steps, which is the first threshold and the step after it
+    'mine-rank': 20000, 'mine-rank-reduce': 20000,
     // the camera pages buy one step and then dig, so they need a purse and nothing more.
     // `mine-rest-bare` is the exception: it buys NOTHING, which is the state it is about
     'mine-camera': 20000, 'mine-edge': 20000, 'mine-cull': 20000,
@@ -104,8 +116,11 @@ module.exports = {
     const swinging = () => ['mnCrab', 'mnPick'].map((id) => !!($(id) && $(id).classList.contains('dig')));
     // which band the drawing is, and which of the five lights, read off the class rather than off
     // anything this file knows
+    // ...AND THE PATTERN TAKES TWO DIGITS (1.45.0). It was `t([1-9])` while there were four
+    // drawings, and on `t10` that matches nothing at all: the boundary after the 1 fails, so there
+    // are now ten looks and this would have read the tenth as bare hands
     const rungOf = (id) => {
-      const m = /\bt([1-9])\b/.exec(($(id) || { className: '' }).className || '');
+      const m = /\bt(\d+)\b/.exec(($(id) || { className: '' }).className || '');
       return m ? Number(m[1]) : 0;
     };
     const glowOf = () => {
@@ -172,27 +187,42 @@ module.exports = {
     ok('...and the crab swings anyway, because bad news is not told by switching it off',
       swinging()[0] === true, swinging().join());
 
-    // ONE BAND AT A TIME, and the drawing on each is a different one. THE LADDER IS FIVE HUNDRED
-    // STEPS AND FOUR DRAWINGS (1.42.0): the four looks are the four gate steps, so this loop climbs
-    // to each of those rather than pressing the button four times. The engine's own table is read
-    // rather than listed, so a fifth band there would be a fifth pass of this loop
+    // ONE LOOK AT A TIME, and the drawing on each is a different one. THE LADDER IS FIVE HUNDRED
+    // STEPS AND TEN DRAWINGS (1.45.0; it was four, and they were the gate steps). The engine's own
+    // table is what the loop climbs, so an eleventh look there would be an eleventh pass of it --
+    // and the thresholds are NOT the gates any more, which is the thing this page now has to tell
+    // apart: `engine.TIERS` is the drawing and `engine.BANDS` is the set of keys
     const ledgerNow = () => credits.normalizeLedger(gs.data.creditLedgerV1);
     const stepNow = () => engine.load(ledgerNow().mine, 0).step;
     const viewNow = () => engine.view(engine.load(ledgerNow().mine, 0), 1e9,
       credits.weightedTotal(ledgerNow()), null, -1);
-    for (let t = 1; t <= engine.BANDS.length; t++) {
-      const target = engine.BANDS[t - 1];
+    // THE STYLESHEET HAS ONE DRAWING PER LOOK AND NOT ONE MORE. tools.js builds `.mn-pick.tN` off
+    // its own array and mine.js names the looks off its own, and the two files cannot read each
+    // other (one is built in node, one runs in the page), which is the duplication this file is for
+    const toolArt = require(path.join(EXT, 'games', 'mine', 'tools.js'));
+    ok('the stylesheet draws one tool per look, and the engine names every one of them',
+      toolArt.PICKS.length === engine.TIERS.length
+      && engine.TIER_NAMES.length === engine.TIERS.length
+      && /\.mn-pick\.t10\{/.test(decls()) && !/\.mn-pick\.t11\{/.test(decls()),
+      toolArt.PICKS.length + ' drawings, ' + engine.TIERS.length + ' looks, '
+      + engine.TIER_NAMES.length + ' names');
+    for (let t = 1; t <= engine.TIERS.length; t++) {
+      const target = engine.TIERS[t - 1];
       let presses = 0;
       while (stepNow() < target && presses <= engine.STEPS) { $('mnBuy').click(); advance(20); presses += 1; }
       advance(400);
-      ok('band ' + t + ' is the drawing in the claw',
+      ok('look ' + t + ' is the drawing in the claw',
         rungOf('mnPick') === t && !$('mnPick').hidden,
         'pick t' + rungOf('mnPick') + ' at step ' + stepNow());
-      // THE PICK IS CHOSEN BY `tier` AND NOT BY THE RECEIPT. Both agree while the pick is whole,
-      // so this only bites at the end of the block, where they do not
+      // THE PICK IS CHOSEN BY `tier` AND NOT BY THE STEP. The screen does not hold the threshold
+      // table (mine.js, TIERS), so a drawing worked out here from `step` would be the panel
+      // pricing its own ladder
       const want = viewNow();
-      ok('and it is the band the host says is in hand', rungOf('mnPick') === want.tier,
+      ok('and it is the look the host says is in hand', rungOf('mnPick') === want.tier,
         't' + rungOf('mnPick') + ' vs tier ' + want.tier);
+      ok('...and the host names it, which is what ten drawings cannot rank on their own',
+        want.name === engine.TIER_NAMES[t - 1] && want.tiers === engine.TIERS.length,
+        JSON.stringify(want.name) + ' / ' + want.tiers);
       ok('the crab, the pick, the step and the grit are one movement at one speed',
         new Set(swingMs()).size === 1 && swinging().every(Boolean),
         swingMs().join() + ' / ' + swinging().join());
@@ -236,8 +266,14 @@ module.exports = {
           $('mnDrift').getAttribute('aria-label'));
       }
     }
-    ok('the top band is the last one the ladder draws', rungOf('mnPick') === engine.BANDS.length,
-      't' + rungOf('mnPick') + ' of ' + engine.BANDS.length);
+    ok('the top look is the last one the ladder draws', rungOf('mnPick') === engine.TIERS.length,
+      't' + rungOf('mnPick') + ' of ' + engine.TIERS.length);
+    // ...AND THE KEYS ARE NOT THE DRAWINGS (1.45.0). The top of the ladder is the tenth drawing
+    // and the fourth band, and the two numbers being different here is the whole of what came
+    // apart: the gate column did not move for the ten looks
+    ok('...and it is still the fourth band, because the gates did not move',
+      engine.bandOf(stepNow()) === engine.BANDS.length && engine.TIERS.length !== engine.BANDS.length,
+      'band ' + engine.bandOf(stepNow()) + ' of ' + engine.BANDS.length);
     ok('nothing in the rock is locked to the top pick any more',
       ores().every((e) => !/\blocked\b/.test(e.className)),
       ores().map((e) => e.className).join(' | '));
@@ -252,11 +288,12 @@ module.exports = {
       { input: 40000 * 1000000, output: 0, cache_creation: 0, cache_read: 0 };
     hostSend({ type: 'ready' }); advance(1600);
     const worn = engine.load(credits.normalizeLedger(gs.data.creditLedgerV1).mine, 0);
-    ok('a lifetime of work later the record still holds the top band, and so does the hand',
-      worn.step === engine.BANDS[engine.BANDS.length - 1] && engine.bandIn(worn) === engine.BANDS.length,
-      'step ' + worn.step + ', tier ' + engine.bandIn(worn));
+    ok('a lifetime of work later the record still holds the top step, and so does the hand',
+      worn.step === engine.TOP_STEP && engine.tierOf(worn.step) === engine.TIERS.length
+      && engine.bandIn(worn) === engine.BANDS.length,
+      'step ' + worn.step + ', look ' + engine.tierOf(worn.step) + ', band ' + engine.bandIn(worn));
     ok('so the band still draws that pick, lit the same, with nothing taken away',
-      !$('mnPick').hidden && rungOf('mnPick') === bandBefore && bandBefore === engine.BANDS.length
+      !$('mnPick').hidden && rungOf('mnPick') === bandBefore && bandBefore === engine.TIERS.length
       && glowOf() === litBefore,
       [$('mnPick').hidden, 't' + rungOf('mnPick') + ' was t' + bandBefore,
         'g' + glowOf() + ' was g' + litBefore].join(' / '));
@@ -1688,8 +1725,10 @@ module.exports = {
 
     // --- the light on the pick --------------------------------------------------------------------
     //
-    // A hundred steps and four drawings, so above the four bands the only thing a purchase can
+    // Five hundred steps and ten drawings, so between two drawings the only thing a purchase can
     // show is a light (docs/mine-mockup/spec-dig.md, section 5). This page climbs the whole ladder
+    // and reads the LIGHT, which is a different axis from the drawing the page above reads: five
+    // bands of `step / steps` against ten thresholds, and the two are deliberately not in step
     if (MODE === 'mine-glow') {
       openDoor('mine');
       skipAhead(61000);
@@ -1743,8 +1782,11 @@ module.exports = {
           glowOf() === want(edge) && glowOf() === want(seeNow().step),
           'g' + glowOf() + ' at step ' + stepOf() + ', wanted g' + want(edge));
       }
-      ok('the top of the ladder is the top light and the drawing is the fourth band',
-        stepOf() === engine.STEPS && glowOf() === 4 && rungOf('mnPick') === 4,
+      // TWO AXES AND THEY ARE NOT THE SAME NUMBER. The light is five bands of `step / steps` and
+      // the drawing is one of ten thresholds, so the top of the ladder is the fifth light and the
+      // tenth drawing: that pair being different is what lets five hundred steps show at all
+      ok('the top of the ladder is the top light and the tenth drawing',
+        stepOf() === engine.STEPS && glowOf() === 4 && rungOf('mnPick') === engine.TIERS.length,
         'step ' + stepOf() + ' t' + rungOf('mnPick') + ' g' + glowOf());
       // ...AND THE BUTTON GOES, because a purchase that changes nothing is not offered at all
       // (mine.js, `sealed`). That is the host's judgment and the screen only hides the button
@@ -1764,6 +1806,126 @@ module.exports = {
         JSON.stringify(quiet));
       ok('...and does not touch the light, which is not a movement',
         !/mn-pick\.g/.test(quiet) && !/filter/.test(quiet), JSON.stringify(quiet));
+      ok('no handler threw', errors.length === 0, errors.map((e) => e && e.message).join(' | '));
+      return;
+    }
+
+    // --- a new tool in the claw (1.45.0) ----------------------------------------------------------
+    //
+    // THE EVENT THIS SCREEN LOST AND GOT BACK. "A new pick" was struck off the panel's own table of
+    // moments in 1.41.0 because what it used to draw was a line sliding outward and there is no
+    // line; the event itself was never the problem, and with four drawings there was not much of
+    // one to draw -- the last of them was fitted on day 8 of a 94-day ladder. There are ten now,
+    // each with a name, so a purchase that changes the tool has two things to say and this page is
+    // where both are read: the PLATE (which tool, and which number of ten, in words) and the FLARE
+    // (that it happened, at the claw).
+    //
+    // THE BAND IS BUSY ON THIS PAGE, not resting, which is the harder of the two states: at rest
+    // the claw also comes up for its 1,400ms (games/mine/idle.js, .mn-pick.lift) and the purchase
+    // would be visible without any of this
+    if (MODE === 'mine-rank' || MODE === 'mine-rank-reduce') {
+      const less = MODE === 'mine-rank-reduce';
+      const idleArt = require(path.join(EXT, 'games', 'mine', 'idle.js'));
+      const src = require('fs').readFileSync(path.join(EXT, 'games', 'mine', 'panel.js'), 'utf8');
+      const RANK = Number((/rank: (\d+)/.exec(src) || [0, '0'])[1]);
+      openDoor('mine');
+      skipAhead(61000);
+      drivePush(2.5);
+      const shown = () => !!($('mnRank') && $('mnRank').classList.contains('show'));
+      const flaring = () => !!($('mnFlare') && $('mnFlare').classList.contains('fire'));
+      const plate = () => [text('mnRankName'), text('mnRankNth')].join(' ').trim();
+      // THE STYLESHEET AND THE PANEL CARRY THE SAME 1,400, and neither can read the other: the
+      // sheet is built in node and the panel runs in the page. Same duplication as MN_BURST, the
+      // chips and the lights, held together here
+      ok('the plate and the stylesheet agree about how long the name stands',
+        RANK === idleArt.RANK_MS && RANK === idleArt.LIFT_MS,
+        'MN_T.rank ' + RANK + ', RANK_MS ' + idleArt.RANK_MS + ', LIFT_MS ' + idleArt.LIFT_MS);
+      ok('nothing is announced before anything is bought',
+        !shown() && !flaring() && plate() === '',
+        [shown(), flaring(), JSON.stringify(plate())].join(' / '));
+
+      // THE FIRST PRESS IS A THRESHOLD: step 1 is the step that replaces the fist, so it is the
+      // first drawing at any ladder length (mine.js, TIERS).
+      //
+      // WHAT IS READ IS THE SCREEN AND NOT A RE-DERIVED VIEW. `seeNow()` builds a view off the
+      // stored record and the notice is not IN the record (it is the handler's event, which is the
+      // whole point), so the only honest witness that the host sent one is what the panel drew
+      $('mnBuy').click();
+      advance(40);
+      ok('the press landed on the first threshold', stepOf() === engine.TIERS[0],
+        'step ' + stepOf());
+      ok('the plate says the name and the number, and nothing else',
+        shown() && text('mnRankName') === engine.TIER_NAMES[0]
+        && text('mnRankNth') === '1/' + engine.TIERS.length,
+        JSON.stringify(plate()) + ' shown=' + shown());
+      ok('...and the drawing in the claw is that tool',
+        rungOf('mnPick') === 1 && !$('mnPick').hidden,
+        't' + rungOf('mnPick') + ' hidden=' + $('mnPick').hidden);
+      // THE FLARE IS THE HALF THAT GOES UNDER REDUCED MOTION. The words are the information and
+      // they stay; a burst of light is a burst of light (games/mine/idle.js's own split)
+      ok(less ? 'the flare does not go off for a reader who asked for less motion'
+        : 'the flare goes off at the claw', flaring() === !less, 'fire=' + flaring());
+      // the band is aria-hidden art, so the name is read out as well as drawn
+      ok('the name is read out, with the number said in full',
+        /New pick: /.test(text('mnLive')) && text('mnLive').indexOf(engine.TIER_NAMES[0]) >= 0
+        && /1 of 10/.test(text('mnLive')),
+        JSON.stringify(text('mnLive')));
+      ok('...and the band\'s own label says which tool is in hand, which it never could before',
+        ($('mnDrift').getAttribute('aria-label') || '').indexOf(engine.TIER_NAMES[0]) >= 0,
+        $('mnDrift').getAttribute('aria-label'));
+
+      // AND IT IS A MOMENT. The plate comes down on its own and the class goes with it, so the
+      // next one animates from nothing rather than from a finished animation
+      advance(RANK + 60);
+      ok('the plate is gone when its moment is over', !shown(), 'shown=' + shown());
+
+      // THE SECOND PRESS IS NOT A THRESHOLD, which is 490 presses in 500. A notice on each of
+      // those is a notice that means nothing
+      $('mnBuy').click();
+      advance(40);
+      ok('a press that buys the same drawing announces nothing',
+        stepOf() === engine.TIERS[0] + 1 && engine.tierOf(stepOf()) === 1
+        && !shown() && !flaring(),
+        'step ' + stepOf() + ' look ' + engine.tierOf(stepOf())
+        + ' shown=' + shown() + ' fire=' + flaring());
+      ok('...and the drawing has not changed either',
+        rungOf('mnPick') === 1, 't' + rungOf('mnPick'));
+
+      // A PUSH NOBODY ASKED FOR MAY NOT REPLAY IT. Every advance on this screen arrives on a push
+      // (the reader presses nothing here), so the one way this event can go wrong is by being
+      // sent twice: the host clears it on every push and in every message that is not a press
+      const pushes = mnGot();
+      const was = seeNow().depth;
+      gs.data.creditLedgerV1.days['2026-09-06'] =
+        { input: 400 * engine.workOf(stepOf()), output: 0, cache_creation: 0, cache_read: 0 };
+      hostSend({ type: 'ready' });
+      advance(2000);
+      ok('a push that moved the ground does not announce a tool again',
+        mnGot() > pushes && seeNow().depth > was && !shown() && !flaring(),
+        mnGot() + ' replies, depth ' + was + ' -> ' + seeNow().depth
+        + ', shown=' + shown() + ' fire=' + flaring());
+
+      // --- the stylesheet, which is where the two halves are split ------------------------------
+      const quiet = (css().match(/@media \(prefers-reduced-motion:reduce\)\{(?:[^{}]|\{[^{}]*\})*\}/g)
+        || []).filter((b) => /\.mn-/.test(b)).join(' ');
+      ok('reduced motion takes the flare and leaves the words',
+        /\.mn-flare\.fire/.test(quiet) && !/\.mn-rank/.test(quiet), JSON.stringify(quiet));
+      // ...AND THE PLATE STANDS WITHOUT ITS ANIMATION. `.show` sets opacity 1 in its own right, so
+      // a reader with no animations has the name for its 1,400ms rather than an invisible plate
+      ok('the plate is visible by a declaration and not only by a keyframe',
+        /\.mn-rank\.show\{opacity:1;/.test(decls()) && /\.mn-rank\{[^}]*opacity:0/.test(decls()),
+        (/\.mn-rank\.show\{[^}]*\}/.exec(decls()) || ['-'])[0]);
+      ok('the plate runs for the same figure the panel paces it with',
+        new RegExp('\\.mn-rank\\.show\\{[^}]*animation:mnRank ' + RANK + 'ms').test(decls()),
+        (/\.mn-rank\.show\{[^}]*\}/.exec(decls()) || ['-'])[0]);
+      // EVERY STOP WRITES THE WHOLE TRANSFORM. The base rule centres the plate with a -50%, so a
+      // keyframe that wrote only the scale would slide it half its width on the way in
+      const kf = (/@keyframes mnRank\{[\s\S]*?\n  \}/.exec(decls()) || ['-'])[0];
+      ok('every stop of the plate carries the centring transform',
+        (kf.match(/transform:translateX\(-50%\)/g) || []).length
+        === (kf.match(/transform:/g) || []).length
+        && (kf.match(/transform:/g) || []).length >= 5,
+        JSON.stringify(kf));
       ok('no handler threw', errors.length === 0, errors.map((e) => e && e.message).join(' | '));
       return;
     }
@@ -1868,6 +2030,11 @@ module.exports = {
     const onScreen = () => panel().textContent;
     ok('there is not one per cent sign on the screen', onScreen().indexOf('%') < 0,
       JSON.stringify(onScreen()));
+    // NOTHING STANDS ON THE BAND, which is what this measures and is NOT the same as "the band
+    // never carries a glyph" (1.45.0). A purchase that changes the tool prints its name there for
+    // 1,400ms and then the band is bare again (`mine-rank`), so this is read before anything is
+    // bought and the thing being held is the RESTING picture. A plate that was still up on the
+    // next reply would fail the rank page rather than this one
     ok('and the band itself carries no text at all', $('mnDrift').textContent === '',
       JSON.stringify($('mnDrift').textContent));
     // ONE WORD PER CONTROL AND NOTHING WITH A VERB AND AN OBJECT IN IT. Measured as "no run of
@@ -1883,22 +2050,27 @@ module.exports = {
       !buy().hidden && !buy().disabled && !buy().className.split(/\s+/).includes('primary'),
       buy().className + ' / ' + buy().textContent);
     // ONE VERB AND ONE FIGURE. It read "New pick 12,500" until 1.40.1 and then the pick's name
-    // until 1.41.0, and a hundred steps have no names, so what is left is the verb and the price.
-    // THE PRICE IS THE HOST'S and is not written out here.
-    // `offer.name` DOES NOT EXIST ANY MORE, and the old assertion compared the button against
-    // `offer.name + ' ' + offer.price`, which is "undefined 10" on both sides: it passed while the
-    // screen printed the word undefined. Comparing against a figure cannot do that
+    // until 1.41.0, and what is left is the verb and the price. THE PRICE IS THE HOST'S and is not
+    // written out here.
+    // THE OLD ASSERTION COMPARED THE BUTTON AGAINST `offer.name + ' ' + offer.price`, which is
+    // "undefined 10" on both sides: it passed while the screen printed the word undefined.
+    // Comparing against the figure cannot do that, and it is still what is compared -- `offer.name`
+    // came BACK in 1.45.0 (there are ten tools and each has one) and the thing being held here is
+    // not whether the field exists but that the FACE does not print it
     const offer = engine.offerFor(engine.fresh('', 1));
     ok('and it carries the verb and the price the host set, with no name and no undefined',
       text('mnBuy') === 'Upgrade ' + offer.price.toLocaleString('en-US')
-      && offer.name === undefined && !/undefined/.test(panel().textContent),
-      JSON.stringify(text('mnBuy')));
-    // WHAT IT WOULD DO IS IN THE TOOLTIP, where there is room to say the step, the ladder's length
-    // and the rate in one breath. `swings` is on the reply and may not be on the button's FACE:
-    // it is a rate, and 5-15 takes every rate off this screen
+      && text('mnBuy').indexOf(offer.name) < 0 && !/undefined/.test(panel().textContent),
+      JSON.stringify(text('mnBuy')) + ' vs ' + JSON.stringify(offer.name));
+    // WHAT IT WOULD DO IS IN THE TOOLTIP, where there is room to say the tool, the step, the
+    // ladder's length and the rate in one breath. `swings` is on the reply and may not be on the
+    // button's FACE: it is a rate, and 5-15 takes every rate off this screen
     ok('how much faster it cuts is in the tooltip and not on the face',
       /\b\d+ swings a stone\b/.test($('mnBuy').title)
       && !/swing/i.test(text('mnBuy')) && offer.swings > 0,
+      JSON.stringify($('mnBuy').title));
+    ok('...and so is which tool it would fit, which the face has no room for',
+      $('mnBuy').title.indexOf(offer.name) >= 0 && offer.name === engine.tierName(offer.step),
       JSON.stringify($('mnBuy').title));
 
     const before = h.ledgerBalance();

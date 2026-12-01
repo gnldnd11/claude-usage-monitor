@@ -72,6 +72,10 @@ const C = {
   stone: '#7e828c',
   steel: '#bbbdc7',
   cream: '#fcecdc',
+  // the dim cream, which arrived with the ten tools (1.45.0, games/mine/tools.js): the first one is
+  // wood, and the palette's only pale warm tone is this. IT IS NOT A NEW COLOUR -- it is
+  // games/tiles.js's `creamLo`, which this file simply had no use for until there was a wooden pick
+  creamLo: '#cbb9a4',
   gold: '#e8b23a',
   emberLo: '#c25a34',
   red: '#d4453a'

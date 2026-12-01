@@ -24,14 +24,21 @@
 // event the host sends exactly once (`found` and `fever` are the handler's claim, not the record's),
 // so a redraw has nothing to replay.
 //
-// AND IT PRINTS NO SENTENCE AT ALL (1.41.0, docs/mine-mockup/spec-dig.md, section 3). What is left
-// in words is the heading, the depth in the corner, two counts, a total on one button and a verb on
-// the other. The three sentences that used to stand under the band are gone and their jobs went to
-// pictures that were already there: "you need
+// AND IT PRINTS NO STANDING SENTENCE (1.41.0, docs/mine-mockup/spec-dig.md, section 3). What is
+// left in words is the heading, the depth in the corner, two counts, a total on one button and a
+// verb on the other. The three sentences that used to stand under the band are gone and their jobs
+// went to pictures that were already there: "you need
 // N credits" is a dark button with the figure on it, "No finds yet" is an empty shelf, and the pay
 // table is what the bag's own total teaches as it grows. The only words that stayed are the ones
 // nobody sees -- `aria-label`, `aria-live`, a button `title` -- plus the error bar, because a
 // failure is not an explanation.
+//
+// THE ONE EXCEPTION IS A PLATE THAT IS ONLY THERE FOR A MOMENT (1.45.0, mnRank). A purchase that
+// changes the tool prints its name for 1,400ms and then there is nothing again, and the reason a
+// word is allowed there when none is allowed anywhere else is that the ten drawings cannot rank
+// themselves: a reader sees one pick at a time, so the name is the only thing that says the gold
+// one is sixth of ten rather than last of four (mine.js, TIER_NAMES). Nothing STANDS on the band
+// at any time, which is the rule that was being kept.
 //
 // WHAT IT STILL WILL NOT DRAW. `stone: {at, of}` arrives on every reply (how many swings into the
 // current stone the work has got) and is deliberately not drawn, in any form. A bar for it is a
@@ -43,7 +50,7 @@
   var CUC = window.CUC;
   var el = CUC.el, esc = CUC.esc, fmtInt = CUC.fmtInt;
 
-  // The four moments this screen has, in milliseconds. docs/game-panels.md 5-15 is where each one
+  // The five moments this screen has, in milliseconds. docs/game-panels.md 5-15 is where each one
   // is argued; the names are its words.
   //   step      the ground, one push. LINEAR, so a run of pushes reads as one continuous drift
   //   find      a gem or a relic leaving the face, AND a pile leaving the bag when it is sold:
@@ -56,11 +63,26 @@
   // `pick` AND `dim` WENT WITH THE LINE (1.41.0). They were the line sliding outward when a pick
   // was fitted and the veil closing when one wore out, and neither event exists: nothing wears
   // out, and what a purchase changes is the tool in the claw, which is a drawing and not a distance
+  //
+  // `rank` IS THE FIFTH MOMENT AND IT CAME BACK (1.45.0). "A new pick" was struck off this table in
+  // 1.41.0 because the event it drew was a line sliding outward and there is no line; the event
+  // itself was never the problem. The reader's words were that the tool "ends at the glowing gold
+  // one", and the measurement under that is in mine.js (TIERS): the last of the four drawings was
+  // fitted on day 8 of a 94-day ladder. There are ten drawings now and a name on each, so a
+  // purchase that changes the tool has something to say -- and it says it HERE rather than in the
+  // button, which prints no name for three measured reasons (mnButton).
+  //
+  // 1,400 IS NOT A NEW FIGURE. It is the fever's read-out (`dashChip`) and the claw's own lift
+  // (games/mine/idle.js, LIFT_MS), and the lift's argument is this one exactly: the only sight of
+  // a thing that was paid for has to outlast a reader's glance back at the button they pressed.
+  // The plate's own stops are the two figures already in this table -- 160ms in (games/casino.js's
+  // `bjPop`, the floor's own pop) and 240 out (`find`) -- so nothing between them is invented
   var MN_T = {
     step: 300,
     find: 240,
     dash: 1200,
     dashChip: 1400,
+    rank: 1400,
     burstMin: 70,
     noReply: 4000
   };
@@ -339,10 +361,20 @@
       +     '<div class="mn-crab" id="mnCrab"></div>'
       +     '<i class="mn-pick" id="mnPick" hidden></i>'
       +     '<i class="mn-sweat" id="mnSweat"></i>'
+      // THE FLARE, pinned to the CLAW and not to the head. The head's place on the band is the
+      // pick's own rotation, which runs through 16 angles a swing, so a burst nailed to where the
+      // head rests would be somewhere else for fifteen of them. The pivot does not move at any
+      // angle, and a light at the pivot is the tool flashing in the hand
+      +     '<i class="mn-flare" id="mnFlare"></i>'
       +     '<div class="mn-wait" id="mnWait"><i></i><i></i><i></i></div>'
       +   '</div>'
       +   '<div class="mn-chips" id="mnChips">' + chips + '</div>'
-      + '</div>';
+      + '</div>'
+      // THE NOTICE, LAST IN THE MARKUP AND OVER EVERYTHING. It is a plate and not a line under the
+      // band: this screen prints no sentence (the header), so the one thing that may carry words
+      // is a thing that is only there for a moment. Outside .mn-adv, because it is not at a depth
+      // and must not slide with the face
+      + '<div class="mn-rank" id="mnRank"><b id="mnRankName"></b><span id="mnRankNth"></span></div>';
   }
 
   // The host's URIs, onto the band, once. An empty one is left out rather than written as url(""),
@@ -739,6 +771,49 @@
     p.classList.add('lift');
   }
 
+  // A NEW TOOL IN THE CLAW. Two drawings and one moment: the plate says WHAT it is in words and
+  // the flare says WHERE it is, which is the only thing on this band a purchase changes.
+  //
+  // THE NAME AND THE ORDINAL ARE BOTH THE HOST'S (mine.view's `fitted` and `tiers`). This screen
+  // cannot work out which drawing a step wears -- the threshold table is the engine's, for the
+  // same reason the gate and the price are (games/README.md section 2) -- and it may not count the
+  // looks either: `t7` is a class it is handed, not a conclusion it draws.
+  //
+  // IT IS AN EVENT AND NOT A STATE, so the class comes OFF on every reply that does not carry one.
+  // A plate left standing would be the second thing in this panel's history to say "the tool just
+  // changed" about a tool that changed last week (the first was the find, which is why `found` is
+  // the handler's and not the record's).
+  //
+  // THE TIMER IS A TIDY-UP AND NOT THE DURATION. The keyframes end at opacity 0 with `both`, so a
+  // plate whose timer was lost to a push is already invisible; what the timer buys is that the
+  // node stops being `.show` so the NEXT one animates from nothing (the trick mnBurst uses)
+  function mnRank(fit) {
+    var box = el('mnRank'), name = el('mnRankName'), nth = el('mnRankNth');
+    var f = el('mnFlare');
+    if (!box) return;
+    // BOTH HALVES COME OFF TOGETHER, because they are one event. A reply that carries no tool is a
+    // reply that is about something else, and this push's events are this push's -- the same rule
+    // mnBreak keeps about grit left in flight by the last one. It also makes "nothing is being
+    // announced" one question with one answer rather than two that can disagree
+    box.classList.remove('show');
+    if (f) f.classList.remove('fire');
+    if (!fit) return;
+    var all = (mn.st && mn.st.tiers) | 0;
+    if (name) name.textContent = fit.name || '';
+    // `7/10` AND NOT `7 of 10`: the plate has 144px to stand in at a 250px sidebar (the band is
+    // 156, docs/game-panels.md 5-15) and most of that is the name. The read-out says it in full,
+    // which is where a sentence costs nothing (mnSayTool)
+    if (nth) nth.textContent = all > 0 ? fit.tier + '/' + all : '';
+    reflow(box);
+    box.classList.add('show');
+    mn.timers.at(MN_T.rank, function () { box.classList.remove('show'); });
+    // ...AND THE LIGHT AT THE CLAW, which is the half a reader who asked for less motion does not
+    // get: the words are the information and they stay, and a burst of light is a burst of light
+    // (games/mine/idle.js makes the same split for the drop). The class is left on and taken off
+    // by the next reply above, its own keyframes having no fill
+    if (f && !CUC.reduceMotion()) { reflow(f); f.classList.add('fire'); }
+  }
+
   // How long until phase 0 of the `i`th swing from now. A burst runs for one whole swing and the
   // grit is frames 7 to 10 of it, so starting it on a boundary is what puts the stone's breaking at
   // the moment of contact. The wait is at most one swing (1,760ms at the slowest rung), and that
@@ -997,11 +1072,16 @@
     b.textContent = 'Upgrade ' + fmtInt(o.price);
     var where = fmtInt(o.step) + ' of ' + fmtInt(st.steps || 0);
     var rate = fmtInt(o.swings) + ' swings a stone';
+    // WHICH TOOL THE PRESS FITS, which is the host's (`offer.name`) and is the same name at 490 of
+    // the 500 steps. That is exactly why it is here and not on the face: a word that is news once
+    // in fifty presses may not take 65px off a 172px button, and the title is the one place on
+    // this screen where a figure has something beside it to be read against
+    var tool = o.name ? o.name + ' · ' : '';
     b.title = (poor ? (CUC.balance() >= o.price ? CUC.heldElsewhere : 'Not enough credits') + ' · ' : '')
-      + 'Step ' + where + ' · ' + fmtInt(o.price) + ' credits · ' + rate
+      + tool + 'Step ' + where + ' · ' + fmtInt(o.price) + ' credits · ' + rate
       + (poor ? '' : ' (Enter)');
     b.setAttribute('aria-label', 'Upgrade to step ' + where + ' for ' + fmtInt(o.price)
-      + ' credits: ' + rate);
+      + ' credits: ' + (o.name ? o.name + ', ' : '') + rate);
   }
 
   // The band is a picture, so it says in words what it shows: where the face is, what is in the
@@ -1013,7 +1093,12 @@
   function mnSaid(st) {
     var u = st.unit || '';
     var out = 'Depth ' + fmtInt(st.depth) + ' ' + u + '. ';
+    // WHICH TOOL, BY NAME, and it is the host's word (mine.view's `name`). The claw is a shape and
+    // the ten drawings are ten shapes, so a reader on a screen reader had neither until 1.45.0:
+    // "no pick" was the only thing the label could say about the tool, and the other ten states
+    // were one silence. Said once, in the same place and off the same figure the claw is drawn from
     if (st.tool !== 'pick') out += 'No pick: digging by hand. ';
+    else if (st.name) out += st.name + '. ';
     if (!st.seam.length) return out + 'Bare rock ahead.';
     return out + st.seam.map(function (s) {
       var d = s.at - st.depth;
@@ -1074,26 +1159,39 @@
   // grit and the step, once a swing, up to four of them. A find is that plus one seam leaving the
   // face. A fever is the ground running for 1,200ms with the seams in it going one at a time, and
   // the read-out after it has stopped. THERE IS NO BAD NEWS LEFT TO PACE (1.41.0): the one event
-  // on this screen that was a loss was a pick wearing out, and nothing wears out
+  // on this screen that was a loss was a pick wearing out, and nothing wears out.
+  //
+  // A NEW TOOL IS THE FIFTH, AND IT IS THE ONE A PRESS MAKES (1.45.0). It is armed OUTSIDE the
+  // three branches below on purpose: the others are things the GROUND did and each one takes the
+  // band over for its own duration, while this is a plate laid on top of whatever else is
+  // happening. So a purchase that lands on the same reply as a crossed cell -- which the host
+  // answers in one write, so it can -- shows both rather than choosing between them
   function mnRun(m, news) {
     CUC.hold();
     var st = mn.st, from = mn.depth;
     var found = news ? st.found : null;
     var fever = news ? st.fever : null;
+    var fit = news ? st.fitted : null;
     var broke = mnBroke(st);
+    mnRank(fit);
+    // ...AND THE READ-OUT ONLY WHEN NOTHING ELSE WILL WRITE IT. An aria-live region says one thing
+    // at a time and the later write wins, so mnSay carries the tool when a find or a fever landed
+    // on the same reply: armed here as well, the find's line would land on top of this one 240ms
+    // later and the tool would be announced to nobody
+    if (fit && !found && !fever) mnSayTool(st, fit);
     if (CUC.reduceMotion()) {
       mnDraw(null, 0);
-      if (found || fever) mnSay(st, found, fever);
+      if (found || fever) mnSay(st, found, fever, fit);
       return mnSettle(m);
     }
-    if (fever) return mnFever(m, st, from, found, fever, broke);
+    if (fever) return mnFever(m, st, from, found, fever, broke, fit);
     var dash = broke > MN_BURST;
     mnDraw(from, dash ? MN_T.dash : MN_T.step);
     mnBreak(dash ? 1 : broke);
     if (!found) return mnSettle(m);
     mnPopFace(kindForRow(found.row));
     mn.timers.at(MN_T.find, function () {
-      mnSay(st, found, null);
+      mnSay(st, found, null, fit);
       mnSettle(m);
     });
   }
@@ -1109,7 +1207,7 @@
   // THE GAPS ARE PRESSED TOGETHER AND THE TAIL IS NOT CUT OFF: a run past nine seams is nine
   // bursts at 133ms, and one past twenty is twenty at the 70ms floor, which runs past the 1,200
   // rather than leaving seams unburst (docs/game-panels.md, section 6)
-  function mnFever(m, st, from, found, fever, broke) {
+  function mnFever(m, st, from, found, fever, broke, fit) {
     var n = Math.max(1, fever.hits | 0);
     var gap = Math.max(MN_T.burstMin, MN_T.dash / n);
     var anchor = anchorOf(st), w = bandPx();
@@ -1126,7 +1224,7 @@
     for (var i = 0; i < n; i++) mn.timers.at(Math.round(i * gap), mnPopNext);
     mn.timers.at(MN_T.dash, function () { mnDraw(null, 0); });
     mn.timers.at(MN_T.dashChip, function () {
-      mnSay(st, found, fever);
+      mnSay(st, found, fever, fit);
       mnSettle(m);
     });
   }
@@ -1135,12 +1233,26 @@
   // it happens. THE NAME IS THE HOST'S and this is the one place it is used: `found.name` arrives
   // for the read-out rather than for a chip (games/README.md section 4 -- whatever draws a thing
   // carries its name), and nothing prints it
-  function mnSay(st, found, fever) {
+  function mnSay(st, found, fever, fit) {
     var what = found ? found.name + ', ' + fmtInt(found.pay) + ' credits' : '';
     if (fever) what = 'Fever: ' + fmtInt(fever.hits) + ' seams, ' + fmtInt(fever.pay) + ' credits';
     if (!what) return;
-    CUC.live('mnLive', what + '. Depth ' + fmtInt(st.depth) + ' ' + (st.unit || '')
+    // THE TOOL GOES FIRST when a press and a find landed together, because the press is the thing
+    // the reader did: `fit` is the host's event (mine.view's `fitted`) and the words are its own
+    CUC.live('mnLive', (fit ? toolSaid(st, fit) + ' ' : '') + what + '. Depth '
+      + fmtInt(st.depth) + ' ' + (st.unit || '')
       + '. In the bag: ' + fmtInt(st.worth || 0) + ' credits.');
+  }
+  // ...AND THE TOOL ON ITS OWN, which is every press that did not also cross a cell. The plate is
+  // aria-hidden art like the rest of the band, so the name has to be said somewhere
+  function mnSayTool(st, fit) {
+    CUC.live('mnLive', toolSaid(st, fit) + ' Depth ' + fmtInt(st.depth) + ' ' + (st.unit || '') + '.');
+  }
+  // WHAT A NEW TOOL IS CALLED, in one sentence, out of the host's own figures. The ordinal is said
+  // in full here because this is the one place there is room for it (mnRank prints `7/10`)
+  function toolSaid(st, fit) {
+    var all = (st && st.tiers) | 0;
+    return 'New pick: ' + (fit.name || '') + (all > 0 ? ', ' + fit.tier + ' of ' + all : '') + '.';
   }
 
   function mnSettle(m) {
@@ -1204,7 +1316,10 @@
     // so `found` and `fever` are only paced on a reply that has not been drawn yet. Every reply
     // here is one of those: the host clears the event after it is sent, so the next push carries
     // nothing to replay. The first open is excepted (`from` is null and nothing is paced anyway)
-    var news = !m.error && (!!m.state.found || !!m.state.fever);
+    // `fitted` IS NEWS ON THE SAME TERMS as the other two, and for the same reason: the host sends
+    // it exactly once (it is the handler's event, not the record's), so a redraw has nothing to
+    // replay and a reply that already ran would otherwise pop the plate a second time
+    var news = !m.error && (!!m.state.found || !!m.state.fever || !!m.state.fitted);
     mnLock(true);
     if (asked === 'buy' && !m.error) mn.wantFocus = true;
     mnRun(m, news);
@@ -1256,6 +1371,11 @@
       mn.timers.clear();
       clearTimeout(mn.to);
       mn.busy = false; mn.op = null; mn.sell = 0; mn.popping = false;
+      // THE NOTICE IS A MOMENT AND THE TIMER THAT ENDS IT HAS JUST BEEN THROWN AWAY. Its own
+      // keyframes finish at opacity 0, so a plate left behind is invisible to a reader who sees
+      // the animation -- but a reader who asked for less motion has no animation, and a plate
+      // still standing when they come back would be announcing a purchase from last week
+      mnRank(null);
     },
     receive: mnReceive,
     // The rung changed, which is the only thing on this screen that is not about the mine: how hard

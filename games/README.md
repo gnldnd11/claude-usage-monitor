@@ -362,9 +362,22 @@ not have your new field. So a field added to one costs exactly two things, and t
 
 **And a field added to `view()` is a contract with the panel, not an internal detail.** The mine's
 view grew `tier`, `tiers` and a `locked` flag per seam in 1.40.0, then `step`, `stone`, `broke`,
-`got` and `worth` in 1.41.0 while losing every name the screen used to PRINT; the shape lives in
+`got` and `worth` in 1.41.0 while losing every name the screen used to PRINT, and `name`, `fitted`
+and `offer.name` in 1.45.0 while printing none of them in a standing place; the shape lives in
 `docs/game-panels.md` section 5-15 and that is the copy a panel is written against, so it moves in
 the same change as the engine.
+
+**A FIELD THAT IS A COUNT OF DRAWINGS IS THE HOST'S TOO, AND SO IS THE JUDGMENT THAT ONE CHANGED
+(1.45.0).** The mine draws ten tools over five hundred steps and the thresholds are in `mine.js`
+(`TIERS`), so `tier` is a figure the panel is HANDED: a screen that worked the drawing out of
+`step` would be holding the ladder, which is the same leak as a screen that worked out a payout.
+The harder half is the EVENT. "The tool just changed" is `engine.fitted(before, after)`, computed
+in the handler from the two records the engine itself produced, and it rides the view for exactly
+one reply -- a panel that compared this reply's `tier` with the last one it drew would announce a
+tool on its first open, on a reload and on a reply that arrived out of order, and would announce
+nothing at all to a window that was shut while another window bought the step. It is also gated on
+the merge beside the claim (`up = kept ? up : null`), because a purchase the merge threw away
+bought nothing.
 
 **A THIRD RULE ARRIVED WITH THE MINE'S BAG (1.41.0): a count per kind is money, so it lives under
 the same rules as the cash.** The mine keeps `got[]` and `sold[]`, one count per row of its table,

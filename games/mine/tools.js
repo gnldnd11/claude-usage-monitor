@@ -1,5 +1,5 @@
 // WHAT THE CRAB IS HOLDING, what the blow knocks loose, and how five hundred steps show on a tool
-// there are only four drawings of.
+// there are ten drawings of.
 //
 // WHY THIS IS NOT games/mine/ore.js. That file is what stands IN the rock and this is what hits
 // it, which is a different question with a different answer: a seam is placed by the host and
@@ -14,18 +14,48 @@
 // drawing for every step, and the thing that changes when 12,500 credits are spent has to be
 // something the reader can point at.
 //
-// THE FOUR DRAWINGS ARE A COUNT AND NOT A BRIGHTNESS. A reader sees one pick at a time, so four
-// shades of one shape cannot be told apart -- brightness ranks only when the four are side by
-// side. Each band therefore adds a part that can be counted:
+// TEN DRAWINGS, AND WHAT CHANGED TO MAKE TEN POSSIBLE IS THE NAME (1.45.0). The rule that held
+// this to four was a real one and it still is: A READER SEES ONE PICK AT A TIME, so two shades of
+// one shape cannot be told apart, because brightness ranks only when the two are side by side.
+// What follows from that is that the drawing cannot be the RANK -- and until 1.45.0 the drawing
+// was all there was, so the number of drawings had to be the number of ranks the eye could hold.
 //
-//   1 -> 2   one blade becomes two        (the shape itself)
-//   2 -> 3   a collar appears on the haft (a part that was not there)
-//   3 -> 4   gold, and a glint            (a colour and a part that was not there)
+// Now a purchase that changes the tool PRINTS ITS NAME AND ITS ORDINAL (mine.js's TIER_NAMES, and
+// games/mine/panel.js's mnRank: `Iron pick 4/10`, for 1,400ms). So the two jobs have come apart:
+// the name ranks and the drawing only has to be a DIFFERENT drawing, which the eye can do at ten
+// without being able to order them. The reason to want ten is the reader's own: the fourth and
+// last drawing was fitted on day 8 of a 94-day ladder, and they said the tool "ends at the glowing
+// gold one".
 //
-// ...AND ABOVE THE FOUR BANDS THE LADDER IS A LIGHT (docs/mine-mockup/spec-dig.md, section 5).
-// Five hundred steps cannot be five hundred drawings and they cannot be five hundred counts, so the
-// four shapes keep their job (which rows the wall gives up) and the five GLOW bands carry how far
-// up the ladder the tool is. See GLOW below for why it is a drop-shadow and why it is gold.
+// EACH ONE STILL ADDS A PART THAT CAN BE COUNTED rather than only a colour, because that is what
+// makes two of them different at 28px:
+//
+//   1  Wood        one short blade                             the plainest tool there is
+//   2  Stone       one blade becomes two                       (the shape itself)
+//   3  Copper      a collar appears on the haft                (a part that was not there)
+//   4  Iron        the blades lengthen                         (the same parts, further out)
+//   5  Obsidian    dark glass with a lit top                   (the fill and the outline swap)
+//   6  Diamond     a stone standing out of the head            (one part, above the outline)
+//   7  Blacksteel  two rivets on a gold collar                 (two parts, countable)
+//   8  Hellfire    three tongues of flame off the top edge     (three, upward, warm)
+//   9  Glacier     three shards of ice off the lower one       (three, downward, cold)
+//   10 Cosmic      four sparks around a gold head              (four, and the brightest fill)
+//
+// AND EVERY ADDED PART BREAKS THE OUTLINE. This was got wrong once and the render is what said so:
+// the first set of these put the stone, the shards and a lit edge INSIDE the head, and at 28px
+// against the rock not one of them existed -- the head is three units thick, so a part inside it
+// is a single pixel of a slightly different colour and four of the ten tools were copies of the
+// one below them. See the parts themselves.
+//
+// THE DARK FILLS CARRY A LIGHT OUTLINE AND THE LIGHT ONES A DARK OUTLINE, which is games/mine/
+// ore.js's own prescription and not a new one: slab against steel is 7.20:1 and ink against steel
+// is 10.06:1, so a dark head keeps its silhouette over any face of this wall, while ink against
+// the rock itself is 1.40:1 and would lose it. Nothing here is a new colour.
+//
+// ...AND THE GLOW BANDS ARE STILL THE LADDER ITSELF (docs/mine-mockup/spec-dig.md, section 5).
+// Ten drawings are not five hundred either, so the five GLOW bands go on carrying how far up the
+// ladder the tool is, as a second axis off `step`. See GLOW below for why it is a drop-shadow and
+// why it is gold.
 //
 // NO SEMICOLON AND NO BRACE may appear in the SVG strings, for ore.js's reason: they are spliced
 // into a stylesheet, and test/panel-css.test.js parses the root one by splitting on exactly those
@@ -45,11 +75,15 @@ function pickSvg(body) {
 const HAFT = "<path d='M6.4 22.2 L15.8 8.0' stroke='" + C.ink + "' stroke-width='3.6' stroke-linecap='round' fill='none'/>";
 
 // THE HEAD IS ONE PATH, always. Cut into a blade, an eye and a blade, each piece gets an outline
-// of its own and the three read as a box with wings on it rather than as a tool
-function head(d, fill) {
-  return "<path d='" + d + "' fill='" + fill + "' stroke='" + C.ink + "' stroke-width='1.2' stroke-linejoin='round'/>";
+// of its own and the three read as a box with wings on it rather than as a tool.
+// `line` IS THE OUTLINE AND IT IS NOT ALWAYS INK (1.45.0). Two of the ten tools are dark metal,
+// and ink on ink against a 1.40:1 wall is a silhouette with no edge: those two take a steel line
+// instead, which is 10.06:1 against their own fill. Every light fill keeps the ink one
+function head(d, fill, line) {
+  return "<path d='" + d + "' fill='" + fill + "' stroke='" + (line || C.ink)
+    + "' stroke-width='1.2' stroke-linejoin='round'/>";
 }
-// The collar, bands 3 and 4 only: the part that was not there at band 2
+// The collar: the part that was not there at tier 2, and it is on every tool from tier 3 up
 function collar(fill) {
   return "<path d='M15.2 15.0 L13.6 17.5 L7.9 13.8 L9.6 11.3 Z' fill='" + fill
     + "' stroke='" + C.ink + "' stroke-width='1.1' stroke-linejoin='round'/>";
@@ -59,15 +93,105 @@ const D1 = 'M7.0 4.0 L16.2 8.2 L14.8 11.4 L8.4 8.4 Z';                          
 const D2 = 'M5.8 2.6 L16.8 7.5 L20.2 12.8 L17.3 14.4 L14.5 9.6 L7.4 6.2 Z';             // two
 const D3 = 'M4.4 1.4 L17.0 7.3 L22.6 15.4 L19.0 14.4 L14.4 9.4 L6.4 5.4 Z';             // two, longer
 
-// The first band is drawn in copper and the second in iron, which is left as it stands: the
-// palette's only warm dark metal is emberLo, and the bands have no names any more (five hundred
-// steps cannot have five hundred names, so nothing on the screen says one)
+// --- the parts that are only on one tool ----------------------------------------------------------
+//
+// WHAT SURVIVES AT 28PX IS THE SILHOUETTE, and these were drawn twice to find that out. The first
+// set put every part INSIDE the head -- a stone set in the middle of it, a hairline along its top,
+// shards tucked under its edge -- and rendered at 1:1 against the rock not one of them was there:
+// the head is three units thick, so a part inside it is one pixel of a slightly different colour,
+// and the four tools that depended on one were four copies of the tool below them. So every part
+// below BREAKS THE OUTLINE: it stands above the top edge or hangs below the lower one, and what
+// tells two tools apart is the shape of the hole they punch in the rock behind them.
+//
+// NONE OF THEM IS OUTLINED, with one exception noted at it. A 1px stroke on a part this size is a
+// grey haze rather than a line (the drop's own measurement, games/mine/idle.js), and these do not
+// need one: gold is 6.97:1 against this wall and cream is 11.66:1.
+//
+// AND THEY ARE ALL BUILT ON THE D3 HEAD, which is what makes the coordinates checkable: that path
+// is a diagonal strip from (4.4,1.4) to (22.6,15.4), its top edge is the segment (4.4,1.4)-(17.0,
+// 7.3) and its lower one is (6.4,5.4)-(14.4,9.4)-(19.0,14.4). The flames and the shards stand on
+// those two edges at a unit normal of (0.424,-0.906) and (-0.447,0.894), and nothing crosses the
+// haft, which runs from (6.4,22.2) to (15.8,8.0) at a half width of 1.8
+
+// The glint: the lit face along the top edge. It is the one part that is older than this release
+// (it was the fourth and last band's, 1.40.0) and it is unchanged. IT IS INSIDE THE HEAD and is
+// the exception that proves the rule above: it is a third of the head's own area rather than a
+// detail in it, so what it changes is the head's colour over half its length
+function glint(fill) {
+  return "<path d='M6.0 3.2 L16.2 8.0 L15.0 9.9 L5.4 5.0 Z' fill='" + fill + "'/>";
+}
+// A STONE SET IN THE HEAD AND STANDING OUT OF THE TOP OF IT. Centred at (10.3,2.6) with a half
+// width of 2, so its lowest point is inside the strip and the other three are above the top edge.
+// THE INK OUTLINE IS THE ONE EXCEPTION to "no outline on a part this size", and it is here because
+// this is the only part that sits on ANOTHER PART rather than against the rock: cream on steel is
+// 1.62:1, which is the contrast that made the first version invisible twice over
+function stone(fill) {
+  return "<path d='M10.3 0.6 L12.3 2.6 L10.3 4.6 L8.3 2.6 Z' fill='" + fill
+    + "' stroke='" + C.ink + "' stroke-width='0.9' stroke-linejoin='round'/>";
+}
+// TWO RIVETS ON THE COLLAR, on its own long axis at a third and two thirds of it. Ink, because a
+// rivet at a radius of one pixel is a hole and a hole is the only thing it can be at that size
+function rivets() {
+  return "<circle cx='10.6' cy='13.8' r='1' fill='" + C.ink + "'/>"
+    + "<circle cx='12.5' cy='15.0' r='1' fill='" + C.ink + "'/>";
+}
+// THREE TONGUES STANDING OFF THE TOP EDGE, at 45%, 68% and 88% along it with lengths 4.2, 4.6 and
+// 3.6. They are on the RIGHT half of the edge because that is where there is headroom: the edge
+// starts at y1.4, so a four-unit tongue off the left end of it is off the top of the box. Three
+// lengths rather than one, or they are a comb. Drawn BEFORE the head, so the head's own outline
+// cuts their bases off and they grow out of it rather than being stuck on
+const FLAMES = "<path d='M9.16 3.64 L11.85 0.25 L10.98 4.48 Z' fill='" + C.gold + "'/>"
+  + "<path d='M12.06 4.99 L14.85 1.19 L13.88 5.83 Z' fill='" + C.gold + "'/>"
+  + "<path d='M14.58 6.17 L17.02 3.33 L16.4 7.01 Z' fill='" + C.gold + "'/>";
+// ...AND THREE SHARDS HANGING OFF THE LOWER EDGE, the same construction pointing the other way.
+// THEY STOP SHORT OF THE HAFT, which is what bounds the third one: its tip is at x11.53 and the
+// haft's own left edge at that height (y10.65) is x11.89, so they clear it by a third of a unit
+const SHARDS = "<path d='M6.71 5.55 L6.08 9.04 L8.49 6.45 Z' fill='" + C.cream + "'/>"
+  + "<path d='M9.11 6.75 L8.3 10.6 L10.89 7.65 Z' fill='" + C.cream + "'/>"
+  + "<path d='M11.71 8.05 L11.53 10.65 L13.49 8.95 Z' fill='" + C.cream + "'/>";
+// FOUR SPARKS, two above the top edge and two past the head's point, so none of them lands on the
+// strip. A four-point star rather than a dot: a dot at this size is the grit (CHIPS, below) and a
+// tool that throws grit while it is being held is the one reading this may not have
+function spark(cx, cy, r) {
+  // ROUNDED TO THE HUNDREDTH, AND THAT IS NOT TIDYING. 1.8 - 1.5 is 0.30000000000000004 in this
+  // language, and a path built by subtraction without a round in it puts seventeen digits into a
+  // stylesheet (the only place the browser can never complain about them)
+  const n = (v) => Math.round(v * 100) / 100;
+  const t = n(r * 0.42);
+  return "<path d='M" + cx + ' ' + n(cy - r) + ' L' + n(cx + t) + ' ' + n(cy - t)
+    + ' L' + n(cx + r) + ' ' + cy + ' L' + n(cx + t) + ' ' + n(cy + t)
+    + ' L' + cx + ' ' + n(cy + r) + ' L' + n(cx - t) + ' ' + n(cy + t)
+    + ' L' + n(cx - r) + ' ' + cy + ' L' + n(cx - t) + ' ' + n(cy - t)
+    + " Z' fill='" + C.cream + "'/>";
+}
+const SPARKS = spark(8.6, 1.8, 1.5) + spark(14, 3.2, 1.1) + spark(21.5, 9.4, 1.3)
+  + spark(18.4, 16.6, 1);
+
+// THE TEN TOOLS. Read the table in the file header beside this: each row is the row above it plus
+// one part, one swap or one length, and the names are mine.js's TIER_NAMES in the same order --
+// the engine sends the ordinal (`tier`) and the panel writes it as a class, so this array's order
+// IS the ladder and test/webview/games/mine.js holds the two lengths together
 const PICKS = [
-  pickSvg(HAFT + head(D1, C.emberLo)),
+  // 1  Wood        the plainest tool there is: one short blade and nothing else
+  pickSvg(HAFT + head(D1, C.creamLo)),
+  // 2  Stone       one blade becomes two
   pickSvg(HAFT + head(D2, C.stone)),
+  // 3  Copper      the collar appears. The palette's only warm dark metal is emberLo
+  pickSvg(HAFT + collar(C.emberLo) + head(D2, C.emberLo)),
+  // 4  Iron        the blades lengthen
   pickSvg(HAFT + collar(C.steel) + head(D3, C.steel)),
-  pickSvg(HAFT + collar(C.gold) + head(D3, C.gold)
-    + "<path d='M6.0 3.2 L16.2 8.0 L15.0 9.9 L5.4 5.0 Z' fill='" + C.cream + "'/>")
+  // 5  Obsidian    the fill and the outline swap over, and the lit face is the glint: dark glass
+  pickSvg(HAFT + collar(C.stone) + head(D3, C.slab, C.steel) + glint(C.cream)),
+  // 6  Diamond     a stone standing out of the top of a steel head
+  pickSvg(HAFT + collar(C.steel) + head(D3, C.steel) + stone(C.cream)),
+  // 7  Blacksteel  dark metal again, and two rivets to count on a gold collar
+  pickSvg(HAFT + collar(C.gold) + rivets() + head(D3, C.ink, C.steel)),
+  // 8  Hellfire    three tongues, upward and warm
+  pickSvg(HAFT + collar(C.gold) + FLAMES + head(D3, C.emberLo)),
+  // 9  Glacier     three shards, downward and cold
+  pickSvg(HAFT + SHARDS + collar(C.steel) + head(D3, C.steel)),
+  // 10 Cosmic      the gold head the ladder used to end on, with four sparks around it
+  pickSvg(HAFT + collar(C.gold) + head(D3, C.gold) + glint(C.cream) + SPARKS)
 ];
 
 // --- the light on the tool, five bands ------------------------------------------------------------

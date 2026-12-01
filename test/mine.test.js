@@ -153,6 +153,179 @@ test('a step is a key: the gate column is a ladder with both ends on it', () => 
   console.log('      gates: ' + mn.SEAMS.map((s) => s.name + ' ' + (s.gate ? 'step ' + s.gate : 'hands')).join(' · '));
 });
 
+// --- the ten looks (1.45.0) ----------------------------------------------------------------------
+//
+// THE DRAWING AND THE KEY CAME APART. For three releases a `tier` was a gate band, which meant the
+// number of drawings was the number of GATES: four, the last of them fitted on day 8 of a 94-day
+// ladder, and the reader's words for that were that the pick "ends at the glowing gold one". The
+// looks are their own ladder now and the gates have not moved, so what has to be proved is the one
+// rule that still ties them together and the one thing a reader may not lose.
+test('a step is a drawing: ten looks, and no look spans a gate', () => {
+  assert.equal(mn.TIERS.length, 10, 'the ladder does not draw ten tools');
+  assert.equal(mn.TIER_NAMES.length, mn.TIERS.length, 'a look has no name, or a name no look');
+  // mine.js THROWS on every rule below at load as well as being tested here, for its own reason:
+  // a rule that lives only in a test is a comment with a test beside it
+  assert.equal(mn.TIERS[0], 1, 'the first look is not the step that replaces the fist');
+  assert.equal(mn.TIERS[mn.TIERS.length - 1], TOP, 'the top look is not the top of the ladder');
+  for (let i = 1; i < mn.TIERS.length; i++) {
+    assert.ok(mn.TIERS[i] > mn.TIERS[i - 1], 'the looks are not a rising ladder');
+  }
+  // EVERY GATE IS A LOOK BOUNDARY. Without it "the tool changed" would be the reader's cue for a
+  // gate that opened two presses ago, or for one that has not opened yet
+  for (const g of mn.BANDS) {
+    assert.ok(mn.TIERS.indexOf(g) >= 0, 'band ' + g + ' is not a look boundary');
+    assert.equal(mn.tierOf(g), mn.TIERS.indexOf(g) + 1, 'the gate is not the first step of its look');
+  }
+  // ...and the boundaries are where the table says, at both ends of each one
+  assert.equal(mn.tierOf(0), 0, 'bare hands were given a drawing');
+  assert.equal(mn.tierName(0), '', 'bare hands were given a name');
+  for (let i = 0; i < mn.TIERS.length; i++) {
+    assert.equal(mn.tierOf(mn.TIERS[i]), i + 1, 'the look boundary is not the threshold');
+    assert.equal(mn.tierName(mn.TIERS[i]), mn.TIER_NAMES[i], 'the name is not the look\'s');
+    if (mn.TIERS[i] > 1) {
+      assert.equal(mn.tierOf(mn.TIERS[i] - 1), i, 'a step below a threshold wears the look above it');
+    }
+  }
+  // A LOOK IS A FUNCTION OF THE STEP AND IS NEVER STORED, which is why this change needed no
+  // migration at all: every step on the ladder resolves by the same one comparison, including the
+  // 490 of 500 that are not thresholds
+  for (let s = 1; s <= TOP; s++) {
+    const t = mn.tierOf(s);
+    assert.ok(t >= 1 && t <= mn.TIERS.length, 'step ' + s + ' wears no drawing');
+    assert.ok(mn.TIERS[t - 1] <= s, 'step ' + s + ' wears a drawing from above it');
+    if (t < mn.TIERS.length) assert.ok(mn.TIERS[t] > s, 'step ' + s + ' wears a drawing from below it');
+    // ...AND IT IS MONOTONE, which is the whole of "nobody's tool goes backwards": the step only
+    // ever rises (nextStep), so a monotone reading of it cannot fall either
+    if (s > 1) assert.ok(mn.tierOf(s) >= mn.tierOf(s - 1), 'the drawing fell between two steps');
+  }
+  // NO NAME IS ANOTHER PRODUCT'S. The reader's own list had a well-known game's alloy in it for the
+  // rung above diamond and this extension does not take another product's names (CLAUDE.md)
+  for (const n of mn.TIER_NAMES) {
+    assert.ok(/^[A-Z][a-z]+ pick$/.test(n), 'a name is not one word and the thing it names: ' + n);
+    assert.ok(!/nether/i.test(n), 'a name was taken from another product: ' + n);
+  }
+  assert.equal(new Set(mn.TIER_NAMES).size, mn.TIER_NAMES.length, 'two looks share a name');
+  // WHAT THE THRESHOLDS COST, which is the figure they were cut by: the six that are not gates
+  // split the spend between the gates into even parts, because the price curve is what a day of
+  // work buys and so a share of the total is a share of the climb
+  const cum = [0];
+  for (let s = 1; s <= TOP; s++) cum[s] = cum[s - 1] + mn.priceOf(s);
+  const total = cum[TOP];
+  let last = 0;
+  for (let i = 0; i < mn.TIERS.length; i++) {
+    const s = mn.TIERS[i];
+    const share = cum[s] / total;
+    console.log('      ' + String(i + 1).padStart(2) + '  ' + mn.TIER_NAMES[i].padEnd(16)
+      + 'step ' + String(s).padStart(3) + '   ' + num(cum[s]).padStart(9) + ' cr   '
+      + pct(share).padStart(9) + ' of the climb   +' + pct(share - last));
+    last = share;
+  }
+  // ...AND FOUR OF THEM ARE ABOVE THE TOP GATE, which is the reader's complaint answered. Below 350
+  // a press is minutes apart and above it days, so a ladder with nothing new past the top gate is
+  // a ladder whose last 86 days draw nothing
+  const past = mn.TIERS.filter((s) => s > mn.BANDS[mn.BANDS.length - 1]);
+  assert.ok(past.length >= 4, 'the long tail of the ladder draws fewer than four new tools');
+  // ...and they are spread over it rather than bunched at either end: no two of them may be closer
+  // than a tenth of the whole climb in spend, or two of the four are one event
+  for (let i = 1; i < past.length; i++) {
+    const gap = (cum[past[i]] - cum[past[i - 1]]) / total;
+    assert.ok(gap > 0.1, 'two tools past the top gate are ' + pct(gap) + ' of the climb apart');
+  }
+});
+
+test('a purchase that changes the tool is an event, and nothing else is', () => {
+  // THE HOST JUDGES IT. A screen that compared this reply's `tier` with the last one it drew would
+  // announce a tool on its first open, on a reload and on a reply that arrived out of order, and
+  // would announce nothing at all to a window that was shut while another window bought the step
+  for (let i = 0; i < mn.TIERS.length; i++) {
+    const at = mn.TIERS[i];
+    const up = mn.fitted(at - 1, at);
+    assert.ok(up, 'the step onto threshold ' + at + ' was not an event');
+    assert.deepEqual(Object.keys(up).sort(), ['name', 'step', 'tier']);
+    assert.equal(up.tier, i + 1);
+    assert.equal(up.name, mn.TIER_NAMES[i]);
+    assert.equal(up.step, at);
+  }
+  // ...AND EVERY OTHER PRESS IS NOT ONE, which is 490 of the 500. A notice on each of those is a
+  // notice that means nothing, and the plate would be up more often than it is down
+  let events = 0;
+  for (let s = 1; s <= TOP; s++) if (mn.fitted(s - 1, s)) events += 1;
+  assert.equal(events, mn.TIERS.length, 'the number of events is not the number of drawings');
+  // nothing is an event in the other direction, and a step onto itself is not one either (the top
+  // of the ladder repeats for ever, so `nextStep` hands back the same step and act() refuses it)
+  assert.equal(mn.fitted(TOP, TOP), null, 'the top step announced itself again');
+  assert.equal(mn.fitted(TOP, 1), null, 'a step backwards announced a tool');
+  assert.equal(mn.fitted(0, 0), null, 'bare hands announced a tool');
+  // IT RIDES THE VIEW AND NOT THE RECORD. A record that stored the last one would show the notice
+  // again after a reload, which is the find's own rule (`found` is the handler's)
+  const st = rec({ step: mn.BANDS[1], anchorTok: 0 });
+  const up = mn.fitted(mn.BANDS[1] - 1, mn.BANDS[1]);
+  const v = mn.view(st, 0, 0, null, -1, up);
+  assert.deepEqual(v.fitted, { tier: up.tier, name: up.name, step: up.step },
+    'the view does not carry the tool a press just fitted');
+  assert.equal(mn.view(st, 0, 0, null, -1).fitted, null, 'a view with no press behind it announced one');
+  assert.equal(mn.view(st, 0, 0, null, -1, null).fitted, null);
+  assert.ok(mn.REC_FIELDS.indexOf('fitted') < 0, 'the notice is a stored field');
+  assert.ok(mn.REC_FIELDS.indexOf('tier') < 0, 'the look is a stored field');
+  console.log('      ' + events + ' of ' + TOP + ' presses change the tool, and the other '
+    + (TOP - events) + ' say nothing');
+});
+
+test('the ten looks took nothing away from a stored record', () => {
+  // THE ONE THING A READER MAY NOT LOSE. Their step, their keys, their depth and their money are
+  // all stored and none of them is touched by this release; the DRAWING is derived, so what has to
+  // be shown is that every record the field can hold still lands on the step it paid for and on a
+  // drawing at least as far up the ladder as the one its own band bought.
+  //
+  // `pick` IS STILL THE FOUR GATE BANDS and that is not an oversight: it is the write-only field a
+  // 1.41.0 window reads through its own four-row table (mine.js, `save`), so renumbering it to ten
+  // would hand that window a tier it cannot read
+  const rows = [];
+  for (const t of [1, 2, 3, 4]) {
+    const got = mn.clean({ by: 'a'.repeat(16), moves: 3, pick: t, anchorTok: 7, anchorDepth: 900, claimedTo: 900, bonus: 0, spent: 50, earned: 60, finds: 2 });
+    assert.equal(got.step, mn.BANDS[t - 1], 'an old tier-' + t + ' record moved off its band');
+    assert.equal(mn.bandOf(got.step), t, 'an old tier-' + t + ' record changed band');
+    // the drawing it lands on is the drawing that band's first step wears, which is what a reader
+    // who bought that band owns: the band and the look change together AT a gate by construction
+    assert.equal(mn.tierOf(got.step), mn.TIERS.indexOf(mn.BANDS[t - 1]) + 1);
+    assert.equal(mn.depthOf(got, 7), 900, 'an old record\'s depth moved');
+    rows.push('pick ' + t + ' -> step ' + got.step + ', ' + mn.TIER_NAMES[mn.tierOf(got.step) - 1]
+      + ' (' + mn.tierOf(got.step) + '/' + mn.TIERS.length + '), band ' + mn.bandOf(got.step));
+  }
+  // ...AND EVERY STORED `step` THE FIELD CAN HOLD, including the ones that are not thresholds, the
+  // ones from a shorter ladder and the ones from a longer one. What is asserted is that the step
+  // comes back at or above where it went in on ITS OWN ladder, and that the drawing follows it
+  for (const step of [1, 2, 49, 50, 174, 175, 289, 290, 324, 325, 349, 350, 429, 430, 464, 465, 484, 485, 499, 500]) {
+    const back = mn.clean(mn.save(rec({ step, anchorTok: 11, anchorDepth: 500, claimedTo: 500 })));
+    assert.equal(back.step, step, 'a step from this build was rescaled');
+    assert.equal(mn.tierOf(back.step), mn.tierOf(step), 'the drawing moved on a round trip');
+    assert.equal(mn.bandOf(back.step), mn.bandOf(step), 'the keys moved on a round trip');
+    assert.equal(mn.depthOf(back, 11), 500, 'the depth moved on a round trip');
+  }
+  // a rung of 1.41.0's hundred, which `rescaleStep` multiplies: the fraction of the climb is the
+  // invariant, and the drawing that fraction wears here is at least the one it wore there
+  for (const rung of [1, 10, 35, 70, 88, 100]) {
+    const back = mn.clean({ by: 'f'.repeat(16), moves: 2, step: rung, durM: 4, anchorTok: 11, anchorDepth: 500, claimedTo: 500 });
+    assert.equal(back.step, rung * mn.SUB, 'a 1.41.0 rung did not land on its own fraction');
+    assert.ok(mn.tierOf(back.step) >= 1, 'a 1.41.0 rung came back with no tool at all');
+    assert.ok(mn.bandOf(back.step) >= 1, 'a 1.41.0 rung came back with no keys');
+  }
+  // ...AND A STEP A NEWER BUILD WROTE, on a ladder of 1,000, which is divided rather than multiplied
+  const newer = mn.clean({ by: 'g'.repeat(16), moves: 2, rungs: 1000, step: 700, anchorTok: 11, anchorDepth: 500, claimedTo: 500 });
+  assert.equal(newer.step, 350, 'a step from a longer ladder is not the same fraction of this one');
+  assert.equal(mn.tierOf(newer.step), mn.tierOf(350));
+  // A HAND-EDITED STEP IS STILL ONLY A STEP. There is nothing to forge about a drawing, because
+  // there is no field for one: the worst a forged step can do is the rate the ceiling is already
+  // enumerated against at every one of the 500 (claim (a))
+  for (const bad of [-1, 0, 0.5, TOP + 1, 1e9, NaN, '350', null]) {
+    const got = mn.clean({ by: 'h'.repeat(16), moves: 1, step: bad, rungs: TOP, anchorTok: 0 });
+    assert.ok(got.step >= 0 && got.step <= TOP && Number.isSafeInteger(got.step),
+      'a forged step of ' + bad + ' came back as ' + got.step);
+    assert.ok(mn.tierOf(got.step) >= 0 && mn.tierOf(got.step) <= mn.TIERS.length);
+  }
+  for (const r of rows) console.log('      ' + r);
+});
+
 test('the window is the size the screen measured, and a reply moves a visible part of it', () => {
   // 20 credits is webview.js's CC_LANDING_JUMP, the measured "even the busiest stretch rarely earns
   // this much between two pushes". mine.js states the metres; the division is done here so the two
@@ -823,10 +996,15 @@ test('(c) a step costs its price and nothing else: there is no early and no late
   assert.equal(st.spent, mn.priceOf(1), 'the first pick cost something other than its price');
   assert.equal(st.durM, undefined, 'a purchase wrote a durability');
   const offer = mn.offerFor(st);
-  assert.deepEqual(Object.keys(offer).sort(), ['opens', 'price', 'step', 'swings', 'tier']);
+  assert.deepEqual(Object.keys(offer).sort(), ['name', 'opens', 'price', 'step', 'swings', 'tier']);
   assert.equal(offer.reach, undefined, 'the offer still says how far the new pick will get');
-  assert.equal(offer.name, undefined, 'the offer still carries a name');
   assert.equal(offer.lose, undefined, 'the offer still carries what it used to throw away');
+  // `name` CAME BACK IN 1.45.0 AND IT IS NOT WHAT WENT AWAY. What 1.41.0 deleted was the name the
+  // BUTTON printed, and the button still prints none (games/mine/panel.js, mnButton, which has the
+  // measurement). This is the tool the press would fit, for the tooltip and the aria-label, and it
+  // is the host's word because the threshold table is the host's
+  assert.equal(offer.name, mn.tierName(offer.step), 'the offer does not say which tool it fits');
+  assert.ok(mn.TIER_NAMES.indexOf(offer.name) >= 0, 'the offer invented a name');
   // THE SAME PURCHASE AT EVERY MOMENT. A step bought on the first token and the same step bought
   // after a million metres leave records that differ only in where they are anchored, so there is
   // no moment that is the right one to press at
@@ -1564,8 +1742,11 @@ test('the view sends what the screen draws, and no words at all', () => {
   assert.equal(v.tool, 'pick');
   assert.equal(v.step, step, 'the view does not say which step is in hand');
   assert.equal(v.steps, mn.STEPS);
-  assert.equal(v.tier, mn.bandOf(step), 'the view does not say which look to draw');
-  assert.equal(v.tiers, mn.BANDS.length);
+  // THE LOOK IS NOT THE GATE BAND ANY MORE (1.45.0). Ten drawings over five hundred steps, and the
+  // four bands are still the four sets of rows: `tier` is the one the screen draws from
+  assert.equal(v.tier, mn.tierOf(step), 'the view does not say which look to draw');
+  assert.equal(v.tiers, mn.TIERS.length);
+  assert.equal(v.name, mn.tierName(step), 'the view does not say what the tool is called');
   assert.deepEqual(v.stone, mn.stoneOf(st, tok), 'the stone in hand is not reported');
   assert.equal(v.found, null, 'a view with no claim behind it reported a find');
   assert.equal(v.fever, null);
@@ -1616,8 +1797,8 @@ test('the view sends what the screen draws, and no words at all', () => {
     assert.equal(v.pays[i].odds, undefined, 'the odds travelled with the pay table');
   }
   // the offer: a step number, a price, how fast it cuts, what it opens
-  assert.deepEqual(Object.keys(v.offer).sort(), ['opens', 'price', 'step', 'swings', 'tier']);
-  assert.equal(v.offer.tier, mn.bandOf(step + 1), 'the offer does not say which look it fits');
+  assert.deepEqual(Object.keys(v.offer).sort(), ['name', 'opens', 'price', 'step', 'swings', 'tier']);
+  assert.equal(v.offer.tier, mn.tierOf(step + 1), 'the offer does not say which look it fits');
   assert.equal(v.offer.step, step + 1);
   assert.equal(v.offer.swings, mn.swingsOf(step + 1), 'the offer does not say how fast the next step cuts');
   assert.ok(v.offer.swings <= v.stone.of, 'the next step is slower than the one in hand');
@@ -1657,7 +1838,7 @@ test('bare hands are the reader who has bought nothing, and nothing else is', ()
     const v = mn.view(st, 0, tok, null, -1);
     assert.equal(v.tool, 'pick', 'a pick that had dug a long way came back as a claw');
     assert.equal(v.step, 10, 'the step in hand changed with the token count');
-    assert.equal(v.tier, mn.bandOf(10), 'the look changed with the token count');
+    assert.equal(v.tier, mn.tierOf(10), 'the look changed with the token count');
     assert.equal(mn.stepOf(st), 10);
   }
   // ...and the drift goes on getting deeper at that step's own pace for ever

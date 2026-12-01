@@ -1,4 +1,10 @@
-// WHAT THE CRAB DOES WHEN THERE IS NOTHING TO HIT.
+// WHAT THE CRAB DOES WHEN THERE IS NOTHING TO HIT, AND WHAT IT DOES WHEN SOMETHING IS BOUGHT.
+//
+// THE SECOND HALF OF THAT TITLE IS WHY THE LIFT IS IN HERE, and since 1.45.0 there are three
+// drawings of it rather than one: the claw comes up (the tool, held where it can be seen), the
+// flare goes off at the pivot (something happened to it) and the plate says its name (which one).
+// They are together because they are one moment and because the millisecond they share is one
+// figure -- 1,400, which is also the only figure in this file that is not about idling at all.
 //
 // THE GAP WAS NOT ENOUGH, AND THAT IS A READING AND NOT A GUESS. Until now the whole of "the work
 // has stopped" was the crab standing 12.6px back from the face with rock showing in between
@@ -103,6 +109,29 @@ const DOT_GAP = 180;
 // the longest figure in this file on purpose: it is the only sight of a thing that was paid for,
 // and it has to outlast a reader's glance back at the button they just pressed
 const LIFT_MS = 1400;
+// ...AND THE LIGHT AT THE CLAW WHEN THE TOOL ITSELF CHANGES (1.45.0). THE SAME FIGURE AS THE DROP
+// AND FOR THE SAME REASON: it is a one-shot that happens at a MOMENT, and 760ms is this band's
+// answer to how long such a thing may be on screen before it reads as a loop. It is a quarter of
+// the notice's own 1,400 (games/mine/panel.js, MN_T.rank), so the plate is still standing when the
+// flare is over, which is the order the two want: the light draws the eye to the claw and the
+// words are there when it gets to them
+const FLARE_MS = DROP_MS;
+// ...AND HOW LONG THE NAME STANDS. The same 1,400 as the lift, which is also the fever's read-out
+// (games/mine/panel.js, MN_T.dashChip): this screen has one figure for "a thing that is read" and
+// this is a thing that is read. The panel carries it too, because a panel cannot require a module
+// built in node -- test/webview/games/mine.js holds the pair together, the way it already does for
+// the chips, the lights and the markers' widths.
+// THE TWO STOPS INSIDE IT ARE BORROWED AND NOT CHOSEN: 160ms in is games/casino.js's `bjPop`, the
+// floor's own pop for a plate arriving, and 240 out is the find (MN_T.find). So there is no new
+// millisecond in the whole event
+const RANK_MS = LIFT_MS;
+const RANK_IN = 160;
+const RANK_OUT = 240;
+const RANK_P = {
+  in: Math.round(RANK_IN / RANK_MS * 1000) / 10,
+  set: Math.round(RANK_IN * 1.5 / RANK_MS * 1000) / 10,
+  out: Math.round((RANK_MS - RANK_OUT) / RANK_MS * 1000) / 10
+};
 
 const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with the crab rather than hanging
      where the crab used to be -- the same reason the pick is in that box (games/mine/meta.js).
@@ -194,6 +223,86 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
     78%{opacity:1;transform:translateY(9px) scale(1);}
     100%{opacity:0;transform:translateY(14px) scale(.9);}
   }
+  /* --- A NEW TOOL IN THE CLAW (1.45.0) ------------------------------------------------------------
+     THE FLARE, which is the other half of the lift above: that one shows the tool and this one
+     says something just happened to it. It is needed because the lift alone cannot carry the
+     event at ten tiers -- the lift fires on EVERY step bought while the window is quiet (490 of
+     the 500 of them change no drawing at all), so it cannot also mean "the tool changed".
+     IT IS PINNED TO THE PIVOT AND NOT TO THE HEAD, and that is the whole of its geometry. The
+     head's place on the band is the pick's own rotation, which runs through sixteen angles a swing
+     (games/mine/meta.js, @keyframes mnPick), so a light nailed to where the head RESTS would be
+     somewhere else for fifteen of them. The pivot is transform-origin 7.5px 25.9px of a 28px box
+     at left calc(40% - 16.8px) top 8px, which is (40% - 9.3px, 33.9px): the figures below are a
+     36px box centred on exactly that, and the claw does not move at any angle.
+     A RADIAL GRADIENT AND NOT AN ELEMENT WITH A drop-shadow. The glow bands are already a filter
+     on .mn-pick (games/mine/tools.js) and a second animated filter on the same element would
+     replace it rather than add to it -- one property, one animation -- so this is its own box and
+     the light on the ladder is untouched while it plays.
+     CREAM INTO GOLD, which is the pick's own keyline into the colour value means in this panel
+     (tools.js, GLOW). Nothing here is a new colour */
+  .mn-flare{position:absolute;left:calc(40% - 27.3px);top:15.9px;width:36px;height:36px;z-index:4;
+    opacity:0;pointer-events:none;border-radius:50%;
+    background:radial-gradient(circle,rgba(252,236,220,.92) 0%,rgba(232,178,58,.5) 38%,rgba(232,178,58,0) 72%);}
+  .mn-flare.fire{animation:mnFlare ${FLARE_MS}ms ease-out 1;}
+  /* NO FILL, so the base rule is what is in force the instant it is over: the panel leaves the
+     class on (games/mine/panel.js, mnFlare) and there is no timer that has to be right about when
+     the light went out. It opens fast and goes slowly, which is what a flash is */
+  @keyframes mnFlare{
+    0%{opacity:0;transform:scale(.35);}
+    18%{opacity:1;transform:scale(1);}
+    100%{opacity:0;transform:scale(1.45);}
+  }
+  /* THE NOTICE, WHICH IS THE ONLY WORD THIS SCREEN PRINTS AND IS ONLY THERE FOR A MOMENT
+     (games/mine/panel.js's header has the argument for why a word is allowed here at all: ten
+     drawings cannot rank themselves, so the name is what says the gold one is sixth of ten rather
+     than last of four).
+     CREAM ON INK IN AN INK RING, which is the bubble's own prescription with the fill and the line
+     swapped: cream is 11.66:1 on the brightest face of this wall, so the plate holds its own edge
+     whatever the grain is doing, and ink on cream is 16.30:1 for the words. It is the same pair of
+     colours the crab already speaks in, which is why it reads as the crab saying it.
+     6px OF RADIUS IS games/casino.js's .bj-chip, not a new figure: this is a plate with words on
+     it and the floor already has one of those. The bubble's "corners are cut and not rounded" rule
+     is about a 26px pixel-art box and does not reach a text plate four times its width.
+     AT THE TOP AND CENTRED, which is the one place on the band with room. The hole's ceiling is at
+     y12 and the crab's shell tops out at y20.4, so a 20px plate at y5 stands in the air above the
+     head; put it in the middle and it covers the crab mid-swing, and put it at the bottom and it
+     covers the sleepers. It DOES cover the waiting bubble for its 1,400ms, which is correct and
+     not a collision: the bubble says "nothing is arriving" and the plate says "you just bought
+     this", and for that second and a half the second one is what the reader is looking at.
+     THE WIDTH IS BOUNDED AND THE NAME IS CUT RATHER THAN WRAPPED. The band measures 156px at a
+     250px sidebar (docs/game-panels.md 5-15's own table), so the plate has 144px to stand in, and
+     what holds it to that is max-width plus an ellipsis on the name -- NOT a measurement of the
+     longest name, which is the thing that would stop being true the first time TIER_NAMES grew a
+     word. The ordinal does not shrink (flex none), because a plate that cut "7/10" down to "7" is
+     a plate lying about the ladder */
+  .mn-rank{position:absolute;left:50%;top:5px;z-index:7;display:flex;align-items:center;gap:5px;
+    max-width:calc(100% - 12px);padding:2px 6px;border-radius:6px;background:${C.cream};
+    box-shadow:0 0 0 1.5px ${C.ink};pointer-events:none;opacity:0;
+    transform:translateX(-50%);}
+  /* min-width 0 IS WHAT MAKES THE ELLIPSIS WORK. A flex item's default min-width is its content,
+     so without this the name pushes the plate past its own max-width instead of being cut */
+  .mn-rank b{min-width:0;font-size:12px;font-weight:700;color:${C.ink};white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;}
+  /* THE ORDINAL IS THE SAME INK HELD BACK, not a second colour: the three dots in the bubble are
+     already ink at .28 and 1, so a figure beside a name at .62 of it is this band's own way of
+     saying "and this is the smaller half". 10.5px is the panel's third size and there is no new one */
+  .mn-rank span{flex:none;font-size:10.5px;font-weight:700;color:${C.ink};opacity:.62;
+    font-variant-numeric:tabular-nums;}
+  /* opacity 1 IN ITS OWN RIGHT, which is what makes the animation a luxury: take it away (reduced
+     motion keeps this plate, see below) and the name is simply there for its 1,400ms. The
+     animation's own fill is "both" and its last stop is opacity 0, so a plate whose timer was lost
+     to a push is already invisible without anything having to be right about when */
+  .mn-rank.show{opacity:1;animation:mnRank ${RANK_MS}ms ease-out 1 both;}
+  /* EVERY STOP WRITES THE WHOLE TRANSFORM. The base rule is already using one (the -50% that
+     centres the plate), so a keyframe that wrote only the scale would interpolate against the
+     element's own and slide the plate half its width to the right on the way in */
+  @keyframes mnRank{
+    0%{opacity:0;transform:translateX(-50%) translateY(-6px) scale(.86);}
+    ${RANK_P.in}%{opacity:1;transform:translateX(-50%) translateY(0) scale(1.06);}
+    ${RANK_P.set}%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}
+    ${RANK_P.out}%{opacity:1;transform:translateX(-50%) translateY(0) scale(1);}
+    100%{opacity:0;transform:translateX(-50%) translateY(-4px) scale(1);}
+  }
   /* REDUCED MOTION KEEPS THE BUBBLE AND LOSES THE DROP, and the split is the same one the whole of
      section 8 makes: the bubble is a STATE (the window is quiet) and survives, the pop, the
      breathing and the fall are MOVEMENT and do not. .mn-drift.rest .mn-wait sets opacity 1 in its
@@ -201,8 +310,16 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
      THE DROP IS NOTHING BUT ITS FALL, so what is left of it with the animation gone is its base
      opacity 0, which is absent. That is correct and not a loss: the moment it draws is a moment,
      and a reader who asked for less motion has the gap and the bubble for the state */
+     THE FLARE GOES THE DROP'S WAY and the notice does not. The flare is nothing but a burst of
+     light, so what is left of it with the animation gone is its base opacity 0, which is absent --
+     and the half of that event that carries the information is the PLATE, which says the tool's
+     name in words and stands with no animation at all (games/mine/meta.js, .mn-rank.show). A
+     reader who asked for less motion is told what they bought and is not flashed at */
   @media (prefers-reduced-motion:reduce){
-    .mn-drift.rest .mn-wait,.mn-drift.rest .mn-wait i,.mn-sweat.drip{animation:none;}
+    .mn-drift.rest .mn-wait,.mn-drift.rest .mn-wait i,.mn-sweat.drip,.mn-flare.fire{animation:none;}
   }`;
 
-module.exports = { CSS, BUBBLE, DROP, DROP_MS, BUB_MS, BUB_WAIT, DOT_MS, DOT_GAP, LIFT_MS };
+module.exports = {
+  CSS, BUBBLE, DROP, DROP_MS, BUB_MS, BUB_WAIT, DOT_MS, DOT_GAP, LIFT_MS, FLARE_MS,
+  RANK_MS, RANK_IN, RANK_OUT
+};

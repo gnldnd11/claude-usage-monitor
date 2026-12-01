@@ -90,6 +90,13 @@ module.exports = {
     // and not to the record: a find is an event, and a record that stored the last one would show
     // it again after a reload (mine.js, sweep)
     let ev = null;
+    // ...AND THE TOOL A PRESS JUST PUT IN THE CLAW, on the same terms (engine.fitted). It is the
+    // handler's for the claim's reason twice over: a purchase is a moment, so a record that stored
+    // it would print the notice again after a reload, and the ANSWER is the host's, so a screen
+    // that read it off `tier` would announce one on its first open and none at all when another
+    // window bought the step. Only a press can set it and only a press that survived the merge
+    // keeps it
+    let up = null;
     // The depth this window last told the webview about, so the pushes nobody asked for say
     // nothing when the ground has not moved
     let toldDepth = -1;
@@ -136,7 +143,7 @@ module.exports = {
       // have drawn different last frames, so a stone count kept in the ledger would tell one of
       // them to run the chip of rock for ground the other one had already shown
       const since = toldDepth;
-      const viewer = { view: (st, free) => engine.view(st, free, tok, ev, since) };
+      const viewer = { view: (st, free) => engine.view(st, free, tok, ev, since, up) };
       toldDepth = engine.depthOf(rec, tok);
       deps.reply('mn', viewer, rec, reqN, error, false);
     }
@@ -150,6 +157,7 @@ module.exports = {
         const tok = deps.tokens();
         sync(tok);
         ev = null;
+        up = null;
         // THE GROUND FIRST, whatever this message is. A press and a crossed cell can land together
         const dug = engine.sweep(rec, tok);
         let next = dug.rec, claim = dug.claim, moved = !!claim;
@@ -172,7 +180,13 @@ module.exports = {
             if (reason) error = reason;
             else {
               deps.ensureReplica();
+              // THE STEP BEFORE AND THE STEP AFTER, read off the records and not off the message:
+              // the engine decides what a press does (`act` repeats the top step for ever), so the
+              // only honest pair is the two it hands back. A sale moves neither and `fitted`
+              // answers null for it without this file having to know that
+              const before = next.step;
               next = engine.act(next, move, tok);
+              up = engine.fitted(before, next.step);
               moved = true;
             }
           }
@@ -182,6 +196,10 @@ module.exports = {
         // survived the merge
         const kept = commit(next, tok);
         ev = kept ? claim : null;
+        // ...AND THE NOTICE GOES WITH THE PURCHASE. A press the merge threw away bought nothing
+        // (`spent` is a field of the record, so nothing was charged either), and a screen that
+        // announced a tool for it would be naming one the next reply does not draw
+        up = kept ? up : null;
         reply(kept ? error : 'another window dug first', tok);
         // The reply goes out before the data push, or the header balance would say what was found
         // before the drift does (games/README.md section 6 point 3)
@@ -208,6 +226,11 @@ module.exports = {
         const dug = engine.sweep(rec, tok);
         const depth = engine.depthOf(dug.rec, tok);
         reqN = null;                         // nobody asked for this one
+        // NO PUSH EVER CARRIES THE NOTICE. A tool is fitted by a press and this hook has none, so
+        // the field is cleared here as well as in handle(): without it, a push landing inside the
+        // notice's own 1,400ms would hand the screen the same event a second time and the plate
+        // would pop again for a purchase that happened once
+        up = null;
         if (dug.claim) {
           const kept = commit(dug.rec, tok);
           ev = kept ? dug.claim : null;
