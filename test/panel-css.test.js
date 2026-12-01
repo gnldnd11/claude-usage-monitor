@@ -483,7 +483,16 @@ ok('and they are the shop’s own scenes, in the same order, with the same free 
 // The user redraws these pictures, so the condition is checked against the files themselves rather
 // than written down: a hero with a wider canvas fails here, not on screen. The box came down from
 // 2/1 to 1.7/1 when the third door arrived (section 2-7), which tightened this by 11%: the widest
-// drawing is 1.534 and the box is 1.7.
+// drawing is 1.601 and the box is 1.7.
+//
+// AND THE RATIO WAS NEVER THE WHOLE CONDITION, which is what 1.45.0 cost. `contain` fits the
+// CANVAS, so a drawing that does not fill its own file is shrunk by the margin before the box has
+// any say: hero-mine was 457x286 of ink on a 646x446 canvas and painted 46.2px tall beside two
+// heroes painting 72. Every ratio above was correct the whole time and the set still read as two
+// small doors and two large ones. So the files are checked for their margin as well, and at
+// alpha 8 rather than at any alpha at all: these drawings carry a ring of alpha 1..7 out to the
+// canvas edge, which is invisible on screen and answers "no margin" to a test that looks for a
+// fully transparent one (test/apng.js, `still`).
 //
 // THE LIST OF THEM IS THE PAGE'S OWN, so a fourth door is covered the day it is drawn rather than
 // the day somebody remembers this file.
@@ -509,6 +518,15 @@ ok('there is a drawing on every door the page draws',
 ok('every hero is narrower than the box, which is what makes them come out the same height',
   boxRatio > 0 && heroRatios.every((r) => r < boxRatio),
   HEROES.map((f, i) => f + ' ' + heroRatios[i].toFixed(3)).join(', ') + ' vs box ' + boxRatio);
+// ...and that the height they come out at is the DRAWING's. A margin inside the file is a margin
+// inside the box, and the box cannot see it
+const heroFill = HEROES.map((f) => {
+  const s = apng.still(path.join(ROOT, f));
+  return { f, w: s.inkW / s.w, h: s.inkH / s.h, say: f + ' ' + s.inkW + 'x' + s.inkH + ' of ' + s.w + 'x' + s.h };
+});
+ok('and every hero fills its own canvas, so the box fits the drawing and not a margin round it',
+  heroFill.every((p) => p.w > 0.99 && p.h > 0.99),
+  heroFill.map((p) => p.say + ' (' + (p.h * 100).toFixed(1) + '% tall)').join(', '));
 // the heroes are smooth-scaled and the pixel art is not: these two carry 1px outlines and
 // dithering rather than a pixel grid, and nearest-neighbour at this scale drops most of them
 ok('and the crossroads art is scaled smoothly, unlike the mascot and the tiles',

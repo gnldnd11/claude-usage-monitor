@@ -116,13 +116,47 @@ function framesOf(buf) {
   return { ihdr, frames: out, plays, delays };
 }
 
+// --- a STILL png, and where its drawing sits on its canvas ---------------------------------------
+//
+// `read` above is for the mascot, which is animated; this is for the ones that are a single
+// picture, and it answers one question: HOW MUCH OF THE CANVAS IS THE DRAWING. That matters
+// wherever CSS fits a file with `object-fit: contain`, because contain fits the CANVAS -- a
+// transparent margin baked into the file is spent out of the box before the drawing gets any, and
+// the picture comes out small next to a neighbour that has none (styles.js, .cr-art).
+//
+// `minAlpha` IS A PARAMETER AND ITS DEFAULT IS NOT 0. These drawings were cut out of a background
+// by something that left a ring of alpha 1..7 pixels out to the edge of the canvas: invisible at
+// 0.4% opacity, and enough that a bound taken at alpha > 0 answers "the whole canvas" for every
+// file, which is the answer that let a 64%-tall drawing ship (1.45.0)
+function still(file, minAlpha) {
+  const buf = fs.readFileSync(file);
+  const ihdr = header(buf);
+  if (ihdr.depth !== 8 || ihdr.color !== 6 || ihdr.interlace !== 0) {
+    throw new Error(file + ': want a plain 8-bit RGBA PNG');
+  }
+  const idat = chunksOf(buf).filter((c) => c.type === 'IDAT').map((c) => c.data);
+  const px = unfilter(zlib.inflateSync(Buffer.concat(idat)), ihdr.w, ihdr.h);
+  const lo = minAlpha == null ? 8 : minAlpha;
+  const ink = inkOf({ w: ihdr.w, h: ihdr.h, x: 0, y: 0, px, lo });
+  if (!ink) throw new Error('every pixel is transparent: ' + file);
+  return {
+    w: ihdr.w,
+    h: ihdr.h,
+    ink,
+    inkW: ink.right - ink.left + 1,
+    inkH: ink.bottom - ink.top + 1
+  };
+}
+
 // The smallest rectangle on the canvas outside which a frame is wholly transparent, or null for a
-// frame that is. Coordinates are the canvas's, which is what the frame's own offset is for
+// frame that is. Coordinates are the canvas's, which is what the frame's own offset is for.
+// `f.lo` is the alpha a pixel has to reach to count, and absent it that is any alpha at all, which
+// is what every animated caller means
 function inkOf(f) {
   let top = Infinity, bottom = -1, left = Infinity, right = -1;
   for (let y = 0; y < f.h; y++) {
     for (let x = 0; x < f.w; x++) {
-      if (f.px[(y * f.w + x) * 4 + 3] === 0) continue;
+      if (f.px[(y * f.w + x) * 4 + 3] < (f.lo || 1)) continue;
       if (y < top) top = y;
       if (y > bottom) bottom = y;
       if (x < left) left = x;
@@ -226,4 +260,4 @@ function marks(file, bg, minPx) {
   return out;
 }
 
-module.exports = { read, header, marks, luminance, contrast };
+module.exports = { read, still, header, marks, luminance, contrast };

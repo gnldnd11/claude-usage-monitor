@@ -821,7 +821,7 @@ module.exports = `
      right failure for the same reason.
      THE BOX IS THE COLUMN'S AND 1.7 TIMES AS WIDE AS IT IS TALL, with max-height as a ceiling. The
      ratio is the whole rule: every hero is narrower than 1.7:1 (hero-games 592x386 = 1.534,
-     hero-shop 646x526 = 1.228, hero-mine 646x446 = 1.448, hero-market 768x512 = 1.500), so inside
+     hero-shop 646x526 = 1.228, hero-mine 458x286 = 1.601, hero-market 679x447 = 1.519), so inside
      the box HEIGHT ALWAYS BINDS and the four come out the same height on the same floor (measured:
      all four paint 72.00 tall at 351 and 48.23 at 250), each one only as wide as its own
      drawing needs. That is what makes them read as a set; before this they filled the column edge
@@ -829,6 +829,16 @@ module.exports = `
      The width left over inside each column is the air, and it is the point: the drawings no longer
      run wall to wall. max-height:72 is the ceiling, so a wider sidebar stops feeding the pictures
      instead of letting them eat the extra width.
+     AND A HERO'S CANVAS HAS TO BE ITS DRAWING, which is the one condition above that is not about
+     the ratio at all and the one that broke (1.45.0). \`contain\` fits the CANVAS into the box, so
+     any transparent margin baked into the file is spent out of the box before the drawing gets
+     any: hero-mine was a 457x286 drawing on a 646x446 canvas and painted 46.2px tall where the two
+     trimmed heroes painted 72, and hero-market was 679x447 on 768x512 and painted 62.9. The reader
+     read that as two doors drawn small and two drawn large, which is exactly what it was. BOTH
+     FILES ARE NOW CUT TO THEIR OWN INK and not one pixel of either was redrawn or resampled. The
+     threshold for the cut is alpha 8 rather than 0, because whatever removed the background left a
+     ring of alpha 1..7 out to the canvas edge -- invisible at 0.4% opacity, and enough to make a
+     trim at 0 do nothing at all.
      IT WAS 2/1 WHILE THERE WERE TWO DOORS IN ONE ROW (section 2-7) and 1.7 was bought in 1.39.0,
      when a third column took each box from 132.5 to 85.67 at a 351px sidebar: at 2/1 that is a
      42.83px box and the shop's drawing renders at 0.081x, where a 1px outline survives about one
@@ -838,8 +848,8 @@ module.exports = `
      makes the box 48.23px rather than the 41px that 2/1 would give: the shop paints at 0.092x here
      and would paint at 0.078x there, which is under the figure this row has already rejected once
      (0.081x). The condition is the paragraph above, so
-     the number cannot go past 1.500 without breaking the set; test/panel-css.test.js section 2c
-     reads the PNG headers and holds it.
+     the number cannot go past 1.601 without breaking the set (it was 1.500 while hero-mine still
+     carried its margin); test/panel-css.test.js section 2c reads the PNG headers and holds it.
      A redrawn hero WIDER than the box would bind on width instead and sit on the floor of it, so
      the row still cannot grow past the ceiling whatever picture arrives.
      NOT PIXELATED, measured: the heroes carry 1px outlines and dithering, and nearest-neighbour at
