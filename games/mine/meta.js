@@ -715,8 +715,14 @@ ${tools.CSS}${idle.CSS}
      press. It is the same argument .mn-last was built on, with the answer in whitespace rather
      than in words. 28 is .bj-stakes button's height and there is no new one */
   .mn-sack{display:flex;align-items:center;gap:10px;min-height:28px;margin-top:8px;}
-  /* ...and the piles. THREE OR MORE KINDS ARE CUT OFF RATHER THAN WRAPPED: a card whose height
-     changes on an event is worse than a row that clips, and the total is on the button either way */
+  /* ...and the piles. WHAT DOES NOT FIT IS CUT OFF RATHER THAN WRAPPED: a card whose height
+     changes on an event is worse than a row that clips, and the total is on the button either way.
+     WHAT FITS, MEASURED (Sell at six digits, which is what the pays came to in 1.45.0): the shelf
+     is 46px beside the button at a 250 sidebar and 147px at 351, and one pile is 35px. So it is
+     one pile at the narrow end and three at the wide one, and the four kinds the wall can now give
+     up never all fit. THE ORDER IS WHAT ANSWERS THAT rather than a smaller pile -- 18px is already
+     the smallest a 48px drawing reads at -- and it is in games/mine/panel.js (mnPiles) with the
+     measurement written out beside it */
   .mn-heap{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;overflow:hidden;}
   .mn-stack{display:flex;align-items:center;gap:3px;flex:none;}
   .mn-stack i{width:18px;height:18px;flex:none;background-repeat:no-repeat;

@@ -405,7 +405,12 @@ test('the seam table fits the buckets, and the rock left over is barren', () => 
   for (const s of mn.SEAMS) {
     assert.ok(s.odds > 0 && Number.isInteger(s.odds), s.name + ' has odds that are not whole');
     assert.ok(s.pay >= 0 && Number.isInteger(s.pay), s.name + ' has a pay that is not whole');
-    assert.ok(['gem', 'relic', 'fever'].indexOf(s.kind) >= 0, s.name + ' is an unknown kind');
+    // THE KINDS ARE THE SCREEN'S FIVE DRAWINGS (games/mine/ore.js) and a row naming a sixth is a
+    // marker the band cannot draw. It is listed here rather than read off the panel's own file
+    // because that file is the webview's and this suite is the engine's: what they have to agree
+    // about is checked in test/webview/games/mine.js, which holds the pair together
+    assert.ok(['gem', 'relic', 'fever', 'blade', 'crown'].indexOf(s.kind) >= 0,
+      s.name + ' is an unknown kind');
     odds += s.odds;
   }
   assert.ok(odds < B, 'the table fills every bucket: there is no barren rock');
@@ -425,20 +430,29 @@ test('a standing relic has nothing in the cell before or after it', () => {
   // keep for itself: a panel that nudged a marker sideways to stop it overlapping would be drawing
   // a seam at a depth it is not at
   const N = 200000;
-  let relics = 0, gems = 0, fevers = 0;
+  // ...COUNTED PER KIND AND NOT PER SIDE OF THE RULE (1.45.0). The blade and the crown are 48px
+  // drawings that are NOT in the spacing rule (mine.js, SEAMS: they stand the way a gem does), so
+  // a tally that split the wall into relics and everything else would have called them gems and
+  // said nothing when a retune moved one of them in or out of the rule
+  const seen = {};
+  let relics = 0;
+  for (const s of mn.SEAMS) seen[s.kind] = 0;
   for (let c = 2; c < N; c++) {
     const s = mn.seamAt(c);
     if (!s) continue;
+    seen[s.kind] += 1;
     if (s.kind === 'relic') {
       relics += 1;
       assert.equal(mn.seamAt(c - 1), null, 'a relic at ' + c + ' has a neighbour below it');
       assert.equal(mn.seamAt(c + 1), null, 'a relic at ' + c + ' has a neighbour above it');
-    } else if (s.kind === 'fever') fevers += 1;
-    else gems += 1;
+    }
   }
-  assert.ok(relics > 0 && gems > 0 && fevers > 0, 'a kind never turned up at all');
-  console.log('      over ' + num(N) + ' cells: ' + num(gems) + ' gems, ' + num(relics)
-    + ' relics, ' + num(fevers) + ' fevers, ' + num(N - gems - relics - fevers) + ' barren');
+  const stood = Object.keys(seen).reduce((a, k) => a + seen[k], 0);
+  for (const k of Object.keys(seen)) assert.ok(seen[k] > 0, k + ' never turned up at all');
+  assert.ok(relics > 0, 'no relic stood anywhere');
+  console.log('      over ' + num(N) + ' cells: '
+    + Object.keys(seen).map((k) => num(seen[k]) + ' ' + k).join(', ')
+    + ', ' + num(N - stood) + ' barren');
 });
 
 test('the layout is a pure function of the metre: no seed, no clock, no randomness', () => {
@@ -660,7 +674,12 @@ test('(a) what the mine yields per token has a ceiling, enumerated exactly, at a
 // So both halves are frozen as literals here -- 1.41.0's five pays and 1.41.0's 15/100 -- and each
 // one has to disagree with the engine in the right direction. These are the exact figures a merge,
 // a revert or a careless hand would put back.
-const PAYS_1_41 = Object.freeze([1, 2, 3, 7, 26, 0]);
+// THE TWO TRAILING ZEROES ARE NOT PADDING. 1.41.0's table had six rows and this one has eight, and
+// the fold below prices THIS table's odds with the pays handed to it, so the two rows that build
+// did not have are modelled the only way they can be: a pay of 0 is a bucket that yields nothing,
+// which is barren rock, which is what stood there. Leave them off and the fold reads `undefined`
+// as a pay and throws rather than failing with a sentence.
+const PAYS_1_41 = Object.freeze([1, 2, 3, 7, 26, 0, 0, 0]);
 const CAP_1_41 = Object.freeze({ num: 15, den: 100 });
 
 test('(a) the ceiling and the pay table are one change, and each half fails without the other', () => {

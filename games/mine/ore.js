@@ -1,4 +1,8 @@
-// What is standing in the rock: three markers, drawn here and nowhere else.
+// What is standing in the rock: five markers, drawn here and nowhere else.
+//
+// THREE OF THEM UNTIL 1.45.0, and the two that arrived are the proof of this file's own claim that
+// a fourth kind is a row of `DRAW` and nothing else: the blade and the crown added no layer, no
+// mask, no element and no colour. They are at the bottom, under their own headings.
 //
 // WHY THIS FILE EXISTS AT ALL. The seams are pictures with no state: a gem is a gem whatever the
 // depth, nothing hovers them, nothing presses them, and the one thing that moves is WHERE they sit
@@ -16,10 +20,15 @@
 //
 // THE PALETTE IS games/tiles.js's, and there is not one new colour here (docs/game-panels.md,
 // 5-15): steel and cream for a gem, the coin's gold and copper for a relic, the felt's red and
-// cream for a fever. Contrast against the rock (#2a2f36) is measured in that same table.
+// cream for a fever, steel and the coin's gold for a blade, and that gold with the felt's red for a
+// crown. Contrast against the rock (#2a2f36) is measured in that same table.
+// THE TWO NEWEST MARKERS SPENT NOTHING HERE EITHER (1.45.0), which is the line this paragraph has
+// held since the file was written: a kind that needed a colour of its own would be a kind that
+// cannot be told apart by its silhouette, and a silhouette is what a 48px marker has.
 //
 // THE GRID IS 24 UNITS, the one every drawn thing in this extension is built on (games/tiles.js).
-// A gem and a fever render at 24px, so a unit is a pixel; a relic renders at 48, so a unit is two.
+// A gem and a fever render at 24px, so a unit is a pixel; a relic, a blade and a crown render at
+// 48, so a unit is two.
 // Keep forms on whole or half units.
 //
 // NO SEMICOLON AND NO BRACE may appear in these strings. They are spliced into a stylesheet, and
@@ -37,7 +46,7 @@
 // wants to look at -- floated the most.
 //
 // WHAT IS DRAWN INSTEAD is a pocket cut into the rock with the find sitting down inside it
-// (docs/mine-mockup/spec-ore.md). Four pieces, the same four for all three markers, all of them
+// (docs/mine-mockup/spec-ore.md). Four pieces, the same four for every marker, all of them
 // inside the 24-unit box that was already there: no extra layer, no mask and no new element.
 //
 //   POCKET  an angular ink hollow at .92. It is INK AND NOT ROCK-COLOURED on purpose: the wall
@@ -81,13 +90,13 @@ const C = {
   red: '#d4453a'
 };
 
-// One marker, as a standalone SVG. 24-unit viewBox whatever the rendered size, so the three are
+// One marker, as a standalone SVG. 24-unit viewBox whatever the rendered size, so all five are
 // drawn to one grid and only the CSS box differs
 function svg(body) {
   return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'>" + body + '</svg>';
 }
 
-// THE POCKET, which is the same hollow for all three and for both states.
+// THE POCKET, which is the same hollow for every marker and for both states.
 //
 // TEN VERTICES, ASYMMETRIC, AND NO EDGE PARALLEL TO THE BOX. All three are deliberate and all
 // three were rendered before they were chosen (spec-ore.md, 3-1 and 9):
@@ -211,8 +220,92 @@ function fever(mode) {
     + "<path d='" + FEVER_CORE[mode] + "' fill='" + lit(mode) + "'/>";
 }
 
-const DRAW = { gem: gem, relic: relic, fever: fever };
-const KINDS = ['gem', 'relic', 'fever'];
+// --- a blade: a sword stuck in the rock hilt first, steel, with a gilt guard ----------------------
+//
+// THE FOURTH KIND, AND IT COST THE ONE ENTRY THIS FILE SAID IT WOULD (1.45.0). A row of `DRAW`, a
+// row of `KINDS` and three rules in the stylesheet, and the pocket, the rim, the broken edge and the
+// lock all arrive with it rather than being drawn again.
+//
+// WHAT IS BURIED IS THE GRIP, which is the one thing that makes a sword readable as a thing IN rock
+// rather than a thing lying on it: a sword that fell down a drift lands point first or hilt first,
+// and hilt first is the one that leaves the blade where the light is. So the break runs across the
+// hilt, and the three states are how far down the hilt the rock comes:
+//
+//   open    the guard is clear of the rock and the gilt bar is on it
+//   locked  the break is above the guard, so the blade is all there is and the gilt is gone with it
+//   bare    the whole sword, grip and pommel, with nothing cut off
+//
+// IT IS DIAGONAL FOR THE RELIC'S OWN REASON. A sword drawn upright is a crossguard on a vertical
+// axis, which is a cross or a figure, and the one thing a marker in this band may not be is a
+// figure (the band already has one and it is the crab). Nothing here is symmetric about anything.
+//
+// STEEL AND NOT GOLD, so it is not a second relic: the body is the gem's own `steel` and what
+// separates it from a gem is the silhouette and the one gilt bar across it. It renders at 48px, so
+// a unit is two pixels
+const BLADE_BODY = {
+  open: 'M21.4 3 21.1 6.3 13.9 13.5 16 13.9 14.3 15.6 13 14 11.9 15.2 10.6 13.6 8.8 10.1 10.5 8.4 10.9 10.5 18.1 3.3Z',
+  locked: 'M21.4 3 21.1 6.3 14.6 12.2 13 10.8 12.2 12.6 11 10.6 18.1 3.3Z',
+  bare: 'M21.4 3 21.1 6.3 13.9 13.5 16 13.9 14.3 15.6 12.6 13.9 10.7 15.8 8.5 17 8.6 14.2 10.5 12.3 8.8 10.1 10.5 8.4 10.9 10.5 18.1 3.3Z'
+};
+// The bevel down the blade's lit side, which is the lit face here. It is the long thin one of the
+// bodies, so the facet is a strip along the edge rather than a half of the shape
+const BLADE_LIT = {
+  open: 'M20.4 4 18.1 3.3 10.9 10.5 12.3 11.9Z',
+  locked: 'M20.4 4 18.1 3.3 12.2 9.2 13.5 10.6Z',
+  bare: 'M20.4 4 18.1 3.3 10.9 10.5 12.3 11.9Z'
+};
+// ...and the guard, which is the gilt bar and the only gold on it. It is OFF the locked one because
+// the locked one is cut above it: there is no rule here saying "hide the gold", only a break that
+// happens to be higher than the bar is
+const BLADE_GUARD = 'M10.5 8.4 16 13.9 14.3 15.6 8.8 10.1Z';
+function blade(mode) {
+  return (inWall(mode) ? POCKET + RIM : '')
+    + "<path d='" + BLADE_BODY[mode] + "' fill='" + C.steel + "' stroke='" + C.ink
+    + "' stroke-width='1.2' stroke-linejoin='round'/>"
+    + "<path d='" + BLADE_LIT[mode] + "' fill='" + lit(mode) + "'/>"
+    + (mode === 'locked' ? ''
+      : "<path d='" + BLADE_GUARD + "' fill='" + C.gold + "' stroke='" + C.ink
+      + "' stroke-width='1' stroke-linejoin='round'/>");
+}
+
+// --- a crown: a tilted band with three points, gold, with one red stone ---------------------------
+//
+// THE RAREST THING IN THE WALL, so it is the brightest and the widest. Gold again, because the
+// palette has one warm metal and a crown drawn in `steel` is a crown made of the gem; what keeps it
+// off the relic is the silhouette (a band with points against a tilted ingot) and the stone.
+//
+// THE STONE IS `red` AND THAT IS NOT THE FEVER'S RED COMING BACK. A bolt is red all over with a
+// cream core and nothing else in the picture; this is one 5px diamond on a field of gold, and red
+// on gold is what a crown is. It is in all three states, because it is not a signal: what says
+// locked here is the same lit face every other marker uses.
+//
+// THE BREAK RUNS ACROSS THE BAND, which is the bottom of a crown, so the three states are how much
+// of the band the rock has come up over -- and the points are the part that survives a locked one,
+// which is what keeps "a crown is being missed" legible at the width the band is drawn at
+const CROWN_BODY = {
+  open: 'M4.4 15 6 8.2 8.4 11.6 11.4 5 14.6 9.6 18.2 7 20 13 18.4 15.6 15.8 13.8 12.8 16.2 9.6 14 7 16Z',
+  locked: 'M5.2 11.8 6 8.2 8.4 11.6 11.4 5 14.6 9.6 18.2 7 19.2 11 17.6 12.8 15.4 11.4 12.6 13.4 9.8 11.6 7.4 13.2Z',
+  bare: 'M4.4 15 6 8.2 8.4 11.6 11.4 5 14.6 9.6 18.2 7 20 13 19.2 17.2 5 18.4Z'
+};
+// The band's own lit edge, which is the widest flat thing on it. It follows the break, so a locked
+// one carries a narrower band higher up
+const CROWN_LIT = {
+  open: 'M4.6 13 20 11.5 20 13.6 4.8 15.2Z',
+  locked: 'M5.3 11.2 19.2 10 19.3 11.7 5.4 12.9Z',
+  bare: 'M4.6 13 20 11.5 20 13.6 4.8 15.2Z'
+};
+const CROWN_STONE = 'M11.4 7.4 12.5 8.6 11.4 9.8 10.3 8.6Z';
+function crown(mode) {
+  return (inWall(mode) ? POCKET + RIM : '')
+    + "<path d='" + CROWN_BODY[mode] + "' fill='" + C.gold + "' stroke='" + C.ink
+    + "' stroke-width='1.2' stroke-linejoin='round'/>"
+    + "<path d='" + CROWN_LIT[mode] + "' fill='" + lit(mode) + "'/>"
+    + "<path d='" + CROWN_STONE + "' fill='" + C.red + "' stroke='" + C.ink
+    + "' stroke-width='.8' stroke-linejoin='round'/>";
+}
+
+const DRAW = { gem: gem, relic: relic, fever: fever, blade: blade, crown: crown };
+const KINDS = ['gem', 'relic', 'fever', 'blade', 'crown'];
 
 // Every picture this file has, by kind and by state. Built rather than listed so a fourth kind is
 // one entry in DRAW and nothing else, and so no state can be left out of one kind by accident
@@ -265,17 +358,27 @@ const CSS = `
   .mn-ore.gem.locked{background-image:${art('gem', 'locked')};}
   .mn-ore.relic.locked{background-image:${art('relic', 'locked')};}
   .mn-ore.fever.locked{background-image:${art('fever', 'locked')};}
+  .mn-ore.blade{width:48px;height:48px;background-image:${art('blade', 'open')};}
+  .mn-ore.crown{width:48px;height:48px;background-image:${art('crown', 'open')};}
+  .mn-ore.blade.locked{background-image:${art('blade', 'locked')};}
+  .mn-ore.crown.locked{background-image:${art('crown', 'locked')};}
   .mn-ore.pop.gem{background-image:${art('gem', 'bare')};}
   .mn-ore.pop.relic{background-image:${art('relic', 'bare')};}
   .mn-ore.pop.fever{background-image:${art('fever', 'bare')};}
+  .mn-ore.pop.blade{background-image:${art('blade', 'bare')};}
+  .mn-ore.pop.crown{background-image:${art('crown', 'bare')};}
   .mn-stack i.gem{background-image:${art('gem', 'bare')};}
   .mn-stack i.relic{background-image:${art('relic', 'bare')};}
+  .mn-stack i.blade{background-image:${art('blade', 'bare')};}
+  .mn-stack i.crown{background-image:${art('crown', 'bare')};}
 `;
 
 // BODY is exported for one reason and it is worth naming: the broken bottom edge is the single
 // line this redraw turns on (spec-ore.md, 3-3), and "the silhouette is interrupted" is a fact about
 // the body's own vertices rather than about anything a rendered page could be asked. A check that
 // could only read the finished picture would pass on a body whose bottom had been straightened
-const BODY = { gem: GEM_BODY, relic: RELIC_BODY, fever: FEVER_BODY };
+const BODY = {
+  gem: GEM_BODY, relic: RELIC_BODY, fever: FEVER_BODY, blade: BLADE_BODY, crown: CROWN_BODY
+};
 
 module.exports = { C, CSS, ART, BODY, KINDS, MODES, POCKET, RIM, uri };

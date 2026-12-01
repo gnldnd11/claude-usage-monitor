@@ -492,7 +492,13 @@ module.exports = {
       // ...AND IT IS STILL LEGIBLE WHAT IS BEING MISSED, which is this file's oldest line: a
       // reader who cannot see which find the next step buys has nothing on the other side of the
       // purchase. The body keeps its own colour in both states
-      const BODY_FILL = { gem: ore.C.steel, relic: ore.C.gold, fever: ore.C.red };
+      const BODY_FILL = {
+        gem: ore.C.steel, relic: ore.C.gold, fever: ore.C.red,
+        // THE BLADE IS THE GEM'S STEEL AND NOT A GOLD OF ITS OWN, which is the 1.45.0 pair's whole
+        // claim on the palette: two kinds arrived and no colour did. What tells a locked blade from
+        // a locked gem is the silhouette, which is what a 48px marker has and a 24px one does not
+        blade: ore.C.steel, crown: ore.C.gold
+      };
       ok('and a locked marker still says WHICH find is being missed, by keeping its own colour',
         ore.KINDS.every((k) => ore.ART[k].locked.indexOf("fill='" + BODY_FILL[k] + "'") >= 0),
         ore.KINDS.map((k) => k + ':' + BODY_FILL[k]).join(' '));
@@ -513,10 +519,15 @@ module.exports = {
         (decls().match(/background-image:url\([^;]*/g) || []).length + ' single-layer rule(s)');
       // WHAT POPS AND WHAT IS IN THE BAG IS THE BARE BODY, and the pop has to BEAT the locked rule
       // to say it: both are (0,3,0), so the only thing deciding it is which stands later
-      ok('what leaves the wall and what is in the bag are both the bare drawing',
-        bg('.mn-ore.pop.gem') === 'url("' + ore.uri(ore.ART.gem.bare) + '")'
-        && bg('.mn-stack i.gem') === 'url("' + ore.uri(ore.ART.gem.bare) + '")',
-        bg('.mn-ore.pop.gem').slice(0, 60));
+      // ...FOR EVERY KIND THE BAG CAN HOLD, which is every kind but the fever (mine.js, SEAMS: what
+      // a fever gives is ground, so there is nothing of it to carry). A kind added to the wall and
+      // not to the bag draws an empty 18px box on the shelf, and the shelf is where the reader
+      // looks to see what they found
+      const BAGGED = ore.KINDS.filter((k) => k !== 'fever');
+      ok('what leaves the wall and what is in the bag are both the bare drawing, in every kind',
+        BAGGED.every((k) => bg('.mn-ore.pop.' + k) === 'url("' + ore.uri(ore.ART[k].bare) + '")'
+          && bg('.mn-stack i.' + k) === 'url("' + ore.uri(ore.ART[k].bare) + '")'),
+        BAGGED.map((k) => k + ':' + (bg('.mn-stack i.' + k) === 'url("' + ore.uri(ore.ART[k].bare) + '")')).join(' '));
       ok('...and the pop out-ranks the locked rule by standing after it, which is all that decides it',
         decls().indexOf('.mn-ore.pop.gem') > decls().indexOf('.mn-ore.gem.locked')
         && decls().indexOf('.mn-ore.gem.locked') > 0,
@@ -571,11 +582,11 @@ module.exports = {
         classes().join(' | '));
       // AND NEITHER STATE MOVES THE BOX. A pocket that grew the marker would move every seam on
       // the band, since a marker is centred on its own depth (docs/game-panels.md, 8-3)
-      ok('and neither state changed the box: 24 for a gem and a fever, 48 for a relic, as before',
+      ok('and neither state changed the box: 24 for a gem and a fever, 48 for the three big ones',
         /width:24px/.test(rule('.mn-ore.gem')) && /width:24px/.test(rule('.mn-ore.fever'))
-        && /width:48px/.test(rule('.mn-ore.relic'))
+        && ['relic', 'blade', 'crown'].every((k) => /width:48px/.test(rule('.mn-ore.' + k)))
         && !/width:/.test(rule('.mn-ore.gem.locked')),
-        rule('.mn-ore.relic'));
+        ['relic', 'blade', 'crown'].map((k) => k + ':' + /width:48px/.test(rule('.mn-ore.' + k))).join(' '));
       ok('no handler threw', errors.length === 0, errors.map((e) => e && e.message).join(' | '));
       return;
     }
@@ -1609,16 +1620,20 @@ module.exports = {
       }
       ok('and the drift gives up both kinds of thing', kinds().length === 2,
         kinds().join() + ' at depth ' + seeNow().depth + ', step ' + stepOf());
-      // TWO PILES AND NOT FIVE. Five rows do not fit one line at a 250px sidebar, and there is
-      // nothing a reader could do with the difference between three Quartz and three Amethyst:
-      // one button sells the bag
-      ok('the bag groups the five rows into the two kinds the host sends',
-        sack().length === 2 && piles().join(' ').indexOf('gem:') === 0
-        && /relic:/.test(piles().join(' ')),
+      // ONE PILE PER KIND AND NOT PER ROW. Seven sellable rows do not fit one line at any sidebar
+      // this panel reaches, and there is nothing a reader could do with the difference between
+      // three Quartz and three Amethyst: one button sells the bag.
+      // ...AND THE TABLE'S ORDER BACKWARDS (1.45.0, games/mine/panel.js's mnPiles). The shelf
+      // clips rather than wrapping and the table runs commonest-to-rarest, so drawn as it stands
+      // the pile that is cut off is the rarest find the reader has. This is the assertion that
+      // would go quiet if that reverse were dropped
+      ok('the bag groups the rows into the kinds the host sends, rarest first',
+        sack().length === 2 && piles().join(' ').indexOf('relic:') === 0
+        && /gem:/.test(piles().join(' ')),
         piles().join(' '));
       ok('each pile is a picture and a count, with no name and no "x"',
         sack().every((e) => e.children.length === 2
-          && /^(gem|relic)$/.test(e.firstElementChild.className))
+          && /^(gem|relic|blade|crown)$/.test(e.firstElementChild.className))
         && !/[A-Za-z]/.test(text('mnHeap')),
         piles().join(' ') + ' / ' + JSON.stringify(text('mnHeap')));
       // THE COUNT IS THE SUM OF THAT KIND'S ROWS, which is the host's got[] added up and not a
@@ -1628,8 +1643,8 @@ module.exports = {
         return v.pays.reduce((a, r) => a + (r.kind === kind ? (v.got[r.row] | 0) : 0), 0);
       };
       ok('and the count on a pile is every row of that kind in the host\'s own bag',
-        piles().join(' ') === 'gem:' + sumOf('gem') + ' relic:' + sumOf('relic'),
-        piles().join(' ') + ' vs gem:' + sumOf('gem') + ' relic:' + sumOf('relic'));
+        piles().join(' ') === 'relic:' + sumOf('relic') + ' gem:' + sumOf('gem'),
+        piles().join(' ') + ' vs relic:' + sumOf('relic') + ' gem:' + sumOf('gem'));
       ok('a fever is not in the bag, because what it gives is ground',
         !/fever/.test(piles().join(' ')), piles().join(' '));
 

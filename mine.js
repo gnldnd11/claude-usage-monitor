@@ -41,8 +41,9 @@
 //      ledger. Enumerated over the seam table, the relic spacing rule and the fever's grant, as an
 //      exact rational, ONCE PER STEP, all five hundred of them: a step is a key (see the ladder
 //      below), so each one takes a different set out of the wall and the ceiling has to stand
-//      against the richest of them. THE CEILING IS 2:1 SINCE 1.42.0 and the table under it is
-//      sixteen times what it was; the derivation is at EARN_CAP and the sum is in the suite
+//      against the richest of them. THE CEILING IS 19:1 SINCE 1.45.0, where it was 2:1 from 1.42.0
+//      and 15% before that: the table under it is five times 1.42.0's with two rows added, and both
+//      halves of that are one request. The derivation is at EARN_CAP and the sum is in the suite
 //   b  A STRETCH PAYS ONCE. `claimedTo` is a boundary, so the same ground cannot be claimed twice,
 //      and a claim that loses a merge takes `earned` and `claimedTo` back together
 //   c  PICKS DO NOT OVERLAP: THE GROUND IS COUNTED ONCE. Fitting one replaces the anchor, so two
@@ -163,11 +164,12 @@ const FIST_DIV = 8;
 // WHAT THE CURVES ARE TUNED AGAINST, in order of who wins:
 //
 //   1. claim (a). rate(step) = E_cell x CREDIT_UNIT / (CELL_M x work(step)), and the WORST step has
-//      to come in under EARN_CAP. The worst is step 500 at 191.750%, so the margin is 8.250 points.
+//      to come in under EARN_CAP. The worst is step 500 at 1831.514%, so the margin is 68.486
+//      points (1.45.0: it was 191.750% against 200 before the x5 and the two new rows).
 //      WHAT FIXES THE PAY TABLE IS THE WINDOW, not the ruler. A cell is the lookahead (CELL_M) and
 //      the lookahead is six ordinary replies of the fastest step, so a cell costs six replies of
 //      work however fast the ruler is, and the credits a cell may pay are EARN_CAP of that:
-//      6 x REPLY_TOK x EARN_CAP / CREDIT_UNIT = 36.72 credits, whatever else moves
+//      6 x REPLY_TOK x EARN_CAP / CREDIT_UNIT = 348.84 credits, whatever else moves
 //   2. EVERY STEP IS RECOVERED BY THE GROUND IT DIGS, because a pick is for ever: a step brings in
 //      the extra credits its extra speed is worth from the moment it is fitted until the reader
 //      stops working, so there is no amount of digging over which it fails to clear its price. The
@@ -414,27 +416,45 @@ function fitted(before, after) {
 // The promise of claim (a), as this module's own constant so the suite is written against it rather
 // than against a number typed twice.
 //
-// 200%, AND THE REASON IS THE LEDGER (1.42.0). Every ceiling this game has had was 15%, and at
-// 15% the mine is a rounding error on the balance: this reader's own throughput is 43.1 MT of
-// weighted tokens a day, which is 4,310 credits of ordinary earning, and the most the wall could
-// add to that was 522. The reader's words for it were that the ore is far too cheap, and they are
-// arithmetically right -- at a twelfth of the ledger, the thing that pays is the work and the mine
-// is a decoration on it. 200% is TWICE WHAT THE LEDGER GIVES FOR THE SAME TOKENS, so at the top of
-// the ladder two credits in three on this screen were dug rather than earned, and that is the
-// figure the reader chose out of three.
+// A MULTIPLE OF THE LEDGER, AND THAT IS THE PART THAT NEVER MOVES. Every ceiling this game has had
+// was 15% until 1.42.0, and at 15% the mine was a rounding error on the balance: this reader's own
+// throughput is 43.1 MT of weighted tokens a day, which is 4,310 credits of ordinary earning, and
+// the most the wall could add to that was 522. 1.42.0 took it to 200%, twice what the ledger gives
+// for the same tokens.
 //
-// WHY A MULTIPLE OF THE LEDGER AT ALL, now that it is above 1:1. The mine is still a game played
-// with work that was done anyway, so it may not pay for work that was not: every term in the sum
-// is a number of weighted tokens times a rate, which means a reader who stops working stops being
-// paid however deep they are and however long the pick sat in the wall. That property is what the
-// ceiling is for, and it does not care whether the multiple is a tenth or a double.
+// WHY A MULTIPLE OF THE LEDGER AT ALL, now that it is far above 1:1. The mine is still a game
+// played with work that was done anyway, so it may not pay for work that was not: every term in the
+// sum is a number of weighted tokens times a rate, which means a reader who stops working stops
+// being paid however deep they are and however long the pick sat in the wall. That property is what
+// the ceiling is for, and it does not care whether the multiple is a tenth or a nineteenth-fold.
 //
-// WHAT THE BAND NOW IS: the realised rate is 191.750% at the worst step and the margin of 8.250
-// points is the room the seam table has to be retuned in without this line moving. The band is
-// one-sided on purpose. It has been RE-ENUMERATED at every release that touched the window, the
-// ruler, the cell or the table, and 1.42.0 touched two of them -- there is no sentence about this
-// one that is true without doing the sum.
-const EARN_CAP_NUM = 200;
+// --- 1900%, AND WHY IT IS NOT A NUMBER ANYBODY CHOSE (1.45.0) ------------------------------------
+//
+// THE READER ASKED FOR TWO THINGS AND THIS LINE IS WHAT THE TWO OF THEM COST. They said the mine
+// earns far too little and they wanted five times as much of it, and they asked for hidden finds in
+// the wall -- a sword, a crown. The mine alone was raised for it: not one figure in the market, the
+// shop, the card games or the price ladder moved, which is what makes five times the pay five times
+// the buying power rather than five times the number on a receipt.
+//
+//   x5            every sellable row of SEAMS is multiplied by five, exactly. 958.750% on its own
+//   two new rows  the sword and the crown, which the reader asked for and which are not free
+//
+// THE SECOND HALF IS THE EXPENSIVE ONE AND THE ARITHMETIC IS WORTH WRITING DOWN, because the next
+// person to be asked for a rarer find will meet it again. A row is worth `odds x pay` out of 64
+// buckets, so what a find costs the ceiling is its price TIMES HOW OFTEN IT TURNS UP -- and one
+// bucket is the rarest anything can be here (BUCKETS, and the hash's six bits). At a 2,500-credit
+// idol standing in two buckets, a find in one bucket that is worth looking at beside it is worth a
+// few thousand, and a few thousand on one bucket is a fifth of the whole table again. So a find
+// cannot be made rare enough to be cheap: THE GRAIN OF THE WALL IS THE FLOOR ON WHAT A JACKPOT
+// COSTS, and the two rows together come to 873.764 points of the figure below.
+//
+// WHAT THE BAND NOW IS: the realised rate is 1831.514% at the worst step, which is 96.4% of this
+// ceiling, and the margin of 68.486 points is the room the seam table has to be retuned in without
+// this line moving. It has been RE-ENUMERATED at every release that touched the window, the ruler,
+// the cell or the table -- there is no sentence about this one that is true without doing the sum,
+// and test/mine.test.js is where the sum is (both sides of it: the table may not pass this line and
+// may not fall under four fifths of it either).
+const EARN_CAP_NUM = 1900;
 const EARN_CAP_DEN = 100;
 
 // --- the layout ---------------------------------------------------------------------------------
@@ -454,7 +474,7 @@ const EARN_CAP_DEN = 100;
 //
 // AND THAT IS WHAT FIXES THE PAY TABLE. A cell costs CELL_M x work(step) tokens, the lookahead is
 // six ordinary replies of the fastest step, so a cell is six replies of work: 183,600 weighted
-// tokens, or 18.36 credits of ordinary earning, whatever the ruler. EARN_CAP of that is 36.72
+// tokens, or 18.36 credits of ordinary earning, whatever the ruler. EARN_CAP of that is 348.84
 // credits a cell, and the table below is what fits under it in whole credits
 const CELL_M = 30;
 
@@ -462,30 +482,39 @@ const CELL_M = 30;
 // that the suite can enumerate every bucket exactly rather than sample it
 const BUCKETS = 64;
 
-// THE SEAM TABLE. `odds` is buckets out of BUCKETS and the 16 left over are barren rock, which is
-// what makes the drift read as rock with things in it rather than as a conveyor belt.
+// THE SEAM TABLE. `odds` is buckets out of BUCKETS and the 13 left over are barren rock, which is
+// what makes the drift read as rock with things in it rather than as a conveyor belt. THAT COUNT IS
+// A FLOOR AND NOT A LEFTOVER: a wall with nothing empty in it is a conveyor belt whatever is drawn
+// on it, so the two rows added in 1.45.0 took three buckets of the sixteen that were spare and the
+// next row to be asked for has three to take before this stops being true.
 //
-// The pays are tuned DOWN to the ceiling and not up to a feeling: see test/mine.test.js, which
-// enumerates this table against EARN_CAP at every step and would fail on a single pay raised past
-// it. The shape of the ladder is 1 / 3 / 7 for the three gems and 20 / 71 for the two relics, so
-// a relic is worth a handful of gems and the rarest find is a thirtieth of the ladder it opens on.
+// The pays are tuned to the ceiling and not to a feeling: see test/mine.test.js, which enumerates
+// this table against EARN_CAP at every step and would fail on a single pay raised past it -- or on
+// a table left so far under it that the ore is cheap again (the band is two-sided).
 //
-// SIXTEEN TIMES 1.41.0'S TABLE (1.42.0), which is the whole of what the ceiling above bought. The
-// reader's complaint was that the ore is far too cheap, and under a 15% ceiling they were right by
-// construction: a quartz was one credit, which is a tenth of the first pick and four thousandths
-// of an hour's ordinary earning, so no find could be worth looking at. The multiple is not a taste
-// either -- it is EARN_CAP divided by what the table realised, and the enumeration is what says
-// where that lands (191.750% against a 200% line; the brief's own estimate of sixteen and a half
-// came out at 200.982% and would have shipped a mine over its own ceiling).
+// FIVE TIMES 1.42.0'S TABLE, PLUS TWO ROWS (1.45.0), and the two halves are one change because they
+// were one request: the reader earns too little in the mine and wants five times as much, and they
+// want hidden things in the wall -- a sword, a crown. EARN_CAP's own note has the arithmetic of what
+// the second half costs; the short version is that one bucket in 64 is the rarest anything can be
+// here, so a find worth looking at beside a 2,500-credit idol cannot be made cheap by making it rare.
 //
-// AND THE GEMS GOT THEIR OWN LADDER BACK. 1.41.0 compressed them to 1/2/3 for one reason: quartz
-// cannot go under one whole credit and it is 20 of the 64 buckets, so a table fitting under 2.75
-// credits a cell could not also be 1/3/7. Under 36.72 credits a cell it can, and 7/21/49 is that
-// shape at the scale the ceiling allows: amethyst is seven quartz again rather than three, which
-// is what makes the rarer gem a different event and not a bigger number. The RELICS keep the
-// proportions they have had since 1.40.0 (140 is 2.86x the best gem against 2.79x, and 500 is
-// 3.57x the coin against 3.59x), and the two round numbers at the top are round on purpose: they
-// are what the Sell button prints.
+//   x5                 7/21/49/140/500 became 35/105/245/700/2500. The fever stays at 0
+//   Lost sword         two buckets, 3,000. The idol's own rarity, a little dearer than it
+//   Gold crown         ONE bucket, 5,000. The rarest thing in the wall and the dearest
+//
+// THE TWO NEW ROWS ARE AT THE END OF THE TABLE AND NOT IN PAY ORDER, and that is the one thing about
+// them that is not taste. Two things are indexed by a row's PLACE here: the bucket table below
+// (every row takes `odds` buckets in turn, so inserting one shifts every bucket after it and the
+// whole wall rearranges under every reader who already knows where their gems are) and the bag's
+// `got[]`/`sold[]` in a stored record. Appended, both are untouched: buckets 0..47 hold exactly what
+// they held in 1.45.0, the sword and the crown stand where barren rock stood, and a record written
+// by any older build reads back on the same rows.
+//
+// AND THE GEMS KEEP THE LADDER 1.42.0 GAVE THEM BACK. 1.41.0 compressed them to 1/2/3 for one
+// reason: quartz cannot go under one whole credit and it is 20 of the 64 buckets, so a table
+// fitting under 2.75 credits a cell could not also be 1/3/7. The shape is 1/3/7 for the three gems
+// and 20/71 for the two relics whatever the scale, so a relic is worth a handful of gems; the
+// round numbers at the top are round on purpose, because they are what the Sell button prints.
 //
 // `gate` IS THE LOWEST STEP THE WALL GIVES THE ROW UP TO, and it is the whole of "a pick is a key".
 // Three things to keep about it:
@@ -500,6 +529,13 @@ const BUCKETS = 64;
 //             drawings until 1.45.0 and they are not any more (TIERS): what the two still share is
 //             that no DRAWING spans a gate, which is a check of its own
 //
+// THE TWO NEWEST ROWS ARE AT GATE 350 BECAUSE THERE IS NOWHERE ELSE FOR THEM (1.45.0). A gate has to
+// be a band's first step and the bands are 1 / 50 / 175 / 350, so the top band is the only one a
+// find rarer than the idol can stand in -- and a FIFTH band is not available to be invented, because
+// `save` projects the step onto a four-row `pick` for a 1.41.0 window to read and that window's own
+// table has four rows in it (see BANDS, and `save`). So the top band opens three rows now instead of
+// one, which is also what makes the last gate worth the climb it costs.
+//
 // AND A LOCKED ROW STILL CLEARS ITS NEIGHBOURS. The spacing rule (`seamAt`) reads the LAYOUT, which
 // is the same at every step, so an idol a first-step pick cannot lift still keeps the two cells
 // beside it empty. That is deliberate twice over: the screen's 48px marker needs that room whether
@@ -512,12 +548,22 @@ const BUCKETS = 64;
 // Its gate is the lowest of the three because the ground it gives is worth less than a relic is:
 // the bands open the three gated rows in the order of what they are worth, cheapest first.
 const SEAMS = Object.freeze([
-  { name: 'Quartz', kind: 'gem', pay: 7, odds: 20, gate: 0 },
-  { name: 'Garnet', kind: 'gem', pay: 21, odds: 14, gate: 0 },
-  { name: 'Amethyst', kind: 'gem', pay: 49, odds: 6, gate: 0 },
-  { name: 'Old coin', kind: 'relic', pay: 140, odds: 4, gate: 175 },
-  { name: 'Crab idol', kind: 'relic', pay: 500, odds: 2, gate: 350 },
-  { name: 'Fever', kind: 'fever', pay: 0, odds: 2, gate: 50 }
+  { name: 'Quartz', kind: 'gem', pay: 35, odds: 20, gate: 0 },
+  { name: 'Garnet', kind: 'gem', pay: 105, odds: 14, gate: 0 },
+  { name: 'Amethyst', kind: 'gem', pay: 245, odds: 6, gate: 0 },
+  { name: 'Old coin', kind: 'relic', pay: 700, odds: 4, gate: 175 },
+  { name: 'Crab idol', kind: 'relic', pay: 2500, odds: 2, gate: 350 },
+  { name: 'Fever', kind: 'fever', pay: 0, odds: 2, gate: 50 },
+  // THE TWO HIDDEN ONES, APPENDED (1.45.0: see the table's own note for why the end and not the
+  // middle). They are their own KINDS rather than more relics because the screen draws a kind and
+  // the reader asked to find a sword and a crown, not two more ingots (games/mine/ore.js).
+  // THEY ARE NOT IN THE SPACING RULE, and that is deliberate: `seamAt` clears the cells either side
+  // of a standing RELIC, and these two stand in the rock the way a gem does. Nothing is lost by it
+  // -- a cell is the whole lookahead (CELL_M), so two markers cannot share the screen at any width
+  // whatever the rule says -- and what is gained is that the wall is the same wall it was: adding
+  // them to the rule would change where every existing gem and relic stands
+  { name: 'Lost sword', kind: 'blade', pay: 3000, odds: 2, gate: 350 },
+  { name: 'Gold crown', kind: 'crown', pay: 5000, odds: 1, gate: 350 }
 ].map((s) => Object.freeze(s)));
 
 // How many kinds there are to hold. The inventory is indexed by the row's place in the table above,

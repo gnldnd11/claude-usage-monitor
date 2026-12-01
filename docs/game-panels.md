@@ -1489,9 +1489,9 @@ Sell 을 누른다 ->  그 줄 전부가 크레딧이 된다  sold[row] += 보�
   seam: [                      // 창 안에 있는 것만. 셀이 창과 같아서 0개나 1개다
     { at: 1320, row: 3, kind: 'relic', locked: true }   // 벽에 있고 이 단계론 못 꺼낸다
   ],
-  got: [3, 0, 1, 0, 0, 0],     // 종류별 보유 수(표 순서). 피버 칸은 언제나 0
-  worth: 7,                   // 가방 전체가 팔리면 받을 크레딧. 화면이 곱하지 않는다
-  found: { row: 1, name: 'Garnet', pay: 5, n: 3 } | null,    // 방금 나온 것과 그 값
+  got: [3, 0, 1, 0, 0, 0, 0, 0],  // 줄별 보유 수(표 순서, 1.46.0 부터 여덟). 피버 칸은 언제나 0
+  worth: 350,                 // 가방 전체가 팔리면 받을 크레딧. 화면이 곱하지 않는다
+  found: { row: 1, name: 'Garnet', pay: 105, n: 3 } | null,  // 방금 나온 것과 그 값
   fever: { to: 1700, hits: 4, pay: 9 } | null,               // 질주가 걸렸다
   fitted: { tier: 5, name: 'Obsidian pick', step: 325 } | null,  // 방금 끼운 연장이 바뀌었다
   offer: {                     // 버튼이 끼우는 것. 다음 단계 하나뿐이고 맨 위는 반복된다
@@ -1501,13 +1501,13 @@ Sell 을 누른다 ->  그 줄 전부가 크레딧이 된다  sold[row] += 보�
     opens: [3]                 // 이 단계가 새로 열어 주는 줄(행 번호). 없으면 []
   } | null,
   pays: [                      // `?` 폴드. 확률은 안 온다
-    { row: 4, name: 'Crab idol', kind: 'relic', pay: 26, locked: true }
+    { row: 7, name: 'Gold crown', kind: 'crown', pay: 5000, locked: true }
   ]
 }
 ```
 
 **낱말은 넷이고 넷 다 문장이 아니다.** `unit`(호스트가 정하는 자), `tool`(집게가 비었나),
-`kind`(마커의 크기 급: 24px 젬 · 48px 유물 · 피버), `name`(그림 하나의 이름).
+`kind`(어느 그림인가: 24px 젬 · 24px 피버 · 48px 유물 · 48px 검 · 48px 왕관), `name`(그림 하나의 이름).
 **1.41.0 에서 빠진 것은 화면이 상주로 찍던 것 전부**다: `pickName`, 그리고 어느 단계가
 필요한지 말하던 `pays[].needs`. **`name` 은 찍기 위한 것이 아니라 읽어 주기 위한 것**이다
 (`games/README.md` 4절: 카드를 그리는 것은 그 이름을 지녀야 한다). 화면은 그림을 그리고

@@ -113,11 +113,13 @@
 
   // The kinds the host can send. A kind this build does not know draws as a gem rather than as
   // nothing: a hole in the rock where a marker should be is a seam the reader cannot see coming
-  var MN_KINDS = { gem: 'gem', relic: 'relic', fever: 'fever' };
-  var MN_WORDS = { gem: 'a gem', relic: 'a relic', fever: 'a fever' };
+  var MN_KINDS = { gem: 'gem', relic: 'relic', fever: 'fever', blade: 'blade', crown: 'crown' };
+  var MN_WORDS = {
+    gem: 'a gem', relic: 'a relic', fever: 'a fever', blade: 'a sword', crown: 'a crown'
+  };
   // ...and what a PILE of them is called, for the bag's read-out. The bag holds things, so a fever
   // is not in here: what one gives is ground (mine.js, SEAMS)
-  var MN_PILE = { gem: 'gem', relic: 'relic' };
+  var MN_PILE = { gem: 'gem', relic: 'relic', blade: 'sword', crown: 'crown' };
 
   // The five pictures the host resolved for this game (games/mine/meta.js's `art`). They are
   // handed to the stylesheet as custom properties on the band rather than written onto elements,
@@ -192,7 +194,7 @@
   // WHAT IT IS FOR is the only arithmetic on this screen that needs a pixel: a seam is kept when
   // ANY PART of its drawing is inside the band, and how much of it there is to be inside is a
   // number of pixels rather than a number of metres (section 5-2)
-  var MN_ORE_W = { gem: 24, relic: 48, fever: 24 };
+  var MN_ORE_W = { gem: 24, relic: 48, fever: 24, blade: 48, crown: 48 };
 
   var mn = {
     st: null,            // the last state the host sent
@@ -915,15 +917,26 @@
 
   // --- the bag ------------------------------------------------------------------------------------
 
-  // THE TWO PILES, which are the table's five sellable rows GROUPED BY KIND. The kind is the host's
-  // word, sent beside every row (mine.paysFor), so the grouping is a reading of the reply and not a
+  // THE PILES, which are the table's sellable rows GROUPED BY KIND. The kind is the host's word,
+  // sent beside every row (mine.paysFor), so the grouping is a reading of the reply and not a
   // taxonomy invented here; adding two counts together is not pricing anything, and the screen
   // never multiplies a count by a pay (4-5: the total is `worth`).
   //
-  // WHY TWO AND NOT FIVE (spec-dig.md, 4-3). Five rows do not fit one line at a sidebar of 250, and
+  // WHY NOT ONE PILE PER ROW (spec-dig.md, 4-3). Seven rows do not fit one line at any sidebar, and
   // there is nothing a reader could DO with the difference between three Quartz and three Amethyst:
   // one button sells the bag. A distinction that changes no decision is weight.
   // A FEVER IS NOT IN THE BAG. What it gives is ground, so there is nothing of it to hold
+  //
+  // AND THEY ARE DRAWN IN THE TABLE'S ORDER BACKWARDS, which is the one line here that is a
+  // judgment (1.45.0, when the sword and the crown made it four piles instead of two). Measured at
+  // a 250 sidebar the shelf is 46px and one pile is 35, and at a 351 sidebar it is 147 and three
+  // fit: FOUR PILES DO NOT FIT AT ANY WIDTH THIS PANEL REACHES, so something is always cut off
+  // (.mn-heap clips rather than wrapping, and the row's own note says why). What is cut off is
+  // whatever is last, so the only question left is which end the reader loses -- and the table runs
+  // commonest-to-rarest, so drawn as it stands the thing that goes is the crown they just found
+  // while the gems they have hundreds of stay. Backwards, the shelf holds the rarest things it has
+  // room for. It is still the host's own order and nothing here decides what is rare: this reverses
+  // a list, it does not sort one
   function mnPiles(st) {
     var rows = (st && st.pays) || [], got = (st && st.got) || [], seen = {}, out = [];
     for (var i = 0; i < rows.length; i++) {
@@ -934,7 +947,7 @@
       if (seen[k] == null) { seen[k] = out.length; out.push({ kind: k, n: 0 }); }
       out[seen[k]].n += n;
     }
-    return out;
+    return out.reverse();
   }
   // The rows a press has to walk, in the table's own order. `pay > 0` is the host's figure and the
   // one question asked of it is whether the row is a thing at all: the fever's row pays 0 and the
