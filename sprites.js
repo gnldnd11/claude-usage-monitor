@@ -42,6 +42,20 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   npcs.mummy = D(Object.assign({ u: su('mon-mummy.png'), w: 192, h: 416, cell: 32, cols: 6, walkFrames: 6, cat: 'monster' }, FRONT));
   // frog folded into monsters for now (animal category held back)
   npcs.frog = D({ u: su('ani-frog.png'), w: 320, h: 128, cell: 32, cols: 10, idleFrames: 2, walkRow: 1, walkFrames: 8, cat: 'monster' });
+  // --- crab ---
+  // ...AND THESE TWO WERE ALREADY DRAWN. The mascot's own float and coding states are APNGs the
+  // user made for the panel, four frames each; nothing new was drawn for the roster. ffmpeg split
+  // them, one trim box per animation rather than per frame so the body does not jitter between
+  // cells, and they were laid out as ordinary 64px sheets. The sheets are not in git for the
+  // reason none of the others are: they ride in sprite-data.js as base64. What made them, so the
+  // next person does not have to guess: ffmpeg -vsync 0 to split, crop 345x320+74+137 (float) or
+  // 353x223+117+149 (coding), point-resize to 52x48 or 56x35, extent 64x64 gravity south,
+  // +append. They have no walk cycle of their own,
+  // so the walk row IS the idle row: a crab that drifts keeps drifting while it crosses the room,
+  // which is what it does in the panel too. (2026-12-01)
+  npcs.crab_float = D({ u: su('npc-crab-float.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
+  npcs.crab_coding = D({ u: su('npc-crab-coding.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
+
   // attach measured character bounding boxes ([x,y,w,h] in cell px) so the webview can crop to the character
   try {
     const bbox = JSON.parse(fs.readFileSync(bboxPath, 'utf8'));
