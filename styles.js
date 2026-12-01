@@ -58,13 +58,27 @@ module.exports = `
      with a short painted card and a tall bare strip under it, which reads as the drawing having
      failed rather than as the panel being short. Only while a theme is worn, because an unthemed
      card stretched to the viewport is just a bigger empty box. (2026-11-28) */
+  /* STILL THE USAGE TAB, and it is the one thing that did NOT travel when a theme started painting
+     every screen (2026-12-01). Two measured reasons. The frame's box is the WRAP, which is the
+     card's own box plus its padding, so the frame is as tall as the card is and a short card is a
+     short frame rather than two posts ending in mid air. And the attribute test below matches the
+     FREE theme too, because the free theme's id is written on the body like any other (html.js):
+     widened, this rule stretched the card on the Agents tab, the crossroads and the mine for a
+     reader who has bought nothing. Measured at a 250px sidebar: the Agents screen went from 574px
+     to 1315 and the crossroads from 356 to 1315. */
   body.tab-usage[data-theme]:not([data-theme=""]) .card{min-height:calc(100vh - 20px);}
   /* ===========================================================================================
      THE PANEL THEME'S LAYERS. The boxes are here; what goes in them is each theme's
      (themes/<id>/meta.js) and this file never learns a theme's name -- the only thing it knows is
-     that a theme is an attribute on the body AND THAT IT ONLY MEANS ANYTHING ON THE USAGE TAB.
-     Every rule a theme writes carries body.tab-usage, including the surface tokens, so leaving
-     this tab puts the shipped palette back and a game draws in the colours it was drawn for.
+     that a theme is an attribute on the body.
+
+     WHAT THAT ATTRIBUTE REACHES IS TWO SCOPES AND NOT ONE (2026-12-01, themes/registry.js's
+     header). A theme's SURFACES and the shell's own chrome are on body[data-theme], so they are in
+     force on every screen; the Usage tab's readings stay on body.tab-usage[data-theme]. The thing
+     that keeps a game's BOARD out of a theme's reach is no longer where the class happens to be:
+     the felt, the walls, the series and the symbols are painted from tokens no theme may set
+     (themes/registry.js, BOARD) and from the games' own literals, and every read of a surface token
+     in the casino is chrome -- a label, a button, a plate, an input.
 
      NOTHING IS DRAWN UNTIL A THEME SAYS SO. Every layer is display:none and a theme turns on the
      ones it paints, so the free theme (which declares nothing and ships no CSS) renders this whole
@@ -91,15 +105,18 @@ module.exports = `
      outer strips are 24px wide, which is wider than the card's own padding: a frame boxed to the
      card could not reach the edge it is drawing.
 
-     ON THE USAGE TAB AND NOWHERE ELSE. A game's screen has its own CSS in its own meta and a theme
-     may not reach into it (games/README.md, section 1), so the boxes are switched off on every
-     other tab rather than each theme being trusted to stay out.
+     THE FLOOR IS ON THE USAGE TAB AND THE OTHER THREE ARE EVERYWHERE, and the switch below says
+     which is which with the reason beside it. A game's screen has its own CSS in its own meta and
+     a theme may not reach into it (games/README.md, section 1): that is held by the register's
+     scope check and not by these boxes.
      =========================================================================================== */
   /* A LAYER WITH NOTHING IN IT PAINTS NOTHING, which is why there is no per-layer switch: the free
      theme gives these five elements no background at all and they render zero pixels. What the tab
      rule below decides is only WHERE they may paint, never whether a theme is on */
   .th-l{position:absolute;display:none;pointer-events:none;}
   body.tab-usage .th-l{display:block;}
+  /* ...and three of the four are on every other tab as well while a theme is worn. The switch is
+     under the layer boxes, below, so that each box is declared before anything turns it on */
   /* ...AND A FIXED NUMBER OF EMPTY CHILDREN IN EACH BOX (html.js: scene 2, frame 10, floor 6,
      motes 8). This one line is the whole of what the shell gives them: a theme that writes no rule
      for a child leaves it 0x0 and paints nothing, exactly as an unused layer does.
@@ -197,6 +214,21 @@ module.exports = `
   /* a theme with something IN the ring (an orbiting point of light). Off everywhere else, so the
      ring is the ring it has always been */
   .th-orbit{position:absolute;inset:0;display:none;pointer-events:none;}
+  /* THREE OF THE FOUR LAYERS PAINT ON EVERY TAB, while a theme is worn (2026-12-01).
+     A theme that painted one screen out of five was a theme the reader read as not applied, and
+     they were right. What goes everywhere is the frame, the backdrop and the specks: the frame is
+     masked to the card's padding ring, the backdrop sits behind the card's content, and the specks
+     are masked to that same ring, so not one of the three can land on a reading whichever screen is
+     open.
+     THE LANDSCAPE IS THE ONE LEFT OUT and it is the only one that could not come along: every
+     object on it is anchored to the card's floor and composed to fit the bottom 34px that the STAT
+     ROW leaves free (themes/README.md, section 3). No other screen has that band, so the ground
+     would be drawn across a game's own bottom row instead of under the panel's numbers.
+     Written as the three classes rather than as .th-l with the floor switched back off: a rule that
+     gives and a rule that takes away are two places to read before knowing what paints. */
+  body[data-theme]:not([data-theme=""]) .th-frame,
+  body[data-theme]:not([data-theme=""]) .th-scene,
+  body[data-theme]:not([data-theme=""]) .th-motes{display:block;}
   /* THE ONE PIECE OF MOTION A THEME IS ALLOWED, and the guard that stops it is the shell's rather
      than each theme's: a rule a theme has to remember is a rule six themes out of seven will
      forget. The layers animate, so do their two pseudo-elements, AND SO DO THEIR CHILDREN AND THOSE
@@ -209,8 +241,13 @@ module.exports = `
   /* A THEME WITH A LANDSCAPE NEEDS THE BOARD TO SHOW IT, and the shell writes that once rather than
      every theme writing the same line (docs/panel-themes/reach-and-preview.md, 2-3). The surface a
      theme puts on the board is then its own (an ::before, a gradient, nothing at all).
-     ON THE USAGE TAB, like every other rule in this block: ".inner" is also the Agents panel, the
-     crossroads, the shop and the casino, and off this tab the shipped surface has to be back. */
+     ON THE USAGE TAB, AND IT IS THE ONE RULE IN THIS BLOCK THAT STAYED THERE when the rest of a
+     theme went everywhere (2026-12-01). ".inner" is also the room, the crossroads, the shop and
+     every game's own panel, so this is the line between a theme painting those screens and a theme
+     painting THROUGH them: off this tab they keep an opaque floor, in the theme's own --inner, and
+     what the reader sees of the drawing there is the card's padding ring, which is exactly where
+     the frame and the specks are masked to. A transparent game panel would put a landscape and
+     eight drifting fireflies behind the blackjack felt and the mine's rock. */
   body.tab-usage[data-theme]:not([data-theme=""]) .inner{background:transparent;}
   /* folded, the stat row is gone and there is no ground for a landscape to stand on */
   .compact .th-floor{height:0;}

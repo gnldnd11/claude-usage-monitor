@@ -140,7 +140,11 @@ function renderHtml(vars) {
     // is what carries a choice made in another window.
     // `themeVars` is the host's resolution of each theme's PICTURES into webview URIs
     // (themes/registry.js, artCss). Empty while every theme is painted in CSS, which is today
-    theme, themeVars
+    // ...and `themeOwned` is the record's list of slots, which decides WHICH THEMES' CSS the page
+    // carries at all (themes/registry.js, wanted): a theme that is no longer sold and was never
+    // bought can never become either, so shipping its 6KB to everybody buys nothing. Left out,
+    // every theme ships, which is what a caller with no record to read means by not passing one
+    theme, themeVars, themeOwned
   } = vars;
   // THE CROSSROADS' DOORS, in one row, and they come from two places because they are two kinds of
   // thing. `doors` is the register's: a door with games behind it, with its own picture and name
@@ -203,7 +207,7 @@ function renderHtml(vars) {
     .map((g) => gameRow(g, 'gmRows')).join('\n');
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${csp} data:; style-src ${csp} 'unsafe-inline'; script-src ${csp};">
-<style>${CSS}${games.css()}${themes.css()}${themeVars || ''}</style></head><body data-theme="${THEME_RE.test(theme || '') ? theme : ''}">${symbols.sprite()}${inkEdgeFilter}<div class="wrap">
+<style>${CSS}${games.css()}${themes.css(themeOwned)}${themeVars || ''}</style></head><body data-theme="${THEME_RE.test(theme || '') ? theme : ''}">${symbols.sprite()}${inkEdgeFilter}<div class="wrap">
   <!-- THE PIECES EACH LAYER IS MADE OF, and the count is fixed here rather than per theme: the
        markup cannot be written by a theme (themes/README.md, section 1), so what the shell gives is
        a fixed number of empty boxes that paint nothing until a theme writes a rule for one

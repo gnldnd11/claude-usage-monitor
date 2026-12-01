@@ -32,20 +32,24 @@ module.exports = {
   accentHi: '#8bd9fb',
 
   css: `
-  body.tab-usage[data-theme="ocean"]{--card:#0a1b2e;--inner:#0a1b2e;--track:#1d3853;--text:#e4f1fb;--muted:#92b0c9;--shell:#050f1b;--glow:0 0 0 1px #1b3c5a, 0 0 24px -4px rgba(56,189,248,.40);--scene:repeating-linear-gradient(96deg,transparent 0 24px,rgba(140,220,255,.070) 24px 36px),radial-gradient(ellipse 86% 32% at 44% -6%,rgba(120,215,255,.26) 0%,transparent 68%),linear-gradient(180deg,rgba(60,150,210,.16) 0%,transparent 44%,rgba(0,0,0,.46) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#163049;--iborder:#163049;}
+  /* THE TOKENS ARE ON body[data-theme] AND NOT ON THE USAGE TAB (2026-12-01): a theme's surfaces
+     are the SHELL's now and are in force on every screen, while the readings below stay under
+     body.tab-usage. themes/registry.js's header says why, and SHELL there is what a shell-scoped
+     rule may be about. Nothing in the art moved for it. */
+  body[data-theme="ocean"]{--card:#0a1b2e;--inner:#0a1b2e;--track:#1d3853;--text:#e4f1fb;--muted:#92b0c9;--shell:#050f1b;--glow:0 0 0 1px #1b3c5a, 0 0 24px -4px rgba(56,189,248,.40);--scene:repeating-linear-gradient(96deg,transparent 0 24px,rgba(140,220,255,.070) 24px 36px),radial-gradient(ellipse 86% 32% at 44% -6%,rgba(120,215,255,.26) 0%,transparent 68%),linear-gradient(180deg,rgba(60,150,210,.16) 0%,transparent 44%,rgba(0,0,0,.46) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#163049;--iborder:#163049;}
   body.tab-usage[data-theme="ocean"] #panelUsage{background:transparent;border:1px solid rgba(140,220,255,.09);}
 
 body.tab-usage[data-theme="ocean"] .stats{gap:0;}
 body.tab-usage[data-theme="ocean"] .stat + .stat{box-shadow:inset 1px 0 0 rgba(255,255,255,.07);}
 body.tab-usage[data-theme="ocean"] .wk-more{background:rgba(255,255,255,.09);}
-body.tab-usage[data-theme="ocean"] .th-motes{background:
+body[data-theme="ocean"] .th-motes{background:
   radial-gradient(circle,transparent 0 2.1px,rgba(190,235,255,.55) 2.1px 3px,transparent 3.1px) 0 0/63px 97px,
   radial-gradient(circle,transparent 0 1.3px,rgba(190,235,255,.45) 1.3px 2px,transparent 2.1px) 29px 41px/81px 123px;
   opacity:.8;animation:th-ocean-bubbleUp 17s linear infinite;}
 @keyframes th-ocean-bubbleUp{from{background-position:0 0,29px 41px}
   to{background-position:9px -291px,-12px -369px}}
 /* 틀: 위를 가로지르는 파도 마루와 거품, 좌우 물기둥 */
-body.tab-usage[data-theme="ocean"] .th-frame{background:
+body[data-theme="ocean"] .th-frame{background:
   radial-gradient(circle 2px at 30px 26px,rgba(220,245,255,.8) 0 60%,transparent 68%),
   radial-gradient(circle 1.5px at 44px 34px,rgba(220,245,255,.7) 0 60%,transparent 68%),
   radial-gradient(circle 2.5px at 212px 30px,rgba(220,245,255,.75) 0 60%,transparent 68%),

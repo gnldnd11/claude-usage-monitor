@@ -35,20 +35,24 @@ module.exports = {
   accentHi: '#f3b165',
 
   css: `
-  body.tab-usage[data-theme="mine"]{--card:#17120e;--inner:#17120e;--track:#2e241a;--text:#f0e5d6;--muted:#ad9a82;--shell:#0c0907;--glow:0 0 0 1px #3a2a1a, 0 0 22px -4px rgba(224,139,60,.40);--scene:radial-gradient(ellipse 66% 30% at 78% -3%,rgba(240,170,80,.26) 0%,rgba(240,170,80,.08) 44%,transparent 72%),repeating-linear-gradient(177.5deg,transparent 0 13px,rgba(255,228,188,.040) 13px 15px,transparent 15px 29px,rgba(0,0,0,.36) 29px 31px),radial-gradient(ellipse 38% 13% at 14% 34%,rgba(0,0,0,.34),transparent 72%),radial-gradient(ellipse 30% 10% at 86% 58%,rgba(0,0,0,.30),transparent 74%),radial-gradient(ellipse 26% 9% at 42% 72%,rgba(0,0,0,.28),transparent 76%),linear-gradient(180deg,transparent 58%,rgba(0,0,0,.42) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#2b2119;--iborder:#2b2119;}
+  /* THE TOKENS ARE ON body[data-theme] AND NOT ON THE USAGE TAB (2026-12-01): a theme's surfaces
+     are the SHELL's now and are in force on every screen, while the readings below stay under
+     body.tab-usage. themes/registry.js's header says why, and SHELL there is what a shell-scoped
+     rule may be about. Nothing in the art moved for it. */
+  body[data-theme="mine"]{--card:#17120e;--inner:#17120e;--track:#2e241a;--text:#f0e5d6;--muted:#ad9a82;--shell:#0c0907;--glow:0 0 0 1px #3a2a1a, 0 0 22px -4px rgba(224,139,60,.40);--scene:radial-gradient(ellipse 66% 30% at 78% -3%,rgba(240,170,80,.26) 0%,rgba(240,170,80,.08) 44%,transparent 72%),repeating-linear-gradient(177.5deg,transparent 0 13px,rgba(255,228,188,.040) 13px 15px,transparent 15px 29px,rgba(0,0,0,.36) 29px 31px),radial-gradient(ellipse 38% 13% at 14% 34%,rgba(0,0,0,.34),transparent 72%),radial-gradient(ellipse 30% 10% at 86% 58%,rgba(0,0,0,.30),transparent 74%),radial-gradient(ellipse 26% 9% at 42% 72%,rgba(0,0,0,.28),transparent 76%),linear-gradient(180deg,transparent 58%,rgba(0,0,0,.42) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#2b2119;--iborder:#2b2119;}
   body.tab-usage[data-theme="mine"] #panelUsage{background:transparent;border:1px solid rgba(255,220,170,.07);}
 
 body.tab-usage[data-theme="mine"] .stats{gap:0;}
 body.tab-usage[data-theme="mine"] .stat + .stat{box-shadow:inset 1px 0 0 rgba(255,255,255,.07);}
 body.tab-usage[data-theme="mine"] .wk-more{background:rgba(255,255,255,.09);}
-body.tab-usage[data-theme="mine"] .th-motes{background:
+body[data-theme="mine"] .th-motes{background:
   radial-gradient(circle,rgba(255,186,96,.95) 0 1.1px,transparent 1.8px) 0 0/41px 53px,
   radial-gradient(circle,rgba(255,150,60,.8) 0 .9px,transparent 1.5px) 19px 27px/59px 71px;
   opacity:.85;animation:th-mine-emberRise 11s linear infinite;}
 @keyframes th-mine-emberRise{from{background-position:0 0,19px 27px}
   to{background-position:-9px -159px,13px -213px}}
 /* 틀: 갱목 기둥 둘 + 좌상 암반 아치 + 우상에 매달린 램프 */
-body.tab-usage[data-theme="mine"] .th-frame{background:
+body[data-theme="mine"] .th-frame{background:
   radial-gradient(circle 19px at 233px 31px,rgba(255,186,96,.50) 0 16%,rgba(255,170,70,.14) 54%,transparent 76%),
   radial-gradient(ellipse 5px 6px at 50% 46%,#fff3cf 0 30%,#f6bd68 58%,#c8822c 84%,transparent 90%) 228px 23px/12px 15px no-repeat,
   linear-gradient(180deg,#6b5231,#3a2a14) 229px 19px/10px 4px no-repeat,

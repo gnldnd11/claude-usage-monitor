@@ -20,7 +20,13 @@
 'use strict';
 
 const shop = require('../../../shop.js');
+const reg = require('../../../themes/registry.js');
 const SHELF = shop.CATALOG.reduce((n, i) => n + i.price, 0);
+// THE RETIRED ONE THIS MODE SAYS WAS BOUGHT, named out here rather than inside run() because the
+// record has to be in storage before the host renders the page: which themes' CSS the page carries
+// is decided then (themes/registry.js, wanted), and a theme nobody can buy any more is only in it
+// because the record already said so. Shelf order, so it is the same theme run() picks as GONE[0]
+const BOUGHT_GONE = reg.THEMES.filter((t) => t.price && t.retired)[0] || null;
 
 module.exports = {
   id: 'theme',
@@ -35,6 +41,13 @@ module.exports = {
   // enough for the whole shelf and change, read off the catalog rather than written: a row added
   // to either shelf must not quietly turn this into a purse that ran out
   start: { theme: SHELF + 5000, 'theme-off': 1000, 'theme-gone': SHELF + 5000 },
+  // ...and the one record this register seeds: the purchase `theme-gone` is about, made while that
+  // theme was still on sale. `moves` is 1, which is what makes it the later of the two records
+  shop: BOUGHT_GONE ? {
+    'theme-gone': {
+      by: 'abcdef0123456789', owned: { [shop.slotOf(BOUGHT_GONE.key)]: 1 }, moves: 1, spent: BOUGHT_GONE.price
+    }
+  } : null,
   state: {
     theme: { tab: 'games', door: 'shop', lastTab: 'usage' }
   },
@@ -117,21 +130,23 @@ module.exports = {
       }
       const paid = GONE[0];                       // bought before it was retired
       const never = GONE[1] || null;              // retired and nobody bought it
-      // ---------- 1. THE RECORD IS SEEDED, BECAUSE THIS PURCHASE CANNOT BE MADE ANY MORE ----------
+      // ---------- 1. THE RECORD WAS SEEDED, BECAUSE THIS PURCHASE CANNOT BE MADE ANY MORE ----------
       // That is the whole subject of the mode, so the purchase is a STORED ledger rather than a
       // press: a reader who paid while it was on sale, read back by the host on its next sync
-      // (shop.js, createHandler). `moves` is 1, which is what makes it the later of the two records
-      h.gs.data.creditLedgerV1.shop = {
-        by: 'abcdef0123456789', owned: { [shop.slotOf(paid.key)]: 1 }, moves: 1, spent: paid.price
-      };
+      // (shop.js, createHandler). It is seeded by this file's `shop` block rather than here, because
+      // the host decides which themes' CSS the page carries while it renders it
+      ok('the record this window opened on already holds the purchase',
+        !!stored() && !!stored().owned[shop.slotOf(paid.key)], JSON.stringify(stored()));
       h.hostSend({ type: 'panelTheme', id: paid.key }); advance(40);
       ok('a theme bought before it was retired is still worn, and the host allowed it',
         wornAttr() === paid.key && pref().theme === paid.key,
         wornAttr() + ' / ' + JSON.stringify(pref()));
-      // ...and it is in force, which is what says the CSS did not go with the sale
+      // ...and it is in force, which is what says the CSS did not go with the sale. BOTH SCOPES:
+      // the shell's, which is the surfaces and is in force on every screen, and the Usage tab's
       ok('and it is in force on the card it repaints, with its rules still in the page',
         h.bodyTabs().indexOf('tab-usage') >= 0
-        && css().indexOf('body.tab-usage[data-theme="' + paid.key + '"]') >= 0,
+        && css().indexOf(reg.shellScope(paid.key)) >= 0
+        && css().indexOf(reg.tabScope(paid.key)) >= 0,
         h.bodyTabs());
       // ---------- 2. AND IT IS STILL ON THE SHELF, AS THEIRS ----------
       openDoor('shop'); advance(20);
@@ -244,13 +259,20 @@ module.exports = {
       // ---------- 1. THE READER WHO HAS BOUGHT NOTHING ----------
       ok('the first paint already names the free theme, so a bought one never flashes the default',
         wornAttr() === FREE, JSON.stringify(wornAttr()));
-      // AND NOT ONE RULE ABOUT ANY OTHER THEME IS IN FORCE. They are all in the page -- one
-      // stylesheet, like the games' -- and none of them can match, because none of them is worn
+      // AND NOT ONE RULE ABOUT ANY OTHER THEME IS IN FORCE. The ones that are in the page cannot
+      // match, because none of them is worn: every rule carries its own attribute
       const sheet = css();
-      ok('every theme’s CSS is in the page, and every one of it is behind its own attribute AND tab',
-        PAID.every((t) => sheet.indexOf('body.tab-usage[data-theme="' + t.id + '"]') >= 0)
-        && PAID.every((t) => sheet.split('body[data-theme="' + t.id + '"]').length === 1),
-        PAID.map((t) => t.id).join(' '));
+      ok('what is still for sale is in the page, and every rule of it is behind its own attribute',
+        SOLD.every((t) => sheet.indexOf(reg.shellScope(t.id)) >= 0),
+        SOLD.map((t) => t.id).join(' '));
+      // ...AND WHAT IS NO LONGER SOLD IS NOT IN THE PAGE AT ALL (2026-12-01). A withdrawn theme can
+      // never be bought (shop.js refuses it on the message), so for a reader who did not buy it
+      // while it was on sale there is nothing that could ever render it: shipping its rules is
+      // 35.5KB of <style> this reader was never going to use (themes/registry.js, wanted)
+      ok('and the ones nobody can buy any more are not in this reader’s page at all',
+        GONE.every((t) => sheet.indexOf(reg.shellScope(t.id)) < 0
+          && sheet.indexOf(reg.tabScope(t.id)) < 0),
+        GONE.filter((t) => sheet.indexOf(reg.shellScope(t.id)) >= 0).map((t) => t.id).join(' ') || 'none');
       ok('and the free theme has no rule at all, so the card is what it has always been',
         sheet.indexOf('data-theme="' + FREE + '"') < 0 && sheet.indexOf('data-th="' + FREE + '"') < 0,
         'free = ' + FREE);
@@ -353,27 +375,46 @@ module.exports = {
     ok('it said so out loud, once', new RegExp(SOLD[0].name + ' bought').test($('shLive').textContent),
       $('shLive').textContent);
 
-    // ---------- 4. BUYING IS NOT WEARING ----------
-    // THE HALF THAT IS WORTH A TEST OF ITS OWN. A drawing bought goes into its scene at once,
-    // because a scene holds exactly one and the purchase answers which. The panel also wears
-    // exactly one theme, but putting it on is a SECOND press: a purchase that redrew the whole
-    // card under the reader would be the shop changing the thing they were looking at
-    ok('buying a theme does not put it on the panel: that is a second press',
-      wornAttr() === FREE && !pref().theme, wornAttr() + ' / ' + JSON.stringify(pref()));
-    ok('and its cell stopped being a price and became something to press',
+    // ---------- 4. BUYING IS WEARING ----------
+    // THE HALF THAT IS WORTH A TEST OF ITS OWN, AND IT IS A REVERSAL (2026-12-01). It was a second
+    // press until then, on the reasoning that a purchase which repainted the whole card under the
+    // reader would be the shop changing the thing they were looking at. That is true of a DRAWING
+    // and false of a theme, which is the thing itself: what the second press bought was a reader
+    // who had paid 10,000 credits and whose panel looked exactly as it had before, with nothing on
+    // the screen saying what was left to do. It was reported as the theme not applying.
+    // A drawing is still a second choice, because a scene holds exactly one and the purchase does
+    // not answer WHICH scene; the panel wears exactly one theme and the purchase answers all of it
+    ok('buying a theme puts it on the panel, with no second press',
+      wornAttr() === buyId && pref().theme === buyId, wornAttr() + ' / ' + JSON.stringify(pref()));
+    ok('and its cell stopped being a price and says it is in use',
       !themeCell(buyId).classList.contains('buy') && !themeCell(buyId).classList.contains('aim')
-      && themeCell(buyId).localName === 'button' && themeCell(buyId).textContent.trim() === 'own',
+      && themeCell(buyId).localName === 'button' && themeCell(buyId).classList.contains('on')
+      && themeCell(buyId).textContent.trim() === 'in use',
       (themeCell(buyId).getAttribute('class') || '') + ' ' + themeCell(buyId).textContent.trim());
+    // WEARING IS STILL NOT MONEY, which is the half the reversal must not have moved: what was
+    // bought is in the record and what is worn is in globalState, and the purchase wrote one of
+    // each rather than one field holding both (shop.js's header)
+    ok('what was bought is in the record and what is worn is in the preference, still two homes',
+      !!stored().owned[shop.slotOf(buyId)] && pref().theme === buyId && !stored().theme,
+      JSON.stringify(stored()) + ' / ' + JSON.stringify(pref()));
     // the button leaves with the purchase, the same as on the first shelf
     ok('the button and its block leave again, with the rest of the shelf still for sale',
       $('shCtl').hidden && $('shTry').hidden
       && doc.querySelectorAll('#panelShop .sh-cell.buy').length > 0,
       doc.querySelectorAll('#panelShop .sh-cell.buy').length + ' still for sale');
 
+    // ...AND IT CAN BE TAKEN OFF AND PUT BACK ON. The free theme is always on the shelf, which is
+    // what makes every owned cell pressable where a scene with one drawing is not: there is always
+    // somewhere to move to, and a reader who tries the free one has not lost what they paid for
     const ledgerBefore = JSON.stringify(h.gs.data.creditLedgerV1);
+    themeCell(FREE).click(); advance(40);
+    ok('pressing the free cell takes the panel off what was just bought',
+      wornAttr() === FREE && themeCell(FREE).classList.contains('on')
+      && !themeCell(buyId).classList.contains('on'),
+      wornAttr());
     themeCell(buyId).focus();
     themeCell(buyId).click(); advance(40);
-    ok('one press puts it on the panel, and the body is what carries it',
+    ok('one press puts it back on the panel, and the body is what carries it',
       wornAttr() === buyId && pref().theme === buyId,
       wornAttr() + ' / ' + JSON.stringify(pref()));
     ok('the cell says it is in use, and the free one stopped saying so',
@@ -382,21 +423,13 @@ module.exports = {
       themeCell(buyId).textContent.trim() + ' / ' + themeCell(FREE).textContent.trim());
     // WEARING IS NOT MONEY. A reader changing their mind may not move the record that says what
     // they paid (shop.js: what was bought and what is worn are two questions with two homes)
-    ok('and not one credit moved for it',
+    ok('and not one credit moved for either press',
       JSON.stringify(h.gs.data.creditLedgerV1) === ledgerBefore, 'the ledger moved');
     ok('a repaint on a press hands the keyboard back to the cell that was pressed',
       doc.activeElement === themeCell(buyId),
       doc.activeElement && (doc.activeElement.getAttribute('aria-label') || doc.activeElement.localName));
     ok('it was read out, once, by its own name',
       new RegExp(SOLD[0].name + ' is on the panel').test($('shLive').textContent), $('shLive').textContent);
-
-    // ...and back. The free theme is always on the shelf, which is what makes every owned cell
-    // pressable where a scene with one drawing is not: there is always somewhere to move to
-    themeCell(FREE).click(); advance(40);
-    ok('pressing the free cell takes the panel back, which is why it is on the shelf at all',
-      wornAttr() === FREE && themeCell(FREE).classList.contains('on')
-      && !themeCell(buyId).classList.contains('on'),
-      wornAttr());
 
     // ---------- 5. THE HOST REFUSES, NOT THE SCREEN ----------
     // The screen only ever draws cells for what it was sent, so the refusal is asked for on the
@@ -408,33 +441,58 @@ module.exports = {
     if (notMine) {
       h.hostSend({ type: 'panelTheme', id: notMine }); advance(20);
       ok('a theme nobody bought is refused by the host and nothing moves',
-        wornAttr() === FREE && pref().theme !== notMine,
+        wornAttr() === buyId && pref().theme !== notMine,
         wornAttr() + ' / ' + JSON.stringify(pref()));
     }
     for (const junk of ['', 'float', 'nope', '__proto__']) {
       h.hostSend({ type: 'panelTheme', id: junk }); advance(5);
     }
     ok('and so is a drawing’s key, an empty one and a name off a prototype',
-      wornAttr() === FREE && pref().theme === FREE, wornAttr() + ' / ' + JSON.stringify(pref()));
+      wornAttr() === buyId && pref().theme === buyId, wornAttr() + ' / ' + JSON.stringify(pref()));
     ok('nothing was charged for any of it',
       JSON.stringify(h.gs.data.creditLedgerV1) === ledgerBefore);
 
-    // ---------- 6. IT FOLLOWS THE READER OUT OF THE SHOP ----------
-    // The attribute rides the DATA PUSH and not the shop's replies, because the card it repaints is
-    // on the Usage tab and most readers never open this screen at all
-    themeCell(buyId).click(); advance(40);
+    // ---------- 6. IT FOLLOWS THE READER OUT OF THE SHOP, AND IT KEEPS APPLYING ----------
+    // THAT SECOND HALF IS THE REVERSAL OF 2026-12-01. A theme's tokens were scoped to the Usage tab
+    // and the reader read that as the theme not working: they had bought a forest and four screens
+    // out of five were the panel they had before. What keeps a game's BOARD out of a theme's reach
+    // is no longer where the class is -- it is that a board paints from tokens no theme may set
+    // (themes/registry.js, BOARD) and from its own literals, while every surface token the casino
+    // reads is chrome
     openList(); advance(20);
-    // IT STAYS CHOSEN AND STOPS APPLYING, which is the point of scoping a theme's tokens to the
-    // Usage tab: the attribute is what the reader picked and the class is where it means anything.
-    // A theme that kept applying here would repaint the blackjack felt and the mine with it
-    ok('the theme is still the chosen one on a game screen, and no longer in force',
+    ok('the theme is still the chosen one on a game screen',
       wornAttr() === buyId && h.bodyTabs().indexOf('tab-usage') < 0,
       wornAttr() + ' / ' + h.bodyTabs());
     {
-      const css = doc.querySelector('style').textContent;
-      const loose = css.split('body[data-theme="' + buyId + '"]');
-      ok('and not one rule of it is on the body without that tab',
-        loose.length === 1, (loose.length - 1) + ' rule(s) outside the tab');
+      const sheet = doc.querySelector('style').textContent;
+      // the surfaces are on the shell's scope, which has no tab in it, so they are in force here
+      ok('and its surfaces are in force here, because they are on the shell and not on the tab',
+        sheet.indexOf(reg.shellScope(buyId) + '{') >= 0,
+        (new RegExp(reg.shellScope(buyId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\{[^}]{0,80}')
+          .exec(sheet) || ['(no token block)'])[0]);
+      // ...AND EVERY RULE ON THAT SCOPE IS ABOUT THE SHELL. This is the whole of what stops the
+      // reversal reaching a game: the list is the register's and the check is read off it, so a
+      // theme that starts painting a game's row fails here rather than on somebody's screen
+      const loose = [];
+      const s = reg.shellScope(buyId);
+      for (const m of sheet.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+        for (const g of m[1].split(',')) {
+          const one = g.trim();
+          if (one.indexOf(s) !== 0) continue;
+          const rest = one.slice(s.length).replace(/^[\s>+~]+/, '');
+          if (!rest) continue;
+          const cls = /^\.[-\w]+/.exec(/^[^\s>+~]+/.exec(rest)[0]);
+          if (!cls || reg.SHELL.indexOf(cls[0]) < 0) loose.push(one);
+        }
+      }
+      ok('and not one rule on that scope reaches past the shell’s own chrome',
+        loose.length === 0, loose.join(' | ') || 'none');
+      // ...and the one surface that did NOT travel: a game's panel, the room, the crossroads and
+      // the shop keep an opaque floor off the Usage tab, so no landscape is drawn behind a felt
+      ok('a panel is only see-through on the Usage tab, so nothing is drawn through a game',
+        /body\.tab-usage\[data-theme\]:not\(\[data-theme=""\]\) \.inner\{background:transparent;\}/.test(sheet)
+        && !/body\[data-theme\]:not\(\[data-theme=""\]\) \.inner\{/.test(sheet),
+        'the panel surface rule');
     }
     doc.getElementById('tabUsage').click(); advance(40);
     ok('and it is still on when the reader is back on the card it repaints',

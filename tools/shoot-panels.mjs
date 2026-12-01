@@ -28,7 +28,7 @@
 //   node tools/shoot-panels.mjs --help               every flag, and what --only is for
 //
 // Flags: --only --theme (light|dark|both) --width --dpr --bg --out --keep --list --probe --click
-//        --no-session --stale --pct --warn --purse --help
+//        --no-session --stale --pct --warn --purse --still --help
 
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -396,6 +396,14 @@ const SHOTS = {
     file: 'measure-cross', tab: 'games', measure: true,
     usage: { pct: 42, weekly: 61 }
   },
+  // ...and the step between them: the list of games the first door opens onto. A measuring shot for
+  // the same reason, and it was missing until 2026-12-01, when a panel theme started painting every
+  // screen and this was one of the five that had to be looked at (themes/README.md, section 9).
+  // `door` is the register's own id for the list (games/registry.js, LIST_DOOR)
+  games: {
+    file: 'measure-games', tab: 'games', door: 'games', measure: true,
+    usage: { pct: 42, weekly: 61 }
+  },
   shop: {
     file: 'measure-shop', tab: 'games', door: 'shop', measure: true,
     // NOTHING BOUGHT, which is the state every reader sees first: the block saying what is on sale
@@ -692,7 +700,7 @@ function playUntil(id, shot, balance) {
   return out;
 }
 
-function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, click, probe, tall, plain }) {
+function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, click, probe, tall, plain, still }) {
   const html = require(path.join(ROOT, 'html.js'));
   const registry = require(path.join(ROOT, 'games/registry.js'));
   const themes = require(path.join(ROOT, 'themes/registry.js'));
@@ -931,6 +939,21 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
       + '.head,.tabs,.body,.stats,.warnbar,#uhead{visibility:hidden;}'
       + '.th-badge{display:none;}</style></head>');
   }
+  // --still: EVERY CSS TRANSITION AT ITS END STATE, which is what a still picture is of.
+  //
+  // --force-prefers-reduced-motion stops the page's own animations and does NOT stop a transition,
+  // and virtual time does not reliably carry one to its end. Found on 2026-12-01: a shot whose
+  // stored tab is not Usage has the webview move the `.active` class after the first paint, and
+  // `.tab{transition:color .15s ease}` was caught at its START value, so the chosen tab's word came
+  // out in the muted grey while the computed style on the same page said the theme's dark ink. A
+  // longer --virtual-time-budget did not fix it; taking the transition away does, because there is
+  // then nothing between the class landing and the colour being final.
+  // OPT-IN, so the listing captures in media/ are byte for byte what they have always been. It
+  // belongs on any shot used to JUDGE a colour.
+  if (still) {
+    page = page.replace('</head>',
+      '<style>*,*::before,*::after{transition:none !important;}</style></head>');
+  }
   page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + boot);
   // THE OPENING TAG IS MATCHED AND NOT ASSUMED. It used to be the literal `<body>`, and the day
   // the page started writing an attribute on it (html.js, the panel theme) that replace silently
@@ -954,6 +977,12 @@ function chrome(args) {
     '--run-all-compositor-stages-before-draw', ...args
   ], {
     encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 90000,
+    // THE FIRST PASS IS --dump-dom AND THAT IS THE WHOLE PAGE AS TEXT, stylesheet included. Node's
+    // default stdout buffer for a sync child is 1MB and the served <style> passed it, so every run
+    // died on `spawnSync ... ENOBUFS` with nothing about the page in the message. It is the size of
+    // what this reads rather than a limit worth having, so it is raised far past the page instead
+    // of being tuned: a dump that does not fit here is a dump this tool cannot measure at all
+    maxBuffer: 64 * 1024 * 1024,
     // toLocaleTimeString in the weekly header follows the process locale, and these PNGs go on an
     // English listing
     env: Object.assign({}, process.env, { LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8' })
@@ -964,9 +993,15 @@ function chrome(args) {
 // fixed window leaves a band of background under the short ones); the second shoots it.
 // --force-prefers-reduced-motion is what makes the second pass safe: every panel draws its final
 // state in one step under it (docs/game-panels.md, section 6), so there is no pacing to race.
+//
+// ...EXCEPT FOR A CSS TRANSITION, which it does not stop. That is what `--still` is for and the
+// finding behind it is written out beside the injection (renderPage, above). RAISING THIS NUMBER IS
+// NOT THE ANSWER TO IT: measured on 2026-12-01, 4000 and 20000 produced the same wrong ink.
+const SETTLE_MS = 4000;
 function shoot(pagePath, outPath, { width, dpr, profile, probe }) {
   const url = pathToFileURL(pagePath).href;
-  const dom = chrome(['--virtual-time-budget=4000', `--user-data-dir=${profile}`,
+  const ms = SETTLE_MS;
+  const dom = chrome([`--virtual-time-budget=${ms}`, `--user-data-dir=${profile}`,
     `--window-size=${width},1400`, '--dump-dom', url]);
   if (probe) {
     const j = /<script type="application\/json" id="cuc-probe">([\s\S]*?)<\/script>/.exec(dom);
@@ -978,7 +1013,7 @@ function shoot(pagePath, outPath, { width, dpr, profile, probe }) {
   const m = /<title>CUCH:(\d+)<\/title>/.exec(dom);
   if (!m) throw new Error('the page never reported its height: ' + path.basename(pagePath));
   const height = Math.max(120, Number(m[1]));
-  chrome(['--virtual-time-budget=4000', `--user-data-dir=${profile}`,
+  chrome([`--virtual-time-budget=${ms}`, `--user-data-dir=${profile}`,
     `--force-device-scale-factor=${dpr}`, `--window-size=${width},${height}`,
     `--screenshot=${outPath}`, url]);
   return { height };
@@ -989,7 +1024,7 @@ function shoot(pagePath, outPath, { width, dpr, profile, probe }) {
 // ---------------------------------------------------------------------------------------------
 // A flag that takes no value has to be LISTED here, or it swallows the next argument as its value
 // and whatever that was is lost. Every switch belongs in the first line.
-const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'help', 'plain'];
+const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'help', 'plain', 'still'];
 function flags(argv) {
   const f = {};
   for (let i = 0; i < argv.length; i++) {
@@ -1028,7 +1063,10 @@ const USAGE = [
   '                   way to reach the second FREE drawing in a scene, since the fallback wins',
   '  --click <sel>    press something once the replies have been drawn, then measure',
   '  --out <dir>      write the PNGs somewhere other than media/',
-  '  --width --dpr --bg --pct --purse --warn --theme --keep --list'
+  '  --still          every CSS transition at its end state. A shot whose tab is not Usage\n'
++ '                   can otherwise catch the tab bar mid-transition and draw the chosen\n'
++ '                   tab in the wrong ink. Use it on any shot you judge a COLOUR from\n'
++ '  --width --dpr --bg --pct --purse --warn --theme --keep --list'
 ].join('\n');
 
 async function main() {
@@ -1151,7 +1189,7 @@ async function main() {
         // the same reason a game shot does: "how much does the fold actually fold" is a question
         // about the page AFTER the chevron, and no stylesheet rule answers it
         openWeekly: !!shot.weekly, click: f.click || shot.click, probe: probeSel, tall: !!shot.weekly,
-        plain: !!f.plain
+        plain: !!f.plain, still: !!f.still
       });
       const pagePath = path.join(work, shot.file + '-' + theme + '.html');
       fs.writeFileSync(pagePath, page);

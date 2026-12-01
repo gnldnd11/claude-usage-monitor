@@ -870,7 +870,7 @@ function push(rec, pref) {
 // section 4-5). It answers its own message type instead, and this is that handler, written against
 // the same deps the market's is so the two can be read side by side.
 //
-// deps: reply, budget, replica, ensureReplica, record, storedShop, push, log
+// deps: reply, budget, replica, ensureReplica, record, storedShop, push, wear, log
 function createHandler(deps) {
   let rec = null;      // rebuilt from the ledger whenever storage is ahead of it
   let reqN = null;
@@ -898,7 +898,25 @@ function createHandler(deps) {
   //
   // A dropped purchase is shown as what it is: the record another window left, with a line saying
   // why. Nothing was banked for it, so there is nothing to take back.
-  function settle() {
+  // A THEME IS WORN THE MOMENT IT IS BOUGHT, and `bought` is the catalog row that was paid for, or
+  // nothing. It is settled HERE rather than by the caller because the purchase and the choice have
+  // to be one write and one push: a wear asked for after this function had replied produced two
+  // announcements for one press ("Forest bought", then "Forest is on the panel").
+  //
+  // IT WAS A SECOND PRESS UNTIL 2026-12-01 and the reasoning was that a purchase which repainted
+  // the whole card under the reader would be the shop changing the thing they were looking at. That
+  // holds for a DRAWING, which goes into one scene out of five and where the purchase does not
+  // answer which; it does not hold for a theme, which IS the card. What the second press bought was
+  // a reader who had paid 10,000 credits and whose panel looked exactly as it had before, with
+  // nothing on the screen saying what was left to do.
+  //
+  // `it.slot` is the test for "is this a theme at all", the same one whyNotTheme uses: only the
+  // second shelf's rows carry one, so this names no theme and a drawing can never reach it.
+  //
+  // ONLY IF THE PURCHASE SURVIVED THE MERGE. A dropped purchase paid nothing and owns nothing, so
+  // wearing it would point the preference at something the record does not hold -- wornTheme would
+  // answer the free theme and the reader would have pressed a button that did nothing twice over.
+  function settle(bought) {
     const sent = mine();
     const ledger = deps.record(0, { shop: sent });
     const landed = ledger && ledger.shop;
@@ -908,6 +926,10 @@ function createHandler(deps) {
     // this window's now. Without it the next sync() would read storage's copy of this very purchase
     // as the later one and adopt it
     else rec = Object.assign({}, rec, { by: landed.by });
+    if (!dropped && bought && bought.slot && deps.wear) {
+      try { deps.wear(bought.key); }
+      catch (e) { deps.log('shop: the theme that was bought could not be worn: ' + (e && e.message)); }
+    }
     reply(dropped ? 'another window spent these credits first' : null);
     try { deps.push(); } catch (e) { deps.log('shop: push after a purchase failed: ' + (e && e.message)); }
   }
@@ -932,7 +954,9 @@ function createHandler(deps) {
       if (reason) return reply(reason);
       deps.ensureReplica();
       rec = act(rec, op);
-      settle();   // every accepted move settles, so this records exactly once per message
+      // every accepted move settles, so this records exactly once per message. The row goes with
+      // it because a theme is worn by the purchase that bought it (see settle)
+      settle(itemOf(op.key));
     }
   };
 }

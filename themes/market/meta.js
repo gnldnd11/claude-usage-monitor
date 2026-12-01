@@ -43,13 +43,17 @@ module.exports = {
   accentHi: '#86c8ea',
 
   css: `
-  body.tab-usage[data-theme="market"]{--card:#0e1319;--inner:#0e1319;--track:#28313b;--text:#e9eef3;--muted:#93a0ad;--shell:#080b0f;--glow:0 0 0 1px #233040, 0 0 22px -5px rgba(79,163,216,.36);--scene:linear-gradient(180deg,transparent 0 20px,rgba(8,11,15,.62) 34px,rgba(8,11,15,.62) calc(100% - 44px),transparent calc(100% - 28px)),repeating-linear-gradient(90deg,transparent 0 15px,rgba(128,172,208,.20) 15px 16px),repeating-linear-gradient(0deg,transparent 0 15px,rgba(128,172,208,.20) 15px 16px),radial-gradient(ellipse 90% 36% at 50% 0%,rgba(79,163,216,.13),transparent 70%),linear-gradient(180deg,rgba(0,0,0,.34) 0%,rgba(0,0,0,.10) 30%,rgba(0,0,0,.44) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#1f2831;--iborder:#1f2831;}
+  /* THE TOKENS ARE ON body[data-theme] AND NOT ON THE USAGE TAB (2026-12-01): a theme's surfaces
+     are the SHELL's now and are in force on every screen, while the readings below stay under
+     body.tab-usage. themes/registry.js's header says why, and SHELL there is what a shell-scoped
+     rule may be about. Nothing in the art moved for it. */
+  body[data-theme="market"]{--card:#0e1319;--inner:#0e1319;--track:#28313b;--text:#e9eef3;--muted:#93a0ad;--shell:#080b0f;--glow:0 0 0 1px #233040, 0 0 22px -5px rgba(79,163,216,.36);--scene:linear-gradient(180deg,transparent 0 20px,rgba(8,11,15,.62) 34px,rgba(8,11,15,.62) calc(100% - 44px),transparent calc(100% - 28px)),repeating-linear-gradient(90deg,transparent 0 15px,rgba(128,172,208,.20) 15px 16px),repeating-linear-gradient(0deg,transparent 0 15px,rgba(128,172,208,.20) 15px 16px),radial-gradient(ellipse 90% 36% at 50% 0%,rgba(79,163,216,.13),transparent 70%),linear-gradient(180deg,rgba(0,0,0,.34) 0%,rgba(0,0,0,.10) 30%,rgba(0,0,0,.44) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#1f2831;--iborder:#1f2831;}
   body.tab-usage[data-theme="market"] #panelUsage{background:transparent;border:1px solid rgba(120,150,176,.10);}
 
 body.tab-usage[data-theme="market"] .stats{gap:0;}
 body.tab-usage[data-theme="market"] .stat + .stat{box-shadow:inset 1px 0 0 rgba(255,255,255,.07);}
 body.tab-usage[data-theme="market"] .wk-more{background:rgba(255,255,255,.09);}
-body.tab-usage[data-theme="market"] .th-motes{background:
+body[data-theme="market"] .th-motes{background:
   repeating-linear-gradient(180deg,rgba(95,216,164,.85) 0 3px,transparent 3px 9px,
     rgba(229,115,107,.8) 9px 12px,transparent 12px 21px) 7px 0/3px 100% no-repeat,
   repeating-linear-gradient(180deg,rgba(229,115,107,.8) 0 3px,transparent 3px 11px,
@@ -61,7 +65,7 @@ body.tab-usage[data-theme="market"] .mfill::after{content:'';position:absolute;r
   background:linear-gradient(135deg,transparent 42%,#a8dcf5 42%);}
 body.tab-usage[data-theme="market"] .rtrack{stroke-dasharray:1.5 4.2;stroke:rgba(140,172,196,.46);}
 /* 틀: 좌상에 큰 시세 보드(LED 격자), 우상에 작은 보드, 좌우 레일 */
-body.tab-usage[data-theme="market"] .th-frame{background:
+body[data-theme="market"] .th-frame{background:
   repeating-linear-gradient(0deg,rgba(95,216,164,.95) 0 2px,transparent 2px 6px) 16px 23px/15px 15px no-repeat,
   repeating-linear-gradient(0deg,rgba(79,163,216,.95) 0 2px,transparent 2px 5px) 34px 23px/11px 15px no-repeat,
   repeating-linear-gradient(0deg,rgba(229,115,107,.85) 0 2px,transparent 2px 7px) 48px 23px/9px 15px no-repeat,

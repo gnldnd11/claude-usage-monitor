@@ -32,13 +32,17 @@ module.exports = {
   accentHi: '#8ff7ad',
 
   css: `
-  body.tab-usage[data-theme="matrix"]{--card:#040c06;--inner:#040c06;--track:#12281a;--text:#b6f5c8;--muted:#6aa87b;--shell:#030704;--glow:0 0 0 1px #16381f, 0 0 26px -4px rgba(62,240,106,.40);--scene:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.40) 2px 3px),radial-gradient(ellipse 96% 80% at 50% 40%,rgba(30,170,80,.055) 0%,transparent 60%),radial-gradient(ellipse 120% 118% at 50% 50%,transparent 40%,rgba(0,0,0,.86) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#0f2614;--iborder:#0f2614;}
+  /* THE TOKENS ARE ON body[data-theme] AND NOT ON THE USAGE TAB (2026-12-01): a theme's surfaces
+     are the SHELL's now and are in force on every screen, while the readings below stay under
+     body.tab-usage. themes/registry.js's header says why, and SHELL there is what a shell-scoped
+     rule may be about. Nothing in the art moved for it. */
+  body[data-theme="matrix"]{--card:#040c06;--inner:#040c06;--track:#12281a;--text:#b6f5c8;--muted:#6aa87b;--shell:#030704;--glow:0 0 0 1px #16381f, 0 0 26px -4px rgba(62,240,106,.40);--scene:repeating-linear-gradient(0deg,transparent 0 2px,rgba(0,0,0,.40) 2px 3px),radial-gradient(ellipse 96% 80% at 50% 40%,rgba(30,170,80,.055) 0%,transparent 60%),radial-gradient(ellipse 120% 118% at 50% 50%,transparent 40%,rgba(0,0,0,.86) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#0f2614;--iborder:#0f2614;}
   body.tab-usage[data-theme="matrix"] #panelUsage{background:transparent;border:1px solid rgba(62,240,106,.11);}
 
 body.tab-usage[data-theme="matrix"] .stats{gap:0;}
 body.tab-usage[data-theme="matrix"] .stat + .stat{box-shadow:inset 1px 0 0 rgba(255,255,255,.07);}
 body.tab-usage[data-theme="matrix"] .wk-more{background:rgba(255,255,255,.09);}
-body.tab-usage[data-theme="matrix"] .th-motes{background:
+body[data-theme="matrix"] .th-motes{background:
   repeating-linear-gradient(180deg,rgba(120,250,160,.85) 0 2.5px,transparent 2.5px 9px) 8px 0/2px 100% no-repeat,
   repeating-linear-gradient(180deg,rgba(120,250,160,.7) 0 2.5px,transparent 2.5px 12px) 19px 0/2px 100% no-repeat,
   repeating-linear-gradient(180deg,rgba(120,250,160,.7) 0 2.5px,transparent 2.5px 7px) 228px 0/2px 100% no-repeat,
@@ -52,7 +56,7 @@ body.tab-usage[data-theme="matrix"] .mfill::after{content:'';position:absolute;r
   background:#c8ffd8;box-shadow:0 0 6px 1px rgba(62,240,106,.8);}
 body.tab-usage[data-theme="matrix"] .rtrack{stroke-dasharray:2.6 2.6;stroke:rgba(62,240,106,.22);}
 /* 틀: CRT 베젤. 좌상 모서리가 두껍고 전원 LED 와 통풍 슬롯이 있다 */
-body.tab-usage[data-theme="matrix"] .th-frame{background:
+body[data-theme="matrix"] .th-frame{background:
   radial-gradient(circle 5px at 13px 96px,rgba(62,240,106,.75) 0 30%,transparent 70%),
   radial-gradient(circle 2.5px at 13px 96px,#6effa0 0 70%,transparent 76%),
   repeating-linear-gradient(0deg,#1d3a26 0 3px,#0a150e 3px 6px) 4px 30px/13px 54px no-repeat,

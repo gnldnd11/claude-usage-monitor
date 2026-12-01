@@ -34,13 +34,17 @@ module.exports = {
   accentHi: '#cbb8fd',
 
   css: `
-  body.tab-usage[data-theme="space"]{--card:#10132c;--inner:#10132c;--track:#262c54;--text:#e9eaf8;--muted:#9ea3c6;--shell:#070914;--glow:0 0 0 1px #2a2f5e, 0 0 24px -4px rgba(167,139,250,.42);--scene:radial-gradient(ellipse 120% 44% at 22% 16%,rgba(92,66,180,.52) 0%,transparent 62%),radial-gradient(ellipse 92% 38% at 84% 60%,rgba(40,86,166,.44) 0%,transparent 66%),radial-gradient(ellipse 58% 24% at 54% 40%,rgba(126,84,200,.34) 0%,transparent 74%),linear-gradient(180deg,transparent 60%,rgba(0,0,0,.40) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#222747;--iborder:#222747;}
+  /* THE TOKENS ARE ON body[data-theme] AND NOT ON THE USAGE TAB (2026-12-01): a theme's surfaces
+     are the SHELL's now and are in force on every screen, while the readings below stay under
+     body.tab-usage. themes/registry.js's header says why, and SHELL there is what a shell-scoped
+     rule may be about. Nothing in the art moved for it. */
+  body[data-theme="space"]{--card:#10132c;--inner:#10132c;--track:#262c54;--text:#e9eaf8;--muted:#9ea3c6;--shell:#070914;--glow:0 0 0 1px #2a2f5e, 0 0 24px -4px rgba(167,139,250,.42);--scene:radial-gradient(ellipse 120% 44% at 22% 16%,rgba(92,66,180,.52) 0%,transparent 62%),radial-gradient(ellipse 92% 38% at 84% 60%,rgba(40,86,166,.44) 0%,transparent 66%),radial-gradient(ellipse 58% 24% at 54% 40%,rgba(126,84,200,.34) 0%,transparent 74%),linear-gradient(180deg,transparent 60%,rgba(0,0,0,.40) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#222747;--iborder:#222747;}
   body.tab-usage[data-theme="space"] #panelUsage{background:transparent;border:1px solid rgba(167,139,250,.10);}
 
 body.tab-usage[data-theme="space"] .stats{gap:0;}
 body.tab-usage[data-theme="space"] .stat + .stat{box-shadow:inset 1px 0 0 rgba(255,255,255,.07);}
 body.tab-usage[data-theme="space"] .wk-more{background:rgba(255,255,255,.09);}
-body.tab-usage[data-theme="space"] .th-motes{background:
+body[data-theme="space"] .th-motes{background:
   radial-gradient(circle,#fff 0 .9px,transparent 1.5px) 0 0/47px 39px,
   radial-gradient(circle,#c8cdf5 0 .7px,transparent 1.3px) 19px 23px/61px 53px,
   radial-gradient(circle,#9aa2d8 0 .6px,transparent 1.1px) 33px 11px/83px 71px;
@@ -54,17 +58,17 @@ body.tab-usage[data-theme="space"] .th-orbit::after{content:'';position:absolute
   box-shadow:0 0 7px 2px rgba(190,160,255,.85);}
 @keyframes th-space-orbit{to{transform:rotate(360deg)}}
 /* 틀: 우상의 고리 행성, 좌상의 작은 위성과 성운, 좌우 빛기둥 */
-body.tab-usage[data-theme="space"] .th-frame{background:
+body[data-theme="space"] .th-frame{background:
   radial-gradient(circle 9px at 20px 16px,#6f7fb8 0 62%,transparent 68%),
   radial-gradient(circle 3px at 17px 13px,#aab6e8 0 66%,transparent 72%),
   radial-gradient(ellipse 44px 26px at 10px 62px,rgba(110,80,200,.42) 0 58%,transparent 70%),
   radial-gradient(ellipse 30px 20px at 32px 96px,rgba(60,96,190,.34) 0 60%,transparent 72%),
   linear-gradient(180deg,rgba(72,62,140,.60),transparent) 0 0/13px 100% no-repeat,
   linear-gradient(180deg,rgba(72,62,140,.60),transparent) 237px 0/13px 100% no-repeat;}
-body.tab-usage[data-theme="space"] .th-frame::after{content:'';position:absolute;right:4px;top:3px;width:34px;height:34px;
+body[data-theme="space"] .th-frame::after{content:'';position:absolute;right:4px;top:3px;width:34px;height:34px;
   border-radius:50%;background:radial-gradient(circle at 34% 30%,#9b86e8,#4a3a92 66%,#281f5e);
   box-shadow:0 0 18px -2px rgba(150,120,250,.70);}
-body.tab-usage[data-theme="space"] .th-frame::before{content:'';position:absolute;right:-7px;top:12px;width:54px;height:17px;
+body[data-theme="space"] .th-frame::before{content:'';position:absolute;right:-7px;top:12px;width:54px;height:17px;
   border-radius:50%;border:2.5px solid rgba(200,182,255,.85);transform:rotate(-20deg);
   box-shadow:0 0 11px -3px rgba(170,140,250,.9);}
 

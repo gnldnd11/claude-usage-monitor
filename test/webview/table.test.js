@@ -22,6 +22,11 @@ const MODE = process.argv[2] || 'normal';
 const EXT = process.env.EXT || path.join(__dirname, '..', '..');
 const CASE = modes.forMode(MODE);                      // throws on a name no file claims
 const START = (CASE.start && CASE.start[MODE]) || 1000;
+// ...and what the SHOP's record already held when this window opened, for a mode whose subject is a
+// purchase that was made before the page was built. It cannot be seeded from inside run(): the page
+// is rendered during activate() and the host reads the record then, so which panel themes' CSS the
+// page carries at all is decided before a mode's first line runs (themes/registry.js, wanted)
+const SHOP_REC = (CASE.shop && CASE.shop[MODE]) || null;
 const TIMERS = !!(CASE.timers && CASE.timers[MODE]);   // see modes.js: opted into, never default
 const HOME = fs.mkdtempSync(path.join(process.env.CUC_TABLE_TMPDIR || os.tmpdir(), 'cuc-table-')); // run.js passes a parent it cleans up
 
@@ -66,7 +71,9 @@ try {
   const gs = mem({
     agentXpV2: { agents: {}, seen: {}, backfilled: true },
     // input tokens weigh 1, so START credits is START times the credit unit (credits.js CREDIT_UNIT)
-    creditLedgerV1: { days: { '2026-09-01': { input: START * 10000, output: 0, cache_creation: 0, cache_read: 0 } }, backfilled: true, sweptAt: Date.now() }
+    creditLedgerV1: Object.assign(
+      { days: { '2026-09-01': { input: START * 10000, output: 0, cache_creation: 0, cache_read: 0 } }, backfilled: true, sweptAt: Date.now() },
+      SHOP_REC ? { shop: SHOP_REC } : null)
   });
   const origLoad = Module._load;
   Module._load = function (req) { return req === 'vscode' ? vscodeStub : origLoad.apply(this, arguments); };

@@ -25,18 +25,37 @@
 // that cannot drift, and it is the same discipline the mascot shelf keeps (shop.js, PRICES: the
 // rung there is the drawing's frame count, which is a measurement rather than an opinion).
 //
-// THE SCOPE IS CHECKED, NOT TRUSTED, AND IT IS THE USAGE TAB. Every selector a theme writes has
-// to begin with its own `body.tab-usage[data-theme="<id>"]` (or with its own cell on the shelf),
-// and every @keyframes it declares has to carry its own id in the name. A theme that reaches
-// outside that is DROPPED with a line in PROBLEMS rather than being allowed to repaint somebody
-// else's screen, and two themes cannot collide on one animation.
+// THE SCOPE IS CHECKED, NOT TRUSTED, AND THERE ARE THREE OF THEM. Every selector a theme writes
+// has to begin with one of its own three scopes, and every @keyframes it declares has to carry its
+// own id in the name. A theme that reaches outside that is DROPPED with a line in PROBLEMS rather
+// than being allowed to repaint somebody else's screen, and two themes cannot collide on one
+// animation.
 //
-// THE TAB IS IN THE SCOPE BECAUSE THE TOKENS ARE INHERITED. A theme sets --card, --inner, --text,
-// --muted, --track, --border, --iborder and --shell, and the casino's own CSS reads six of those
-// (--text 25 times, --muted 21, --track 7, --iborder 6, --inner 5, --card 4). Scoped to the body
-// alone, buying a theme would repaint the blackjack felt, the market and the mine, and the visual
-// check this product needs would be multiplied by the length of the shelf. On any other tab the
-// class is off, the tokens are gone, and every game draws in the palette it was drawn for.
+//   body[data-theme="<id>"]              THE SHELL. The surface tokens, and the chrome every
+//                                        screen shares: the card, the header, the tab bar, the
+//                                        frame, the backdrop and the specks. In force on EVERY tab
+//   body.tab-usage[data-theme="<id>"]    THE USAGE TAB'S OWN READINGS: the bars, the ring, the
+//                                        stat row, the landscape along the card's floor
+//   .th-chip[data-th="<id>"]             the theme's cell on the shelf, drawn whatever is worn
+//
+// THE SHELL SCOPE IS A SHORT LIST AND NOT A FREE HAND (SHELL below). A rule under it may only be
+// about the shell's own chrome, because what is NOT the shell on those screens is a GAME BOARD: the
+// blackjack felt, the mine's walls, the market's series, the slot symbols. The surface tokens are
+// inherited and cannot be scoped by selector, so the defence cannot be the selector -- it is that
+// a board draws itself out of tokens no theme may set (BOARD below) and out of its own literals,
+// while everything a theme does move is chrome (a label, a button, a plate, an input).
+//
+// THAT IS A MEASUREMENT AND NOT A HOPE. Counted over games/*/meta.js and games/casino.js: every
+// single read of --text, --muted, --track, --iborder, --inner and --card in the casino is chrome
+// (.bj-btn, .bj-chip, .bj-stakes, .gm-row, .mk-seg, .mk-field, .mn-sell and their labels). Not one
+// of them paints a felt, a wall, a chart series or a symbol: those are --felt-* and the games' own
+// literals. So the tokens may travel and the boards stay as they were drawn.
+//
+// IT WAS THE USAGE TAB ALONE UNTIL 2026-12-01, and the reason it stopped being is the reader's:
+// a theme that paints one tab out of five is a theme that is not applied. What that scope bought
+// was a defence by accident -- the tokens were out of a game's reach because the CLASS was off --
+// and what it cost was the product. The defence is written down now (SHELL, BOARD, and the four
+// contrast pairs below) instead of being a side effect of where the class happened to be.
 //
 // COLLECTED RATHER THAN THROWN, for the reason games/registry.js gives: this file is loaded at
 // activation by every install, and a throw here is a sidebar that never draws. A theme that cannot
@@ -101,8 +120,52 @@ const HEX_RE = /^#[0-9a-f]{6}$/i;
 // panel fails is a gate nobody can pass (styles.js, --focus, which is lowered for exactly this)
 const CARD_DARK = '#232326';
 const INNER_DARK = '#191919';
+const TRACK_DARK = '#3a3a3d';
 const CARD_LIGHT = '#ffffff';
 const CONTRAST_FLOOR = 4.5;
+
+// --- the three scopes, as functions, so no caller spells one out -------------------------------
+//
+// THE SHELL SCOPE IS WHERE THE SURFACE TOKENS GO and the Usage one is where the readings go. The
+// two are written here once because four places need them: the scan, the token reader below, the
+// generated accent, and the test suite.
+const shellScope = (id) => 'body[data-theme="' + id + '"]';
+const tabScope = (id) => 'body.tab-usage[data-theme="' + id + '"]';
+const chipScope = (id) => '.th-chip[data-th="' + id + '"]';
+
+// WHAT A RULE UNDER THE SHELL SCOPE MAY BE ABOUT. The first class after the scope has to be one of
+// these, which is the difference between "every tab" and "everything on every tab": the shell's own
+// boxes and chrome are here, and a game's screen, the room, the crossroads and the shop are not.
+//
+// A POSITIVE LIST AND NOT A LIST OF REFUSALS, which is the one place this file disagrees with the
+// NEVER list further down. NEVER names six areas and was written while the only scope was a tab
+// nothing it named could be seen on; a list of refusals that is now the whole defence would have to
+// be as long as the product and would still be missing whatever is written next week.
+//
+// .th-floor IS NOT IN HERE and that is the one layer left out on purpose: the landscape is composed
+// against the stat row's bottom 34px (themes/README.md, section 3) and no other screen has that
+// band, so it stays on the Usage tab where the ground it stands on is.
+const SHELL = Object.freeze(['.wrap', '.card', '.head', '.brand', '.ttl', '.mascot', '.bubble',
+  '.cc-bal', '.cc-unit', '.hactions', '.toggle', '.tabs', '.tab',
+  '.th-frame', '.th-scene', '.th-motes']);
+
+// THE SURFACES, which are the tokens a theme moves that something outside the Usage tab reads. A
+// rule that sets one has to be under the shell scope or the chip's: set under the Usage tab alone
+// it would be a theme that half applies, which is worse than one that does not apply at all (a
+// green card on one tab and the shipped grey on the next, with the same frame around both).
+const SURFACES = Object.freeze(['--card', '--inner', '--text', '--muted', '--track',
+  '--border', '--iborder', '--shell']);
+
+// ...AND THE TOKENS THAT ARE A GAME BOARD'S, which no theme may set under any scope at all. This
+// is the half of the defence the scope cannot give: the board tokens are read INSIDE a game's own
+// screen, so a selector check can never see them, and a theme that set --felt would repaint the
+// blackjack and wheel felt from inside its own block.
+//
+//   --felt --felt-lo --felt-ink --felt-dim   the felt, and the two inks that read ON it
+//   --focus --focus-plate                    the focus ring, whose value is MEASURED per editor
+//                                            theme in styles.js and is lowered on the light one
+const BOARD = Object.freeze(['--felt', '--felt-lo', '--felt-ink', '--felt-dim',
+  '--focus', '--focus-plate']);
 
 function channel(v) {
   const c = v / 255;
@@ -182,29 +245,30 @@ function whyNotCss(id, css) {
   while ((k = frames.exec(src))) {
     if (k[1].indexOf('th-' + id + '-') !== 0) return 'its @keyframes "' + k[1] + '" is not named th-' + id + '-...';
   }
-  // TWO SCOPES AND NO MORE. The first is the panel while this theme is worn AND THE USAGE TAB IS
-  // OPEN, which is the whole of what a panel theme may repaint: the surface tokens it sets
-  // (--card, --inner, --text, --muted, --track, --border, --iborder, --shell) are read by every
-  // game's own CSS as well, so a theme scoped to the body alone would repaint the blackjack felt,
-  // the market and the mine, and the visual check for this product would be multiplied by the
-  // number of themes on the shelf. On any other tab the class is off, the tokens are gone, and
-  // the games draw in the palette they were drawn for.
-  // The second is the theme's own cell ON THE SHELF, which is drawn for every theme at once and so
-  // cannot be under the first: a reader browsing the shop is wearing one theme and looking at
-  // eight, and the shop is not the Usage tab.
-  const scopes = ['body.tab-usage[data-theme="' + id + '"]', '.th-chip[data-th="' + id + '"]'];
-  // ...AND A LIST OF THINGS NO SCOPE MAKES ACCEPTABLE. Scoping to the Usage tab already means a
-  // rule about a game cannot be seen, because that game's screen is not on that tab. This is the
-  // difference between "cannot be seen" and "cannot be written", and it is worth the four lines:
-  // a selector naming another area is a theme reaching somewhere it has no business, whether the
-  // cascade happens to deliver it or not
+  // THREE SCOPES AND NO MORE (the header above says what each one is for). They cannot be confused
+  // with one another: after `body` the shell's scope has a `[` and the Usage one has a `.`, so a
+  // prefix match lands on exactly one of the three.
+  const SHELL_S = shellScope(id), TAB_S = tabScope(id), CHIP_S = chipScope(id);
+  const scopes = [SHELL_S, TAB_S, CHIP_S];
+  // ...AND A LIST OF THINGS NO SCOPE MAKES ACCEPTABLE. This used to be belt-and-braces, because the
+  // only scope was a tab on which none of these six could be seen. It is load-bearing now: the
+  // shell's scope is in force on the screens they name, so a rule about one of them under it would
+  // actually be delivered. SHELL is what keeps them out; this says so twice, and names the area
   const NEVER = ['.bj-', '#gameStage', '#panelGames', '#panelCross', '#panelShop', '#panelAgents'];
   const flat = src.replace(/@keyframes\s+[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ' ');
-  const re = /([^{}]+)\{[^{}]*\}/g;
+  const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
   while ((m = re.exec(flat))) {
-    const sel = m[1].trim();
+    const sel = m[1].trim(), decls = m[2];
     if (sel.charAt(0) === '@') continue;                   // the wrapper of a block scanned below it
+    // A BOARD'S TOKEN IS REFUSED WHEREVER IT IS WRITTEN, scope and all: it is read inside a game's
+    // own screen, so no selector check could ever see it (BOARD above)
+    for (const t of BOARD) {
+      if (new RegExp('(^|;)\\s*' + t + '\\s*:').test(decls)) {
+        return 'it sets ' + t + ', which belongs to a game board rather than to the shell';
+      }
+    }
+    const surfaces = SURFACES.filter((t) => new RegExp('(^|;)\\s*' + t + '\\s*:').test(decls));
     for (const g of sel.split(',')) {
       const one = g.trim();
       if (!one) continue;
@@ -213,8 +277,57 @@ function whyNotCss(id, css) {
       }
       // ...and the scope has to be the WHOLE of the first compound, or body[data-theme="forest-x"]
       // would pass the check of the theme called forest
-      const under = scopes.some((s) => one.indexOf(s) === 0 && /^$|^[\s>+~:.#[]/.test(one.slice(s.length)));
-      if (!under) return 'its selector "' + one + '" is outside ' + scopes.join(' and ');
+      const s = scopes.filter((x) => one.indexOf(x) === 0 && /^$|^[\s>+~:.#[]/.test(one.slice(x.length)))[0];
+      if (!s) return 'its selector "' + one + '" is outside ' + scopes.join(', ');
+      // A SURFACE TOKEN GOES UNDER THE SHELL OR ON THE CHIP. Under the Usage tab alone it is a
+      // theme that half applies: its own card on one tab and the shipped grey on the next four,
+      // with the same frame drawn around both
+      if (surfaces.length && s === TAB_S) {
+        return 'it sets ' + surfaces.join(' ') + ' under the Usage tab, which would apply on that tab alone';
+      }
+      // ...AND A RULE UNDER THE SHELL IS ABOUT THE SHELL. EVERY class it names has to be in the
+      // list, not just the first one: `.card` holds the whole screen, so a rule reading
+      // `body[data-theme="x"] .card .mk-row` would be about a game's row while naming the shell.
+      // An element, a pseudo-class and a pseudo-element are left alone (a theme writes `> i`,
+      // `:nth-child(3)` and `::before` inside its own layers), and an ID is refused outright:
+      // every id on this page belongs to one screen, and the shell's own boxes are classes.
+      if (s === SHELL_S) {
+        const rest = one.slice(s.length).replace(/^[\s>+~]+/, '');
+        if (!rest) continue;                               // the token block itself
+        if (rest.indexOf('#') >= 0) {
+          return 'its selector "' + one + '" names an id under the shell scope, and an id belongs to one screen';
+        }
+        if (rest.indexOf('*') >= 0) {
+          return 'its selector "' + one + '" is a wildcard under the shell scope, which reaches every screen';
+        }
+        // EVERY COMPOUND IS CHECKED, not just the first: `.card` holds the whole screen, so
+        // `.card .mk-row` would be about a game's row while naming the shell. In each compound the
+        // FIRST class is the element it is about and anything after it is a state, which is why
+        // `.tab.active` passes on `.tab` and does not need `.active` in the list.
+        const parts = rest.split(/[\s>+~]+/).filter(Boolean);
+        for (const c of parts) {
+          const first = /\.[-\w]+/.exec(c);
+          if (first) {
+            if (SHELL.indexOf(first[0]) < 0) {
+              return 'its selector "' + one + '" names ' + first[0] + ' under the shell scope, which is in '
+                + 'force on every screen. The shell is ' + SHELL.join(' ');
+            }
+            continue;
+          }
+          // ...AND A COMPOUND WITH NO CLASS IS A PSEUDO ON WHAT CAME BEFORE, or a BARE ELEMENT.
+          // A bare element is allowed only inside a theme layer: `.th-frame > i` is how a theme
+          // reaches the pieces the shell gives it (html.js) and there is nothing else in there.
+          // `.card > div` is a different thing entirely, because the card holds every panel
+          if (/^[:[]/.test(c)) continue;
+          if (!/^\.th-(frame|scene|motes)\b/.test(parts[0])) {
+            return 'its selector "' + one + '" reaches the element "' + c
+              + '" outside a theme layer, and the shell\'s boxes hold every screen';
+          }
+        }
+        if (!parts.some((c) => /\./.test(c))) {
+          return 'its selector "' + one + '" is under the shell scope but names none of ' + SHELL.join(' ');
+        }
+      }
     }
   }
   return null;
@@ -226,8 +339,10 @@ function whyNotCss(id, css) {
 // as absent and the shipped value stands in. A theme that paints its card with a gradient has a
 // contrast this file cannot answer for; the render measurement is what answers that
 // (docs/panel-themes/spec.md, section 6-2, and tools/shoot-panels.mjs --plain)
+// It reads the SHELL scope, which is where the scan above requires a surface to be set: a surface
+// declared anywhere else is not a surface this theme is wearing
 function surfaceOf(t, name) {
-  const scope = 'body.tab-usage[data-theme="' + t.id + '"]';
+  const scope = shellScope(t.id);
   const src = String(t.css || '').replace(/\/\*[\s\S]*?\*\//g, ' ');
   const re = new RegExp(scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^{}]*)\\}', 'g');
   let m, out = null;
@@ -279,16 +394,38 @@ function whyNotMeta(t) {
         + onInner.toFixed(2) + ':1 on its inner (' + inner + '), under the '
         + CONTRAST_FLOOR + ':1 floor';
     }
-    // ...and the two text tokens on the same card, which is the pair a theme is most likely to
-    // get wrong: a surface it chose for the picture, with the panel's own grey left on top of it.
-    // The floors are WCAG's, and the shipped panel clears both by a long way (13.3 and 4.6)
-    for (const pair of [['--text', 4.5], ['--muted', 3]]) {
-      const ink = surfaceOf(t, pair[0]);
+    // ...and every pair of its own tokens that something actually paints ink on. The first two are
+    // the pair a theme is most likely to get wrong (a surface it chose for the picture, with the
+    // panel's own grey left on top of it) and the floors are WCAG's; the shipped panel clears all
+    // five by a long way, the tightest of them being --muted on --track at 3.34:1.
+    //
+    // THE LAST THREE CAME IN WITH THE SHELL SCOPE (2026-12-01) and they are the reason that scope
+    // can be allowed at all. A theme's tokens reach a game's chrome now, and that chrome does not
+    // put every ink on the card: .bj-btn, .bj-chip and .mn-sell are --text ON --track, and
+    // .bj-stakes and .mk-seg are --muted ON --inner. Before this, --track was measured against
+    // nothing at all, so a theme could have shipped a track its own text could not be read on and
+    // nothing would have said so until somebody opened the blackjack table.
+    const inner2 = surfaceOf(t, '--inner') || INNER_DARK;
+    const track = surfaceOf(t, '--track') || TRACK_DARK;
+    const PAIRS = [
+      ['--text', card, 'its card', 4.5],
+      ['--muted', card, 'its card', 3],
+      ['--text', track, 'its track', 4.5],
+      ['--muted', track, 'its track', 3],
+      ['--muted', inner2, 'its inner', 3]
+    ];
+    for (const [tok, on, what, floor] of PAIRS) {
+      const ink = surfaceOf(t, tok);
       if (!ink) continue;
-      const r = contrast(ink, card);
-      if (r < pair[1]) {
-        return pair[0] + ' measures ' + r.toFixed(2) + ':1 on its own card, under ' + pair[1] + ':1';
+      const r = contrast(ink, on);
+      if (r < floor) {
+        return tok + ' measures ' + r.toFixed(2) + ':1 on ' + what + ' (' + on + '), under ' + floor + ':1';
       }
+    }
+    // ...and the accent on the track, because the one bar that is not on the card is a button's
+    const onTrack = contrast(t.accent, track);
+    if (onTrack < 3) {
+      return 'its accent measures ' + onTrack.toFixed(2) + ':1 on its track (' + track + '), under 3:1';
     }
   }
   if (t.accentLight && contrast(t.accentLight, CARD_LIGHT) < 3) {
@@ -402,14 +539,20 @@ function themeOf(id) { return (typeof id === 'string' && BY_ID[id]) || null; }
 // stylesheet carries both as tokens with the shipped panel's own values as defaults
 // (styles.js, --tabon and --tabonink). A generated `color:var(--accent)` beside those would win
 // the cascade over a theme's own ink and put the accent on the accent.
+//
+// IT IS WRITTEN ON THE SHELL SCOPE AND NOT ON THE USAGE TAB (2026-12-01). --accent is where the
+// active tab's plate comes from (styles.js, --tabon defaults to it), and the tab bar is on every
+// screen: generated under the Usage tab, a theme's accent lit the tab the reader was on and went
+// grey the moment they left it, on the same bar, with the theme's own card still behind it. The
+// accent reaches nothing a game paints -- test/themes.test.js checks no game reads it.
 function accentCss(t) {
   if (!t.accent) return '';
-  const s = 'body.tab-usage[data-theme="' + t.id + '"]';
+  const s = shellScope(t.id);
   return s + '{--accent:' + t.accent + ';--accent-hi:' + t.accentHi + ';}'
     // ...and the shop cell that sells this theme, which is drawn whatever theme is being worn. The
     // cell cannot show a panel, so what it carries is the accent; the theme's own CSS adds its
     // card colour and its backdrop beside it (styles.js, .th-chip)
-    + '.th-chip[data-th="' + t.id + '"]{--accent:' + t.accent + ';--accent-hi:' + t.accentHi + ';}'
+    + chipScope(t.id) + '{--accent:' + t.accent + ';--accent-hi:' + t.accentHi + ';}'
     + (t.accentLight ? 'body.vscode-light' + s.slice('body'.length) + '{--accent:' + t.accentLight
       + ';--accent-hi:' + t.accentLight + ';}' : '');
 }
@@ -427,10 +570,29 @@ function accentCss(t) {
 // whole of it), and the stylesheet now carries every one of them as a token with the shipped
 // panel's value as its default. A theme sets the tokens; nothing is written on its behalf.
 
+// WHICH THEMES A PAGE HAS TO CARRY, which is not all of them (2026-12-01). The shelf's stylesheet
+// goes into the page once, at build, and the panel's <style> had grown to 296KB of which the themes
+// were 98: 35.5 of those were the SIX THEMES NOBODY CAN BUY ANY MORE (themes/README.md, section 7),
+// shipped to every reader who had not bought one so that nothing at all could render them.
+//
+// THE RULE IS RETIRED AND NOT OWNED, and the reason it needs no second channel is the retirement
+// itself: a withdrawn theme can never BECOME owned, because the shop refuses the purchase on the
+// message (shop.js, whyNot). So the set of themes a page can ever need is fixed when the page is
+// built, and a theme that is still for sale is always in it -- which is what lets a purchase apply
+// where the reader is standing instead of waiting for the webview to be built again.
+//
+// A theme still on sale ships whether it was bought or not, and so does the free one (which has no
+// CSS at all). `owned` is the host's list of record SLOTS; left out, everything ships, which is what
+// a caller that has no record to read (a test, a measurement) means by asking.
+function wanted(owned) {
+  if (!owned) return THEMES;
+  return THEMES.filter((t) => !t.retired || owned.indexOf(t.slot) >= 0);
+}
+
 // The whole shelf's stylesheet: what this file generates from each theme's data first, then each
 // theme's own, so a theme can override what was generated for it and never has to repeat it
-function css() {
-  return THEMES.map((t) => accentCss(t) + t.css).join('');
+function css(owned) {
+  return wanted(owned).map((t) => accentCss(t) + t.css).join('');
 }
 
 // THE ONE SWAP POINT BETWEEN A PLACEHOLDER AND A DRAWING. A theme names its pictures in `art`, the
@@ -443,9 +605,9 @@ function css() {
 // not off the file, so it does not change the day the drawing lands).
 //
 // Empty while no theme ships a picture, which is today: zero bytes in the page until there is one
-function artCss(uri) {
+function artCss(uri, owned) {
   let out = '';
-  for (const t of THEMES) {
+  for (const t of wanted(owned)) {
     const vars = Object.keys(t.art).map((k) => '--th-' + k + ':url(' + uri(t.art[k]) + ');').join('');
     if (vars) out += 'body[data-theme="' + t.id + '"]{' + vars + '}';
   }
@@ -465,6 +627,10 @@ function items() {
 
 module.exports = {
   THEMES: Object.freeze(THEMES), BY_ID: Object.freeze(BY_ID), PROBLEMS, PREFIX, PRICES, LAYERS, PAINTED, FREE,
-  CONTRAST_FLOOR, CARD_DARK, INNER_DARK, CARD_LIGHT,
-  themeOf, items, css, artCss, rungOf, contrast, surfaceOf, whyNotCss, whyNotMeta
+  CONTRAST_FLOOR, CARD_DARK, INNER_DARK, TRACK_DARK, CARD_LIGHT,
+  // the three scopes and the two lists that say what may be written under them. Exported so the
+  // suite checks the contract rather than a copy of it: a list spelled out twice is a list that
+  // agrees with itself and with nothing else
+  SHELL, SURFACES, BOARD, shellScope, tabScope, chipScope,
+  themeOf, items, css, artCss, wanted, rungOf, contrast, surfaceOf, whyNotCss, whyNotMeta
 };

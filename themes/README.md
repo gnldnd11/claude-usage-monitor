@@ -37,10 +37,10 @@ module.exports = {
 
 **A theme carries its own surface and does not inherit the editor's.** A dark theme on a light
 editor is the dark theme, not a dark drawing on a white card. So the token block is the first
-thing in your `css`:
+thing in your `css`, and it is on the **shell scope**, which has no tab in it (section 3):
 
 ```css
-body.tab-usage[data-theme="mytheme"]{
+body[data-theme="mytheme"]{
   --shell:#070e08;           /* the webview floor, outside the card */
   --card:#0f1a10;            /* the card. Every contrast in section 4 is measured against THIS */
   --inner:#0f1a10;
@@ -92,31 +92,68 @@ already bought one.
 
 ---
 
-## 3. The CSS, and the two scopes
+## 3. The CSS, and the three scopes
 
 Your `css` is concatenated into the page's one stylesheet beside every game's and the panel's own,
-so the register **checks** rather than trusts it. Two scopes and no more:
+so the register **checks** rather than trusts it. Three scopes and no more:
 
 ```
-body.tab-usage[data-theme="<id>"] ...   the panel, while this theme is worn AND the
-                                        Usage tab is open
-.th-chip[data-th="<id>"] ...       your cell on the shelf, which is drawn whatever is worn
+body[data-theme="<id>"] ...             THE SHELL. The surface tokens, and the chrome every screen
+                                        shares. In force on EVERY tab
+body.tab-usage[data-theme="<id>"] ...   THE USAGE TAB'S OWN READINGS: the bars, the ring, the stat
+                                        row, the landscape along the card's floor
+.th-chip[data-th="<id>"] ...            your cell on the shelf, which is drawn whatever is worn
 ```
 
 Anything outside those **costs the theme its row**, with a line in `registry.PROBLEMS` that
 `test/themes.test.js` asserts is empty, and which `extension.js` copies into the output channel so
 a reader who has bought the theme can see why it stopped applying.
 
-**The tab is in the scope and that is not tidiness.** A theme's surface tokens are inherited, and
-the casino's own CSS reads six of them: `--text` 25 times, `--muted` 21, `--track` 7, `--iborder`
-6, `--inner` 5, `--card` 4. Scoped to the body alone, buying a theme would repaint the blackjack
-felt, the market and the mine, and the visual check this product needs would be multiplied by the
-length of the shelf. On any other tab the class is off, the tokens are gone, and every game draws
-in the palette it was drawn for.
+### Which of the first two a rule goes under
+
+```
+the surface tokens          SHELL, and the register REFUSES them under the Usage tab
+the card, the header,       SHELL
+the tab bar, --glow
+.th-frame .th-scene         SHELL. The shell paints these three on every tab (styles.js)
+.th-motes and their pieces
+.th-floor and its pieces    USAGE TAB. The landscape is composed against the stat row's bottom
+                            34px and no other screen has that band
+the bars, the ring, the     USAGE TAB
+stat row, the deltas
+```
+
+A rule under the shell scope may only be **about the shell's own chrome**, which is a positive list
+in `themes/registry.js` (`SHELL`): `.wrap .card .head .brand .ttl .mascot .bubble .cc-bal .cc-unit
+.hactions .toggle .tabs .tab .th-frame .th-scene .th-motes`. Anything else under it is refused,
+because what is *not* the shell on those screens is a **game board**.
+
+### How a board is protected, now that the tokens travel
+
+**Until 2026-12-01 the only scope was the Usage tab**, and the reason given was that a theme's
+surface tokens are inherited and the casino's own CSS reads six of them (`--text` 25 times,
+`--muted` 21, `--track` 7, `--iborder` 6, `--inner` 5, `--card` 4). That was a defence by accident:
+the tokens were out of a game's reach because the *class* was off. What it cost was the product. A
+reader who had bought the forest saw four screens out of five drawn in the panel they had before,
+and read that as the theme not working.
+
+So the defence is written down instead. **Every one of those 68 reads is chrome** (`.bj-btn`,
+`.bj-chip`, `.bj-stakes`, `.gm-row`, `.mk-seg`, `.mk-field`, `.mn-sell` and their labels), counted
+over `games/*/meta.js` and `games/casino.js`. Not one of them paints a felt, a wall, a chart series
+or a symbol: those come from `--felt-*` and from the games' own literals. So:
+
+- **a theme may not set a board's own token under any scope**: `--felt`, `--felt-lo`, `--felt-ink`,
+  `--felt-dim`, `--focus`, `--focus-plate` (`registry.js`, `BOARD`). A selector check could never
+  catch these, because they are read *inside* a game's screen
+- **a game's panel keeps an opaque floor off the Usage tab.** `.inner` is made see-through on that
+  tab alone (`styles.js`), so the landscape and the drifting specks are never drawn behind a felt
+- **four more contrast pairs are measured** (section 4), because a game's chrome does not put every
+  ink on the card: `--text` on `--track`, `--muted` on `--track`, `--muted` on `--inner`, and the
+  accent on `--track`
 
 **And a selector naming another area is refused however it is scoped**: `.bj-`, `#gameStage`,
-`#panelGames`, `#panelCross`, `#panelShop`, `#panelAgents`. Scoping to the Usage tab already means
-such a rule could not be seen; this is the difference between cannot be seen and cannot be written.
+`#panelGames`, `#panelCross`, `#panelShop`, `#panelAgents`. That list used to be belt-and-braces,
+since a rule about one of them could not be *seen* on the Usage tab. It is load-bearing now.
 
 **At-rules are allowed by name.** `@media`, `@supports` and your own `@keyframes`, and nothing
 else: `@font-face`, `@property` and `@page` are global and a theme would be reaching the whole
@@ -236,8 +273,12 @@ Two reasons a piece is an element rather than one more background layer, both me
 - a frame is nine-slice, and each piece needs its own tiling. A background layer can carry that,
   but the **position** of tiles of mixed sizes cannot be anchored to opposite edges at once
 
-The layers are drawn on the **Usage tab only** (`body.tab-usage .th-l`). A game's screen, the
-crossroads and the shop never see one.
+**Three of the four layers are drawn on every tab** while a theme is worn, and the landscape is
+drawn on the Usage tab only (`styles.js`). The frame is masked to the card's padding ring, the scene
+sits behind the card's content and the specks are masked to that same ring, so none of the three can
+land on a reading whichever screen is open. The landscape cannot come along: its objects are
+anchored to the card's floor and fit the bottom 34px the stat row leaves, and no other screen has
+that band.
 
 ## 4. The colours are measured, twice
 
@@ -245,9 +286,18 @@ crossroads and the shop never see one.
 
 ```
 accent  4.5:1   against YOUR --card and YOUR --inner
-text    4.5:1   against YOUR --card
-muted   3:1     against YOUR --card
+accent  3:1     against YOUR --track
+text    4.5:1   against YOUR --card and YOUR --track
+muted   3:1     against YOUR --card, YOUR --inner and YOUR --track
 ```
+
+The three `--track` rows and the `--muted`-on-`--inner` row came in with the shell scope
+(2026-12-01) and they are why that scope can be allowed at all: a game's chrome does not put every
+ink on the card. `.bj-btn`, `.bj-chip` and `.mn-sell` are `--text` on `--track`; `.bj-stakes` and
+`.mk-seg` are `--muted` on `--inner`. Before this, `--track` was measured against nothing, so a
+theme could have shipped a track its own text could not be read on and nothing would have said so
+until somebody opened the blackjack table. The shipped panel clears all of them, the tightest being
+`--muted` on `--track` at 3.34:1.
 
 Under that and the theme **costs itself its row**, with the measured figures in the message. The
 surfaces are read out of your own token block, so a theme that moves its card and leaves the
@@ -341,13 +391,34 @@ a defect rather than as work in progress. Taking the line out again is the whole
 the price      stays exactly where the picture count put it. What it cost is what it cost
 the row        stays in the shop's catalog, which is what `owns()` answers off
 an owner       goes on wearing it, choosing it and seeing "in use" on its cell
-the CSS        is still in the page, because somebody is wearing it
+the CSS        is in the page for AN OWNER, and for nobody else. See below
 the purchase   is refused by the HOST, on the message (shop.js, whyNot), not by the screen
 the cell       is drawn only for an OWNER, as the ordinary owned cell with its price on it.
                A retired theme nobody bought gets no cell at all
 ```
 
-**That last line is a reversal** (2026-11-28) and the reasoning it replaced is worth keeping, since
+### A withdrawn theme nobody bought is not in their page at all (2026-12-01)
+
+Every theme's CSS used to go into every reader's page. The panel's `<style>` had reached 310KB, of
+which the themes were 99 and **the six withdrawn ones were 37**, shipped to readers for whom
+nothing could ever render them. So `themes.css(owned)` ships a theme when it is **still for sale or
+owned**, and the host passes the record's slots (`extension.js`, `themeOwned`). A free reader's page
+is 272KB rather than 310.
+
+**It needs no second channel, and the retirement is why.** A withdrawn theme can never *become*
+owned, because the shop refuses that purchase on the message. So the set of themes a page could ever
+need is fixed when the page is built, and a theme that is still for sale is always in it, which is
+what lets a purchase apply where the reader is standing (section 8) rather than waiting for the
+webview to be built again.
+
+**The one gap, stated rather than hidden.** The record is read when the page is rendered. If a
+record holding a withdrawn theme arrives *after* that (settings sync to a second machine is the only
+way), that reader's card draws as the default until the window reloads. It cannot happen on any path
+the product takes by itself.
+
+### A withdrawn theme nobody bought gets no cell
+
+**That line in the table is a reversal** (2026-11-28) and the reasoning it replaced is worth keeping, since
 it was right for the case it was written for. It said: the shelf is the whole list of themes, so a
 gap in it would say nothing, and a retired theme kept a grey chip and the word `Gone` where its
 price had been. That holds for **one** retirement. At six it does not: a shelf where six cells of
@@ -360,8 +431,8 @@ on the shelf as theirs, pressable, so they can always get back to the thing they
 ### Nothing is refunded, and nothing needs to be
 
 A withdrawal takes nothing away, so there is nothing to give back: the directory stays, `owns()`
-goes on answering yes, the CSS is still served, and the panel still wears it. **A reader who bought
-a theme that is no longer sold has lost nothing at all.**
+goes on answering yes, the CSS is still served **to the reader who owns it**, and the panel still
+wears it. **A reader who bought a theme that is no longer sold has lost nothing at all.**
 
 And paying one back is not a small thing to add. `shop.js` is built on money moving one way
 (`netOf` can never return a positive number), so a refund means either breaking that invariant or
@@ -374,7 +445,34 @@ it, `owns()` would answer no, and the reader who paid would lose the theme they 
 their record keeps in that case is the receipt alone (`shop.js`, `clean`, the unknown-`theme:` pass
 through).
 
-## 8. Running it
+## 8. Buying one puts it on (2026-12-01)
+
+A theme is worn the moment it is paid for. One press, no second step.
+
+```
+shop.js   settle(bought)   wears it if the row carries a `slot` and the purchase survived the merge
+extension.js   wearTheme   writes the preference into globalState. No push of its own
+```
+
+**It is settled inside `settle` and not by the caller**, because the purchase and the choice have to
+be one write and one push. Asked for after the handler had already replied, the shop said
+"Forest bought" and the push behind it said "Forest is on the panel": two announcements for one
+press, which is the rule `webview.js` keeps with `sh.justBought`.
+
+**A drawing is still a second choice** and that is not an inconsistency. A scene holds exactly one
+drawing and the purchase does not answer *which scene*; the panel wears exactly one theme and the
+purchase answers all of it. **It was a second press for a theme too, until this date**, on the
+reasoning that a purchase which repainted the whole card under the reader would be the shop changing
+the thing they were looking at. What that bought was a reader who had paid 10,000 credits and whose
+panel looked exactly as it had before, with nothing on the screen saying what was left to do.
+
+**Nothing is taken away by it.** The free cell is always on the shelf, so a reader who does not want
+it on yet presses that, and every owned cell is pressable.
+
+**A dropped purchase wears nothing.** If another window spent those credits first, the record never
+held it, so `wornTheme` would answer the free theme and the press would have done nothing twice.
+
+## 9. Running it
 
 ```bash
 npm test          # test/themes.test.js is the register's, and there is no list to join
@@ -382,3 +480,8 @@ npm test          # test/themes.test.js is the register's, and there is no list 
 
 Then load the extension and look at the panel at a **250px** sidebar, which is the width this
 product is built for and the width a frame is most likely to eat the content at.
+
+**And look at the other four screens, which a theme now paints too**: the Agents room, the
+crossroads, the game list, the shop, and one game. What to look for there is the chrome following
+the theme and the **board not following it**: the felt is still green, the mine's rock is still
+brown, the market's series are still their own colours.

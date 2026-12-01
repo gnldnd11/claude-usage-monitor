@@ -1032,8 +1032,25 @@ const shopHandler = shop.createHandler({
   record: recordGameResult,
   storedShop: storedShop,
   push: () => push(),
+  // ...and the one write a purchase makes outside the record: which theme the panel wears. See
+  // wearTheme below, and shop.js's `settle` for when it is called
+  wear: (key) => wearTheme(key),
   log: logLine
 });
+
+// A THEME IS WORN THE MOMENT IT IS BOUGHT, and this is the half of that the host owns: the choice
+// is a PREFERENCE, so it lives in globalState beside the scenes and the nicknames, exactly where a
+// theme chosen off the shelf lands (the panelTheme message below). shop.js decides WHEN, because
+// the purchase and the choice have to be one write and one push: asked for after the handler had
+// already replied, the shop said "Forest bought" and the push after it said "Forest is on the
+// panel", which is two announcements for one press.
+//
+// NO PUSH OF ITS OWN, for that reason. The caller pushes once, with both halves on it.
+function wearTheme(key) {
+  if (mascotSlots[shop.THEME_ID] === key) return;
+  mascotSlots = Object.assign({}, mascotSlots, { [shop.THEME_ID]: key });
+  if (extContext) extContext.globalState.update('mascotSlotsV1', mascotSlots);
+}
 
 // Shared state (a market position) can move without any message of ours, so every data push gives
 // each game a chance to say so. A game with nothing shared has no onPush and costs nothing here
@@ -1749,8 +1766,13 @@ class UsageViewProvider {
     // `themeVars` is each theme's PICTURES resolved into webview URIs, which is the host's job for
     // the same reason a game's `art` is: a stylesheet cannot ask for a URI. It is empty today,
     // because every theme is still painted in CSS (themes/README.md, section 5)
-    const theme = shop.wornTheme(shopHandler.owned(), mascotSlots);
-    const themeVars = themes.artCss(spriteUri);
+    // ...and `themeOwned` is the third piece and it is the same answer read once: which themes'
+    // CSS this page has to carry at all. A withdrawn theme nobody bought can never be bought
+    // (shop.js, whyNot refuses it), so it can never be needed either, and leaving it out is 35KB
+    // of <style> that no reader on the free theme was ever going to render
+    const themeOwned = shopHandler.owned();
+    const theme = shop.wornTheme(themeOwned, mascotSlots);
+    const themeVars = themes.artCss(spriteUri, themeOwned);
     // sprites resolve to embedded base64 (data URI); room images stay as file URIs (own assets)
     const spriteSrc = (n) => spriteData[n] || spriteUri(n);
     const npcs = buildNpcCatalog(spriteSrc, path.join(this.extensionUri.fsPath, 'sprite-bbox.json'));
@@ -1793,7 +1815,7 @@ class UsageViewProvider {
       mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri,
       doors, heroShopUri,
       roomMinecraftUri, assetsJson, gameList, gameScripts,
-      theme, themeVars
+      theme, themeVars, themeOwned
     });
   }
 }

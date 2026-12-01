@@ -139,26 +139,70 @@ test('every colour is measured against the surface this theme actually draws it 
   assert.equal(themes.whyNotMeta({ id: 'x', name: 'X', layers: [] }), null, 'a theme may be colourless');
   // ...and it reads the theme's OWN card when there is one
   const dark = themes.whyNotMeta({ id: 'x', name: 'X', layers: [], accent: '#2b2b2b',
-    css: 'body.tab-usage[data-theme="x"]{--card:#ffffff;}' }) || '';
+    css: themes.shellScope('x') + '{--card:#ffffff;}' }) || '';
   assert.ok(/#ffffff/.test(dark), 'the gate did not read the theme own card: ' + dark);
+  // ...AND THE FOUR PAIRS THAT ARE NOT ON THE CARD (2026-12-01, with the shell scope). A theme's
+  // tokens reach a game's chrome now, and that chrome puts ink on surfaces the card is not:
+  // .bj-btn and .mn-sell are --text on --track, .bj-stakes and .mk-seg are --muted on --inner. So
+  // a theme whose card is perfect and whose track its own text cannot be read on fails HERE and
+  // not when somebody opens the blackjack table
+  // 5.04:1 on the card and 3.57:1 on the track, so the card alone would have passed it
+  const onTrack = themes.whyNotMeta({ id: 'x', name: 'X', layers: [], accent: '#8ed158',
+    css: themes.shellScope('x') + '{--card:#0f1a10;--text:#888888;--track:#24381f;}' }) || '';
+  assert.ok(/--text measures .* on its track/.test(onTrack),
+    'a text colour its own track swallows was accepted: ' + onTrack);
+  // 4.52:1 on its own card and inner, 1.86:1 on the plate its buttons are drawn on
+  const accentTrack = themes.whyNotMeta({ id: 'x', name: 'X', layers: [], accent: '#808080',
+    css: themes.shellScope('x') + '{--card:#0f1a10;--inner:#0f1a10;--track:#505850;}' }) || '';
+  assert.ok(/accent measures .* on its track/.test(accentTrack),
+    'an accent its own track swallows was accepted: ' + accentTrack);
+  // ...and a board's token is refused however it is scoped, because no selector check could see it:
+  // it is read INSIDE a game's own screen (themes/registry.js, BOARD)
+  for (const t of themes.BOARD) {
+    const why2 = themes.whyNotCss('x', themes.shellScope('x') + '{' + t + ':#ff0000;}') || '';
+    assert.ok(new RegExp('it sets \\' + t).test(why2), 'a theme was allowed to set ' + t + ': ' + why2);
+    const why3 = themes.whyNotCss('x', themes.tabScope('x') + ' .card{' + t + ':#ff0000;}') || '';
+    assert.ok(why3, t + ' was allowed under the Usage tab');
+  }
 });
 
-test('a theme cannot write a rule outside its own two scopes', () => {
+test('a theme cannot write a rule outside its own three scopes', () => {
   const bad = [
     ['.mfill{width:100%}', 'a bare class'],
     ['body{background:red}', 'the body itself'],
     ['body.tab-usage[data-theme="other"] .a{color:red}', 'another theme'],
     ['body.tab-usage[data-theme="mine-x"] .a{color:red}', 'a theme whose id merely starts the same'],
+    ['body[data-theme="mine-x"] .card{color:red}', 'the same, on the shell scope'],
     ['.th-chip[data-th="other"]{color:red}', 'another theme’s shelf cell'],
     ['@keyframes pulse{from{opacity:0}to{opacity:1}}', 'an animation the panel already has'],
     ['@keyframes drift{from{opacity:0}}', 'an animation another theme could also want'],
     ['body.tab-usage[data-theme="mine"] .a{color:red', 'an unbalanced block'],
-    // THE TAB IS PART OF THE SCOPE, and these two are the reason. A theme's surface tokens are
-    // inherited, so one scoped to the body alone repaints every game on the Games tab
-    ['body[data-theme="mine"] .th-frame{display:block}', 'the theme with no tab in its scope'],
+    // THE SHELL SCOPE IS A SHORT LIST (themes/registry.js, SHELL) and these are what it is for: a
+    // rule under it is delivered on a game's screen, on the room, on the crossroads and in the
+    // shop, so it may only be about the shell's own chrome. Anything else belongs to the Usage tab
+    ['body[data-theme="mine"] .stats{background:red}', 'a Usage reading, on the shell scope'],
+    ['body[data-theme="mine"] #panelUsage{background:red}', 'the Usage panel, on the shell scope'],
+    ['body[data-theme="mine"] .th-floor{background:red}', 'the landscape, which has no ground off that tab'],
+    ['body[data-theme="mine"] .mk-row{background:red}', 'a game’s own row'],
+    ['body[data-theme="mine"] .sh-cell{background:red}', 'a shop cell'],
+    ['body[data-theme="mine"] .ws-room{background:red}', 'the agents’ room'],
+    ['body[data-theme="mine"] *{background:red}', 'everything, by wildcard'],
+    // ...AND THE SAME FOUR ONE LEVEL DOWN, which is the hole a first-compound check leaves open:
+    // .card and .wrap hold every screen, so a rule that names one of them and then reaches inside
+    // is about whatever it reached
+    ['body[data-theme="mine"] .card .mk-row{background:red}', 'a game’s row under the card'],
+    ['body[data-theme="mine"] .card .sh-cell{background:red}', 'a shop cell under the card'],
+    ['body[data-theme="mine"] .card .ws-room{background:red}', 'the room under the card'],
+    ['body[data-theme="mine"] .wrap *{background:red}', 'a wildcard under the wrap'],
+    ['body[data-theme="mine"] .card > div{background:red}', 'a bare element under the card'],
+    ['body[data-theme="mine"]::after{content:"x"}', 'a pseudo-element over the whole page'],
     ['body[data-theme="mine"] #panelMarket{background:red}', 'another area of the product'],
     ['body.tab-usage[data-theme="mine"] .bj-felt{color:red}', 'a game’s own felt, even under the tab'],
     ['body.tab-usage[data-theme="mine"] #gameStage{background:red}', 'the stage every game is built into'],
+    // A SURFACE UNDER THE USAGE TAB IS A THEME THAT HALF APPLIES: its own card on one tab and the
+    // shipped grey on the next four, with the same frame drawn around both
+    ['body.tab-usage[data-theme="mine"]{--card:#101010}', 'a surface token on the Usage tab alone'],
+    ['body.tab-usage[data-theme="mine"] .card{--text:#ffffff}', 'the same, one level down'],
     // ...and the three ways out of the scope the gate used to leave open. All of them are global
     ['@font-face{font-family:ui-sans-serif;src:local(Whatever)}', 'a typeface for the whole page'],
     ['@property --card{syntax:"<color>";inherits:true;initial-value:red}', 'an initial value for a token'],
@@ -172,14 +216,25 @@ test('a theme cannot write a rule outside its own two scopes', () => {
     assert.ok(themes.whyNotCss('mine', css), 'accepted ' + what + ': ' + css);
   }
   const good = [
-    'body.tab-usage[data-theme="mine"] .th-frame{display:block}',
+    'body.tab-usage[data-theme="mine"] .th-floor{display:block}',
     'body.tab-usage[data-theme="mine"]{--x:1}',
     'body.tab-usage[data-theme="mine"] .a,body.tab-usage[data-theme="mine"] .b{color:red}',
+    'body[data-theme="mine"]{--card:#101010;--text:#f0f0f0}',
+    'body[data-theme="mine"] .th-frame{display:block}',
+    'body[data-theme="mine"] .th-frame > i:nth-child(3){background:red}',
+    'body[data-theme="mine"] .th-motes > i::before{content:""}',
+    'body[data-theme="mine"] .tabs::before{content:""}',
+    'body[data-theme="mine"] .card{box-shadow:none}',
+    // a state class rides on the element it is a state of: the FIRST class in a compound is what
+    // the rule is about, so .active and :not(.active) need no list of their own
+    'body[data-theme="mine"] .tab.active{color:red}',
+    'body[data-theme="mine"] .tab:hover:not(.active){color:red}',
     '.th-chip[data-th="mine"]{background:red}',
     '@media (max-width:270px){body.tab-usage[data-theme="mine"] .a{color:red}}',
+    '@media (max-width:270px){body[data-theme="mine"] .card{padding:0}}',
     '@keyframes th-mine-rise{from{opacity:0}to{opacity:1}}',
     '/* body[data-theme="other"] .a{color:red} */ body.tab-usage[data-theme="mine"] .a{color:red}',
-    'body.tab-usage[data-theme="mine"]{--scene:url("data:image/svg+xml,%3Csvg%3E")}'
+    'body[data-theme="mine"]{--scene:url("data:image/svg+xml,%3Csvg%3E")}'
   ];
   for (const css of good) assert.equal(themes.whyNotCss('mine', css), null, css);
   // ...and the shipped themes keep it, which is the point of the gate rather than a restatement of
@@ -209,6 +264,27 @@ test('the layers are boxes, and the order they are in is a number', () => {
   assert.equal((declOf('.th-l') || {}).display, 'none', 'a layer is visible off the Usage tab');
   assert.ok(/body\.tab-usage\s+\.th-l\{display:block;\}/.test(BARE),
     'the layers are not gated to the Usage tab');
+  // ...AND THREE OF THE FOUR PAINT ON EVERY TAB while a theme is worn (2026-12-01). Read as the SET
+  // it covers and not as the line that is written: what has to hold is that the frame, the backdrop
+  // and the specks are in it and THE LANDSCAPE IS NOT, because the landscape is composed against
+  // the stat row's bottom band and no other screen has one
+  const everywhere = [];
+  for (const m of BARE.matchAll(/([^{}]+)\{\s*display:\s*block\s*;?\s*\}/g)) {
+    for (const g of m[1].split(',')) {
+      const one = g.trim();
+      if (one.indexOf('body[data-theme]:not([data-theme=""])') !== 0) continue;
+      everywhere.push(one.slice('body[data-theme]:not([data-theme=""])'.length).trim());
+    }
+  }
+  assert.deepEqual(everywhere.sort(), ['.th-frame', '.th-motes', '.th-scene'],
+    'a theme paints the wrong set of layers off the Usage tab: ' + everywhere.join(' '));
+  // ...and the one rule that stayed on the Usage tab, which is the line between a theme painting
+  // the other screens and a theme painting THROUGH them: off that tab a game's panel, the room,
+  // the crossroads and the shop keep an opaque floor in the theme's own --inner
+  assert.ok(/body\.tab-usage\[data-theme\]:not\(\[data-theme=""\]\) \.inner\{background:transparent;\}/.test(BARE),
+    'the panel surface is see-through on a screen that is not the Usage tab');
+  assert.ok(!/body\[data-theme\]:not\(\[data-theme=""\]\) \.inner\{/.test(BARE),
+    'a theme makes every panel see-through, so a landscape would be drawn behind the felt');
   const z = (sel) => parseInt((declOf(sel) || {})['z-index'], 10);
   const content = parseInt((declOf('.card > .head,.card > .tabs,.card > .inner,.card > #gameStage,.card > #authbar') || {})['z-index'], 10);
   assert.deepEqual([z('.th-scene'), z('.th-floor'), z('.th-motes'), content, z('.th-frame'), z('.th-badge')],
@@ -331,31 +407,74 @@ test('a game cannot be repainted by a theme', () => {
   for (const t of READS) seen[t] = (gcss.match(new RegExp('var\\(' + t + '\\b', 'g')) || []).length;
   console.log('  the casino reads: ' + READS.map((t) => t + ' x' + seen[t]).join(', '));
   assert.ok(READS.some((t) => seen[t] > 0), 'no game reads a surface token: this check has nothing to protect');
-  // 2. ...SO EVERY RULE THAT MOVES ONE IS UNDER THE USAGE TAB. That is the whole defence: the
-  //    tokens are inherited and cannot be scoped by selector, so what is scoped is the state they
-  //    exist in. Leave that tab and the shipped palette is back before the games tab is painted.
+  // 2. ...AND EVERY ONE OF THOSE READS IS CHROME, which is the whole of why the tokens are allowed
+  //    to travel (2026-12-01). Until then the defence was the Usage tab: the tokens are inherited
+  //    and cannot be scoped by selector, so what was scoped was the state they existed in, and a
+  //    theme reached one screen out of five. The defence now is that a BOARD does not read them.
+  //    Counted off the casino's own CSS: a rule that sets a background or a colour from a surface
+  //    token has to be chrome, and the things that are not chrome (the felt, the walls, the series,
+  //    the symbols) draw from --felt-* and from their own literals.
+  //    A FIXED LIST OF BOARD SELECTORS, so a game that starts painting its board out of a theme's
+  //    token fails HERE. The felt is the one in the shared floor and the games' own boards are
+  //    behind their own prefixes; what they may read is --felt-*, which no theme may set (3 below)
+  const BOARDS = ['.bj-felt', '.mk-chart', '.mk-svg', '.mn-shaft', '.mn-wall', '.sl-reel', '.wh-wheel'];
+  const onBoard = [];
+  for (const m of gcss.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const sel = m[1].trim();
+    if (!BOARDS.some((b) => sel.indexOf(b) === 0)) continue;   // a board's own rule, not one inside it
+    const sets = READS.filter((k) => new RegExp('var\\(' + k + '\\b').test(m[2]));
+    if (sets.length) onBoard.push(sel + ' paints from ' + sets.join(' '));
+  }
+  assert.deepEqual(onBoard, [], onBoard.join('; '));
+  // 3. ...AND NO THEME MAY SET A BOARD'S OWN TOKEN, which is the half a selector check can never
+  //    see: --felt-* and --focus are read INSIDE a game's screen, so the only place to refuse them
+  //    is the declaration (themes/registry.js, BOARD)
+  const board = [];
+  for (const t of themes.THEMES) {
+    const src = String(t.css || '').replace(/\/\*[\s\S]*?\*\//g, ' ');
+    for (const k of themes.BOARD) {
+      if (new RegExp('(^|[{;])\\s*' + k + '\\s*:').test(src)) board.push(t.id + ' sets ' + k);
+    }
+  }
+  assert.deepEqual(board, [], board.join('; '));
+  // 4. ...AND A SURFACE IS SET ON THE SHELL SCOPE OR ON THE CHIP, never on the Usage tab alone. A
+  //    theme whose card moves on one tab and not on the next four is a theme that half applies,
+  //    with the same frame drawn around both halves
   const bad = [];
   for (const t of themes.THEMES) {
     const src = String(t.css || '').replace(/\/\*[\s\S]*?\*\//g, ' ');
     for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-      const sets = READS.concat(['--shell', '--border']).filter((k) => new RegExp('(^|;)\\s*' + k + '\\s*:').test(m[2]));
+      const sets = themes.SURFACES.filter((k) => new RegExp('(^|;)\\s*' + k + '\\s*:').test(m[2]));
       if (!sets.length) continue;
       for (const g of m[1].split(',')) {
         const one = g.trim();
-        if (one.indexOf('body.tab-usage[data-theme="' + t.id + '"]') !== 0 && one.indexOf('.th-chip[') !== 0) {
+        if (one.indexOf(themes.shellScope(t.id)) !== 0 && one.indexOf('.th-chip[') !== 0) {
           bad.push(t.id + ' sets ' + sets.join(' ') + ' on "' + one + '"');
         }
       }
     }
   }
   assert.deepEqual(bad, [], bad.join('; '));
-  // 3. ...and the shelf's stylesheet, which is what actually reaches the page, says the same
+  // 5. ...and the shelf's stylesheet, which is what actually reaches the page, says the same: every
+  //    rule on the shell scope is about something in SHELL, and nothing else is on it
   const sheet = themes.css();
+  const loose = [];
   for (const t of themes.THEMES.filter((x) => x.price)) {
-    const loose = sheet.split('body[data-theme="' + t.id + '"]');
-    assert.equal(loose.length, 1, t.id + ' has a rule on the body with no tab in it');
+    const s = themes.shellScope(t.id);
+    for (const m of sheet.matchAll(/([^{}]+)\{[^{}]*\}/g)) {
+      for (const g of m[1].split(',')) {
+        const one = g.trim();
+        if (one.indexOf(s) !== 0) continue;
+        const rest = one.slice(s.length).replace(/^[\s>+~]+/, '');
+        if (!rest) continue;
+        const first = /^[^\s>+~]+/.exec(rest)[0];
+        const cls = /^\.[-\w]+/.exec(first);
+        if (!cls || themes.SHELL.indexOf(cls[0]) < 0) loose.push(one);
+      }
+    }
   }
-  // 4. and no theme names another area of the product, however it is scoped
+  assert.deepEqual(loose, [], loose.join('; '));
+  // 6. and no theme names another area of the product, however it is scoped
   for (const t of themes.THEMES) {
     for (const bit of ['.bj-', '#gameStage', '#panelGames', '#panelCross', '#panelShop', '#panelAgents']) {
       assert.ok(String(t.css || '').indexOf(bit) < 0, t.id + ' names ' + bit);

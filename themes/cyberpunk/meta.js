@@ -32,23 +32,27 @@ module.exports = {
   accentHi: '#fba7d2',
 
   css: `
-  body.tab-usage[data-theme="cyberpunk"]{--card:#160c20;--inner:#160c20;--track:#331d42;--text:#f6e9fb;--muted:#b394c4;--shell:#0b0512;--glow:0 0 0 1px #3d1f4e, 0 0 26px -4px rgba(244,114,182,.44);--scene:radial-gradient(ellipse 62% 18% at 16% 4%,rgba(244,114,182,.26) 0%,transparent 70%),radial-gradient(ellipse 50% 11% at 86% 3%,rgba(56,210,235,.17) 0%,transparent 74%),repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.26) 3px 4px),linear-gradient(180deg,transparent 54%,rgba(0,0,0,.48) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#2a1838;--iborder:#2a1838;}
+  /* THE TOKENS ARE ON body[data-theme] AND NOT ON THE USAGE TAB (2026-12-01): a theme's surfaces
+     are the SHELL's now and are in force on every screen, while the readings below stay under
+     body.tab-usage. themes/registry.js's header says why, and SHELL there is what a shell-scoped
+     rule may be about. Nothing in the art moved for it. */
+  body[data-theme="cyberpunk"]{--card:#160c20;--inner:#160c20;--track:#331d42;--text:#f6e9fb;--muted:#b394c4;--shell:#0b0512;--glow:0 0 0 1px #3d1f4e, 0 0 26px -4px rgba(244,114,182,.44);--scene:radial-gradient(ellipse 62% 18% at 16% 4%,rgba(244,114,182,.26) 0%,transparent 70%),radial-gradient(ellipse 50% 11% at 86% 3%,rgba(56,210,235,.17) 0%,transparent 74%),repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.26) 3px 4px),linear-gradient(180deg,transparent 54%,rgba(0,0,0,.48) 100%);--tabsbg:rgba(0,0,0,.34);--tabon:var(--accent);--tabonink:#0d0d0f;--statsbg:transparent;--tilebg:transparent;--ringtrack:rgba(0,0,0,.46);--bartrack:rgba(0,0,0,.52);--border:#2a1838;--iborder:#2a1838;}
   body.tab-usage[data-theme="cyberpunk"] #panelUsage{background:transparent;border:1px solid rgba(244,114,182,.12);}
 
 body.tab-usage[data-theme="cyberpunk"] .stats{gap:0;}
 body.tab-usage[data-theme="cyberpunk"] .stat + .stat{box-shadow:inset 1px 0 0 rgba(255,255,255,.07);}
 body.tab-usage[data-theme="cyberpunk"] .wk-more{background:rgba(255,255,255,.09);}
-body.tab-usage[data-theme="cyberpunk"] .th-motes{background:
+body[data-theme="cyberpunk"] .th-motes{background:
   repeating-linear-gradient(74deg,transparent 0 17px,rgba(190,220,255,.13) 17px 18px);
   animation:th-cyberpunk-rainFall 1.9s linear infinite;}
 @keyframes th-cyberpunk-rainFall{from{background-position:0 0}to{background-position:26px 92px}}
-body.tab-usage[data-theme="cyberpunk"] .th-motes::after{content:'';position:absolute;inset:0;
+body[data-theme="cyberpunk"] .th-motes::after{content:'';position:absolute;inset:0;
   background:radial-gradient(ellipse 40% 10% at 22% 6%,rgba(244,114,182,.20),transparent 72%),
     radial-gradient(ellipse 30% 6% at 82% 4%,rgba(56,210,235,.16),transparent 76%);
   animation:th-cyberpunk-neonPulse 5.5s ease-in-out infinite alternate;}
 @keyframes th-cyberpunk-neonPulse{from{opacity:.55}to{opacity:1}}
 /* 틀: 좌상에서 솟은 네온 도시, 우상 간판, 좌우 네온 튜브 */
-body.tab-usage[data-theme="cyberpunk"] .th-frame{background:
+body[data-theme="cyberpunk"] .th-frame{background:
   repeating-linear-gradient(180deg,rgba(244,114,182,.95) 0 2px,transparent 2px 5px) 6px 16px/3px 22px no-repeat,
   repeating-linear-gradient(180deg,rgba(56,210,235,.9) 0 2px,transparent 2px 6px) 23px 8px/3px 30px no-repeat,
   repeating-linear-gradient(180deg,rgba(244,114,182,.9) 0 2px,transparent 2px 5px) 41px 19px/3px 19px no-repeat,
