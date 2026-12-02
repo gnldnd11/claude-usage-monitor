@@ -794,24 +794,24 @@
   // drawing the WEEK (an account with no session window), a three-hour-old percentage presented as
   // the current one is the panel telling a lie, and this row is the only thing that can prevent it.
   //
-  // THREE STATES, which is one more than the field used to manage:
-  //   loading  the first call has not come back      -> "Checking usage", and the dot pulses
-  //   fresh    it answered recently                  -> the row is not on the screen at all
-  //   stale    it has not answered in STALE_AFTER_MS -> "Usage 12m ago", no dot
-  // The fourth state was the defect: a dash, drawn in precisely the situation the field exists
-  // for (a restored reading, or an endpoint that has stopped answering).
+  // TWO STATES NOW, AND THE AGE IS NOT ONE OF THEM (2026-12-02):
+  //   loading  the first call has not come back  -> "Checking usage", and the dot pulses
+  //   anything else                              -> the row is not on the screen at all
   //
-  // THE THRESHOLD IS THE HOST'S OWN CADENCE, not a number chosen here:
-  //   - extension.js's usage loop polls every 60s signed in, 120s on a shared token, and retries a
-  //     refusal in 30s. It skips a cycle only while a tapped reading is under 110s old, and a tap
-  //     is itself a reading. So while the pipe works at all, the newest answer is about two
-  //     minutes old at worst.
-  //   - 300000 is already this extension's own word for "too old to sit on": it is the throttle on
-  //     both opportunistic refreshes (the window regaining focus, and the panel becoming visible),
-  //     each of which goes and fetches when the last fetch was longer ago than that.
-  // Five minutes is therefore two and a half times the worst healthy gap AND the point at which
-  // the host itself stops expecting silence. Under it, saying anything would be noise.
-  var STALE_AFTER_MS = 5 * 60 * 1000;
+  // THE READER ASKED FOR "Usage 9m ago" TO GO, TWICE. What it bought is written above and the
+  // trade is worth stating once: with the line gone, an endpoint that has quietly stopped
+  // answering shows its last percentage with nothing to say it is old. That was the argument for
+  // drawing it, and the reader has read that argument and does not want the line. What survives
+  // is the half nobody objected to: while the FIRST call is in flight the row says so, which is a
+  // thing happening now rather than a complaint about a number already on screen.
+  //
+  // THE THRESHOLD IT USED TO CROSS WAS FIVE MINUTES, and it is written down here rather than
+  // carried as a dead constant, because a line nothing reads is the kind of thing that comes back
+  // wrong. It was the host's own cadence and not a number chosen here: extension.js's usage loop
+  // polls every 60s signed in, 120s on a shared token and retries a refusal in 30s, so the newest
+  // answer is about two minutes old at worst while the pipe works at all; and 300000 is already
+  // this extension's word for "too old to sit on", being the throttle on both opportunistic
+  // refreshes. Five minutes was two and a half times the worst healthy gap.
   // ONE writer. There used to be three: render() wrote the endpoint's age, a 30s interval wrote it
   // again, and the 1s tick wrote the age of the last PUSH over both of them. Since a push happens
   // every 10 seconds whatever the endpoint is doing, the field read "now" almost always, which is
@@ -819,14 +819,9 @@
   function renderFreshness(d) {
     var row = el('uhead'); if (!row) return;
     var loading = !!d && d.usageLoading === true;
-    var at = (d && d.usageAt) || 0;
-    // no stamp at all is not fresh: it is a reading whose age this window cannot state
-    // (extension.js, restoredUsageAt), and an unstated age may not pass as a recent one
-    var stale = !loading && (!at || Date.now() - at > STALE_AFTER_MS);
     row.classList.toggle('loading', loading);
-    row.classList.toggle('stale', stale);
     var e = el('upd');
-    if (e) e.textContent = loading ? 'Checking usage' : (stale ? (at ? 'Usage ' + agoText(at) : 'Usage limits not read yet') : '');
+    if (e) e.textContent = loading ? 'Checking usage' : '';
   }
   var _burnMsg = '';
   var _burnPrompt = '';

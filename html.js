@@ -266,10 +266,10 @@ function renderHtml(vars) {
     <!-- EMPTY MOST OF THE TIME, and it takes no space while it is (styles.js, #uhead).
          The section title that used to be here said "Usage summary" directly under the tab called
          Usage: the name of the thing you are already looking at, with no judgement in it. What is
-         left is the freshness line, and it has nothing to report while the usage endpoint is
-         answering: it appears for the two states worth a row, the first call still out and an
-         answer that has gone old. It said "Updated now" the rest of the time, which was not even
-         true (webview.js, renderFreshness). The .ihead class stays, because the Agents tab's two
+         left is the line that says the FIRST call is still out, and nothing else: it said
+         "Updated now" the rest of the time, which was not even true, and it said "Usage 9m ago"
+         when the endpoint went quiet, which the reader asked twice to be rid of (webview.js,
+         renderFreshness). The .ihead class stays, because the Agents tab's two
          headers and the casino's are the same class and are not part of this. -->
     <div class="ihead" id="uhead">
       <div class="upd"><span class="d"></span><span id="upd"></span></div>

@@ -758,14 +758,14 @@ ok('and the class the other tabs head their sections with is left alone',
 const uhead = declOf('#uhead') || {};
 ok('an empty freshness row takes no space, rather than holding its margin open',
   uhead.display === 'none', JSON.stringify(uhead));
-// the two states that are worth a row, and no third selector: a rule that showed it unconditionally
-// would be the old "Updated now" back again
+// ONE state that is worth a row, and no second selector: a rule that showed it unconditionally
+// would be the old "Updated now" back again, and a rule keyed on anything but `loading` would be
+// the age the reader asked twice to be rid of (webview.js, renderFreshness, 2026-12-02)
 const showsRow = RULES.filter((r) => !r.at && /#uhead/.test(r.sel) && /display\s*:\s*flex/.test(r.body))
   .flatMap((r) => groups(r.sel));
-ok('and it appears for exactly two states, both of them conditions on the row itself',
-  showsRow.length === 2 && showsRow.every((g) => /#uhead\.(loading|stale)$/.test(g)), showsRow.join(' | '));
-// the pulsing dot means "live". It is true while the first call is out and the opposite of true
-// when the row is there to say the reading has gone old, so it belongs to one of the two
+ok('and it appears for one state only, a condition on the row itself',
+  showsRow.length === 1 && /#uhead\.loading$/.test(showsRow[0]), showsRow.join(' | '));
+// the pulsing dot means "live", which is what the one remaining state is: a call still out
 const dotOn = RULES.filter((r) => !r.at && /#uhead.*\.d$/.test(r.sel) && !/display\s*:\s*none/.test(r.body))
   .flatMap((r) => groups(r.sel));
 ok('the live dot shows in the loading state only',
@@ -785,8 +785,9 @@ const CLIENT = fs.readFileSync(path.join(ROOT, 'webview.js'), 'utf8');
 const updWriters = (CLIENT.match(/el\('upd'\)/g) || []).length;
 ok('one function writes the freshness field, not three', updWriters === 1, updWriters + ' place(s) touch #upd');
 const fresh = /function renderFreshness\(d\) \{[\s\S]*?\n  \}/.exec(CLIENT);
-ok('and it reads the endpoint’s own stamp, never the age of the last push',
-  !!fresh && /usageAt/.test(fresh[0]) && !/refreshedAt/.test(fresh[0]), fresh ? 'refreshedAt in it' : 'renderFreshness not found');
+ok('and it reads no clock at all, so no redraw can make a reading look young',
+  !!fresh && !/refreshedAt|usageAt|Date\.now/.test(fresh[0]),
+  fresh ? fresh[0].replace(/\s+/g, ' ').slice(0, 120) : 'renderFreshness not found');
 
 // WHAT THE SCRIPT HIDES HAS TO BE ABLE TO HIDE.
 //

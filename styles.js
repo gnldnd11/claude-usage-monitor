@@ -66,7 +66,13 @@ module.exports = `
      widened, this rule stretched the card on the Agents tab, the crossroads and the mine for a
      reader who has bought nothing. Measured at a 250px sidebar: the Agents screen went from 574px
      to 1315 and the crossroads from 356 to 1315. */
-  body.tab-usage[data-theme]:not([data-theme=""]) .card{min-height:calc(100vh - 20px);}
+  /* 21 AND NOT 20, WHICH IS THE WRAP'S PADDING PLUS ONE. At 20 the wrap comes out at exactly
+     100vh and that is a scrollbar waiting for a fractional viewport: a sidebar is 577.76px tall
+     at this reader's zoom, clientHeight reports 577, the wrap measures 577.76 and scrollHeight
+     rounds it up to 578, so the panel scrolls by one pixel it does not have. One pixel of slack
+     covers any fraction, because the fraction is always under one. The gap is at the bottom of a
+     card that is already as tall as the panel, so there is nothing to see. (2026-12-02) */
+  body.tab-usage[data-theme]:not([data-theme=""]) .card{min-height:calc(100vh - 21px);}
   /* ===========================================================================================
      THE PANEL THEME'S LAYERS. The boxes are here; what goes in them is each theme's
      (themes/<id>/meta.js) and this file never learns a theme's name -- the only thing it knows is
@@ -192,7 +198,17 @@ module.exports = `
      SO A THEME THAT NEEDS A DIFFERENT WINDOW WIDENS IT ITSELF, in its own block, for itself alone
      (themes/forest/meta.js, and themes/README.md section 3 for the one condition on that). One
      theme reaching past the shell is cheaper than six themes' frames breaking. */
-  .th-frame{inset:0;z-index:5;
+  /* CLIPPED, LIKE THE OTHER THREE LAYERS. The scene, the floor and the motes have always carried
+     overflow:hidden and this one did not, and it is the only layer whose pieces are PUT AGAINST
+     THE EDGE, and the front pieces SWAY. Measured at a 277px sidebar: forest's two swaying pieces
+     reach x -2.12 and x 279.19 in a 277px page at the ends of their travel, and sampling the page
+     for two and a half seconds finds it 2px too wide in 28 frames out of 60. That is the whole of
+     "a scrollbar keeps appearing and I cannot see why": it is there for half of every sway and
+     gone for the other half. That scrollbar then costs the page its own height, and the Usage card
+     below is pinned to the viewport, so the horizontal one brings a vertical one. Nothing is lost:
+     the layer's box is the WRAP, which is the panel, so what is clipped here was being clipped by
+     the window anyway. (2026-12-02) */
+  .th-frame{inset:0;z-index:5;overflow:hidden;
     -webkit-mask:linear-gradient(#000,#000) left 10px top 10px/14px calc(100% - 20px) no-repeat,
       linear-gradient(#000,#000) right 10px top 10px/14px calc(100% - 20px) no-repeat,
       linear-gradient(#000,#000) left 10px top 10px/52px 30px no-repeat,
@@ -337,7 +353,9 @@ module.exports = `
      true while the first call is still out and the opposite of true when the row is there to say
      the reading has gone old. */
   #uhead{display:none;}
-  #uhead.loading,#uhead.stale{display:flex;}
+  /* only while the FIRST call is in flight. The stale state was the other half of this rule and
+     the reader asked for it to go (webview.js, renderFreshness, 2026-12-02) */
+  #uhead.loading{display:flex;}
   #uhead .d{display:none;}
   #uhead.loading .d{display:block;}
   .ihead .it{display:flex;align-items:center;gap:7px;font-weight:600;font-size:12.5px;color:var(--text);white-space:nowrap;min-width:0;overflow:hidden;flex:0 1 auto;}

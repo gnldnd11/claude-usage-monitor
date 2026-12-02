@@ -465,32 +465,29 @@ function withWindow(h) {
     ok('and the class the other tabs head their sections with is untouched',
       !!doc.querySelector('#panelAgents .ihead .it') && !!$('uhead') && $('uhead').classList.contains('ihead'));
     freshness({ usageAt: pageNow() - 30000, usageLoading: false });
-    ok('a reading from 30s ago says nothing at all', !head().classList.contains('stale')
-      && !head().classList.contains('loading') && upd() === '', JSON.stringify(upd()));
+    ok('a reading from 30s ago says nothing at all',
+      !head().classList.contains('loading') && upd() === '', JSON.stringify(upd()));
     freshness({ usageAt: 0, usageLoading: true });
     ok('the first call still being out is a state of its own, with the live dot',
-      head().classList.contains('loading') && !head().classList.contains('stale') && /Checking/.test(upd()), upd());
+      head().classList.contains('loading') && /Checking/.test(upd()), upd());
+    // THE AGE IS GONE, and these three are what used to draw it. The reader asked twice for
+    // "Usage 9m ago" to go (webview.js, renderFreshness, 2026-12-02), so a reading that is twelve
+    // minutes old, one carrying a fresh push over an old answer, and one whose age this window
+    // cannot state at all now say exactly what a thirty-second-old reading says: nothing.
     freshness({ usageAt: pageNow() - 12 * MIN, usageLoading: false });
-    ok('a reading twelve minutes old says how old it is', head().classList.contains('stale')
-      && !head().classList.contains('loading') && /12m ago/.test(upd()), upd());
-    // THE OLD DEFECT: a push happens every ten seconds whatever the endpoint is doing, and the
-    // field used to be written from the age of that PUSH (refreshedAt), so it read "now" almost
-    // always, including on a reading that had not moved in an hour. A push carrying a brand-new
-    // refreshedAt and the same old reading may not make the row young again.
-    // (The 1s tick itself cannot be driven here: the harness stubs setInterval. What pins the
-    // single writer is the source-shape check in test/panel-css.test.js.)
+    ok('a reading twelve minutes old says nothing, because the age is not drawn any more',
+      upd() === '' && !head().classList.contains('loading'), JSON.stringify(upd()));
     freshness({ usageAt: pageNow() - 12 * MIN, usageLoading: false, refreshedAt: pageNow() });
-    ok('and a redraw does not make an old reading young: the panel refreshing is not an answer',
-      head().classList.contains('stale') && /\d+m ago/.test(upd()), upd());
-    // no stamp and not loading is the restored-reading case (extension.js, restoredUsageAt): an
-    // age this window cannot state may not pass as a recent one
+    ok('and a push carrying a fresh clock over an old answer draws nothing either',
+      upd() === '' && !head().classList.contains('loading'), JSON.stringify(upd()));
+    // no stamp and not loading is the restored-reading case (extension.js, restoredUsageAt)
     freshness({ usageAt: 0, usageLoading: false });
-    ok('a reading whose age cannot be stated is stale, not fresh',
-      head().classList.contains('stale') && /not read yet/.test(upd()), upd());
+    ok('a reading whose age cannot be stated draws nothing rather than guessing',
+      upd() === '' && !head().classList.contains('loading'), JSON.stringify(upd()));
     ok('nothing in this row ever draws a bare dash', upd().indexOf('—') < 0 && upd().indexOf('–') < 0, upd());
     freshness({ usageAt: pageNow(), usageLoading: false });
-    ok('and an answer arriving takes the row away again',
-      !head().classList.contains('stale') && !head().classList.contains('loading') && upd() === '', JSON.stringify(upd()));
+    ok('and an answer arriving leaves the row away',
+      !head().classList.contains('loading') && upd() === '', JSON.stringify(upd()));
 
     ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
 }
