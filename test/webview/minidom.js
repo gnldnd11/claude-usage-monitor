@@ -39,7 +39,19 @@ class Element {
   constructor(tag, attrs, doc) {
     this.nodeType = 1; this.localName = tag.toLowerCase(); this.tagName = tag.toUpperCase();
     this.attrs = attrs || {}; this.childNodes = []; this.parentNode = null; this.ownerDocument = doc;
-    this.style = { setProperty() {}, removeProperty() {} };
+    // THE TWO HALVES OF style ARE DIFFERENT THINGS AND BOTH ARE USED. A named property is set by
+    // assignment (style.display = 'none') and reads back off the object, which is what it has
+    // always done here. A CUSTOM property goes through setProperty, and these three used to be
+    // no-ops, so a script that wrote one had nowhere to write it and no test could see it: the
+    // panel's snow depth is a custom property and its whole output was invisible. Kept in a map of
+    // its own rather than on the object, because a custom property's name is not a JS identifier
+    // and mixing the two would let "--sn" collide with a named property one day.
+    this.style = {
+      _p: {},
+      setProperty(k, v) { this._p[k] = String(v); },
+      getPropertyValue(k) { return Object.prototype.hasOwnProperty.call(this._p, k) ? this._p[k] : ''; },
+      removeProperty(k) { delete this._p[k]; }
+    };
     parseStyle(this, this.attrs.style);
     this._ls = {};
     this.clientWidth = 0; this.scrollWidth = 0; this.offsetWidth = 0; this.offsetHeight = 0;

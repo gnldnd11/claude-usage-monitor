@@ -853,5 +853,109 @@ for (const id of hiddenIds) {
 ok('every element the script hides is one the stylesheet lets hide',
   cannotHide.length === 0, cannotHide.join('  |  ') || hiddenIds.length + ' element(s) read');
 
+// ---------------------------------------------------------------------------------------------
+// 6. December's snow does not reach a reading
+// ---------------------------------------------------------------------------------------------
+// THE ONE SENTENCE THE SNOW HAS TO KEEP is that it obscures nothing the panel answers, and the way
+// the settled snow keeps it is geometric rather than careful: each cap grows UPWARD out of a box's
+// top edge, so its pixels are never inside the box and it can never eat a padding. What it can run
+// out of is the air above the box, and that air is not a measurement -- it is the MARGIN its
+// previous sibling declares, which is in this stylesheet and is what this check reads.
+//
+// So the gate is: the cap's ceiling plus a margin of six has to fit in the air over every shelf. If
+// someone raises the ceiling, or tightens one of those three margins, this fails and says which.
+const capH = /^calc\(\s*var\(\s*--sn\s*,\s*0\s*\)\s*\*\s*([\d.]+)px\s*\)$/
+  .exec((declOf('.tabs::after,.inner::after,.body::after') || {}).height || '');
+ok('the settled snow has a ceiling, and it is written as a multiple of the depth',
+  !!capH, capH ? capH[1] + 'px at full depth' : 'no height:calc(var(--sn) * Npx) rule found');
+if (capH) {
+  const CAP = parseFloat(capH[1]);
+  // the air over each shelf, read off the sibling that declares it. The tab strip sits under the
+  // header's bottom margin, the reading box under the tab strip's, and the stat row under its own
+  // top margin (which is why its cap hangs off .body, the sibling above it, rather than off itself)
+  const air = [
+    ['the tab strip', parseFloat((declOf('.head') || {})['margin-bottom'])],
+    ['the reading box', parseFloat((declOf('.tabs') || {})['margin-bottom'])],
+    ['the stat row', parseFloat((declOf('.stats') || {})['margin-top'])]
+  ];
+  const tight = air.filter(([, px]) => !(px - CAP >= 6));
+  ok('the snow on every shelf clears the reading above it by six pixels or more',
+    tight.length === 0 && air.every(([, px]) => px > 0),
+    air.map(([n, px]) => n + ' ' + px + ' - ' + CAP + ' = ' + (px - CAP)).join(' | '));
+  // AND A CAP IS NOT ALLOWED TO BE BRIGHTER THAN A NUMBER. White at this alpha over the dark card
+  // composites to rgb(211), which is 10.5:1 against the body text's 13.31:1 -- so the snow is the
+  // darker of the two and cannot win the page. The alpha is the thing that could drift.
+  const darkCap = (declOf('body.ink-dark :is(.tabs,.inner,.body)::after') || {}).opacity;
+  ok('the settled snow is dimmer than the text it sits above',
+    parseFloat(darkCap) > 0 && parseFloat(darkCap) <= 0.8, 'opacity ' + darkCap);
+}
+// THE THREE SHELVES ARE NOT ONE STAMP PRESSED THREE TIMES. A half-ellipse repeated at one pitch on
+// all three would read as a texture rather than as snow, so the pitches differ; and each cap's
+// inset starts at its own box's corner radius, which is what keeps it off the curve where it would
+// look like a bite out of the corner.
+const pitches = ['.tabs::after', '.inner::after', '.body::after'].map((s) => {
+  const d = declOf(s) || {};
+  const m = /([\d.]+)px\s+100%/.exec(d['mask-size'] || '');
+  const i = /calc\(\s*([\d.]+)px/.exec(d.left || '');
+  return { s, pitch: m ? +m[1] : 0, inset: i ? +i[1] : 0 };
+});
+ok('each shelf has its own pitch, so one stamp is not pressed three times',
+  new Set(pitches.map((p) => p.pitch)).size === 3 && pitches.every((p) => p.pitch > 0),
+  pitches.map((p) => p.s + ' ' + p.pitch).join(' | '));
+ok('each cap is inset by its own box corner radius, so it never sits on the curve',
+  pitches.every((p, n) => p.inset === [
+    parseFloat((declOf('.tabs') || {})['border-radius']),
+    parseFloat((declOf('.inner') || {})['border-radius']),
+    parseFloat((declOf('.stats') || {})['border-radius'] || '11')
+  ][n]),
+  pitches.map((p) => p.s + ' inset ' + p.inset).join(' | '));
+
+// ---------------------------------------------------------------------------------------------
+// 7. the empty band under a themed card, and who is allowed to fill it
+// ---------------------------------------------------------------------------------------------
+// WHAT THE BAND IS. The card is stretched to the sidebar while a theme is worn and nothing inside
+// it stretches, so the difference is a flat painted strip. It is the viewport less the card's own
+// content height less the 21px the min-height gives back, and the content height moves with the
+// WIDTH because the reading box does. Probed at dpr 1, forest, Usage: vh - 585 at a 170px sidebar,
+// vh - 549 at 232 and 250, vh - 524 at 294, vh - 511 at 351 and 500. Before the crab moved out of
+// the reading box it was vh - 456 at 294, which is 352px of an 808px sidebar -- the band this was
+// opened for. THIS SUITE CANNOT RECOMPUTE THOSE: it has no layout, so the reading box's height is
+// not available to it (see this file's header). The command that does is
+//   node tools/shoot-panels.mjs --only usage --panel-theme forest --width 294 --probe '.card,.inner'
+// What IS checkable here is the MECHANISM, and it is the half that broke in review: the drop has to
+// stay opt-in and the two halves of it have to stay paired.
+const mascotRule = declOf('#pm_mascot') || {};
+ok('the crab claims the band through a property a theme has to set, not unconditionally',
+  /var\(\s*--mascot-drop\s*,\s*0px\s*\)/.test(mascotRule['margin-top'] || ''),
+  'margin-top: ' + (mascotRule['margin-top'] || '(none)'));
+// WHY OPT-IN IS NOT A PREFERENCE. A crab that goes down has to land on something, and the ground
+// belongs to the theme. The attribute is NOT the test for that: the free theme has an id of its own
+// and the host resolves it like any other, so every reader carries the attribute and a rule written
+// against it being non-empty drops the crab onto the floor of a blank card for everyone who has
+// bought nothing. That is the misread this release already made once.
+ok('the crab stands on the theme ground at an offset the theme sets',
+  /var\(\s*--mascot-foot\s*,\s*0px\s*\)/.test(mascotRule['margin-bottom'] || ''),
+  'margin-bottom: ' + (mascotRule['margin-bottom'] || '(none)'));
+// ...AND NEITHER HALF IS ANY USE ALONE. A theme that asks for the drop without giving a foot stands
+// its crab on the card's floor under its own grass; one that gives a foot without asking for the
+// drop has written a value nothing reads. Checked against every theme the register lists.
+const themeReg = require(path.join(ROOT, 'themes/registry.js'));
+const halves = themeReg.THEMES.map((t) => ({
+  id: t.id,
+  drop: /--mascot-drop\s*:/.test(t.css || ''),
+  foot: /--mascot-foot\s*:/.test(t.css || '')
+})).filter((t) => t.drop !== t.foot);
+ok('no theme asks for the drop without a foot, or sets a foot nothing reads',
+  halves.length === 0,
+  halves.map((t) => t.id + (t.drop ? ' drop but no foot' : ' foot but no drop')).join(' | ')
+    || themeReg.THEMES.length + ' theme(s) read');
+// AND THE SHELL NEVER NAMES THE WEATHER'S OWNER EITHER. The count of flakes is thinned for a theme
+// that brings its own motion, and that too is a property the theme sets and the webview reads off
+// the page (webview.js, snowBusy) rather than an attribute test or a list of names.
+ok('the flake count is thinned by a class the webview derives, not by the theme attribute',
+  RULES.some((r) => /body\.sn-busy/.test(r.sel) && /display:\s*none/.test(r.body))
+  && !RULES.some((r) => /\.sn-l/.test(r.sel) && /data-theme/.test(r.sel)),
+  (RULES.filter((r) => /\.sn-l/.test(r.sel) && /data-theme/.test(r.sel)).map((r) => r.sel).join(' | ')) || 'no theme-attribute rule reaches the snow');
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nALL PASS');
 process.exit(fails ? 1 : 0);

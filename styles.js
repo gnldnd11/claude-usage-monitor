@@ -50,8 +50,36 @@ module.exports = `
      The isolation keeps the theme's six layers in a stack of their own, so a z-index inside the
      card cannot be reached by anything outside it. --glow is a theme's rim light and is none by
      default, which is what the panel has always had. */
+  /* A COLUMN, AND THE ONLY THING THAT BUYS IS A FLOOR FOR THE CRAB (2026-12-03). Every child was
+     already a full-width block in source order and a column flex container lays them out the same
+     way, so nothing here moved: what it adds is that free space in the card is now a quantity one
+     child can claim, which is what margin-top:auto on #pm_mascot does below.
+     NO SIBLING MARGIN CHANGED HANDS, and the reason is not that there was nothing to collapse.
+     Flex items do not collapse margins with each other, so this switch would move the layout if
+     two adjacent children had margins on facing edges. .head, .tabs and #authbar carry
+     margin-BOTTOM only, which collapses with nothing either way. #pm_mascot is the one card child
+     that DOES carry a margin-top of its own -- .mascot-wrap declares 2px, from the days when it
+     stood inside the reading box -- and what happens to it is that the id rule below OVERRIDES it
+     (an id beats a class), so the 2px is not collapsed away, it is replaced. Every gap is
+     therefore the number it was in block flow, but a reader editing .mascot-wrap's margin should
+     know it is being overridden rather than assume it is in force. The padding keeps parent and
+     child from collapsing, as it always did.
+     AND NO CHILD IS GIVEN flex:none EXCEPT THE FOUR BELOW, #gameStage DELIBERATELY NOT AMONG THEM.
+     Three things hold that, and the first one alone would not. Shrinking only happens when the
+     items overflow the container, and this container cannot be overflowed: it has a min-height and
+     no height and no max-height, so it grows to its content and the free space is never negative.
+     There is no path that gives it one either -- none of this file's media queries sets a height on
+     the card and no script sets one inline. And if one arrived, a flex item's min-height resolves
+     to auto, which for a scroll container of visible overflow is its content size: #gameStage would
+     refuse to go under its contents even then. Measured empty it is 244 x 0 on the Usage tab and
+     301 x 0 on the Agents tab, so there is nothing to squeeze in the ordinary case at all.
+     THAT IS STILL A CONDITION AND NOT A PROOF. Put a height or a max-height on this card and the
+     four declarations below stop being the whole story: the free space can go negative, and every
+     item without flex:none becomes a candidate. #gameStage would be the first one asked. */
   .card{position:relative;background:var(--card);border:1px solid var(--border);border-radius:16px;
-    padding:30px 14px 14px;box-shadow:var(--glow,none);isolation:isolate;}
+    padding:30px 14px 14px;box-shadow:var(--glow,none);isolation:isolate;
+    display:flex;flex-direction:column;}
+  .card > .head,.card > .tabs,.card > .inner,.card > #authbar{flex:none;}
   /* ...AND A THEME HAS TO REACH THE BOTTOM OF THE SIDEBAR, NOT THE BOTTOM OF THE CARD. The scene,
      the floor and the motes are children of the card, so they stop where it stops, and the card
      is only as tall as what is switched on: a reader who hides the ring and the tiles is left
@@ -163,7 +191,293 @@ module.exports = `
       linear-gradient(#000,#000) right 0 top 0/14px 100% no-repeat;}
   /* the content, above the first three. Written as a list of the card's own children so that a
      layer cannot be slipped between two of them by anything but this line */
-  .card > .head,.card > .tabs,.card > .inner,.card > #gameStage,.card > #authbar{position:relative;z-index:4;}
+  .card > .head,.card > .tabs,.card > .inner,.card > #gameStage,.card > #authbar,
+  .card > #pm_mascot{position:relative;z-index:4;}
+  /* ============================ DECEMBER. THE SNOW THAT FALLS ===================================
+     THE SHELL'S OWN WEATHER AND NOT A THEME'S LAYER, which is why it is here rather than in the
+     block above and why the register refuses a theme any rule on it. The host decides whether it
+     is December and how deep it lies; this file only draws what it is told (webview.js, applySnow).
+     IT IS OVER THE CONTENT, AND THAT IS MEASURED. The reading box and the tab strip cover 65.6% of
+     the card opaquely, so a layer under the content would be invisible over two thirds of the
+     panel. Under the theme's frame is automatic: the card isolates, and the frame is outside it.
+     ONE SENTENCE IT HAS TO KEEP: it does not obscure a single thing the panel answers. That is the
+     mask below, and the note at .th-motes applies here word for word -- a speck on a glyph does
+     not read as weather, it reads as dirt on the screen. */
+  .sn-l{position:absolute;inset:0;z-index:5;border-radius:15px;overflow:hidden;pointer-events:none;
+    display:none;
+    /* FOUR MASK LAYERS AND MASK LAYERS ARE A UNION, so each one can only ADD. Layers 2, 3 and 4 are
+       the mote mask above, character for character, so the two kinds of falling thing obey one
+       rule about where a reading is. Two things differ.
+       Layer 1 is new: a flat 0.35 floor over the whole card, so a flake crossing a figure is not
+       cut to nothing but dimmed to about a third. Union arithmetic keeps the safe bands at full
+       strength, 0.35 + 1 x 0.65 = 1.0, so nothing above is weakened by it.
+       And layer 2 drops the top 2px and the bottom 8px. The motes rise and die in the middle; snow
+       FALLS, so it arrives at the card's own bottom edge, and a hard cut there reads as flakes
+       being deleted on a line. Eight pixels of ramp is what makes them land instead. */
+    -webkit-mask:
+      linear-gradient(180deg,rgba(0,0,0,.35) 0,rgba(0,0,0,.35) calc(100% - 8px),transparent 100%),
+      linear-gradient(180deg,transparent 0,#000 2px,#000 20px,transparent 30px,
+        transparent calc(100% - 39px),#000 calc(100% - 30px),#000 calc(100% - 8px),transparent 100%),
+      linear-gradient(#000,#000) left 0 top 0/14px 100% no-repeat,
+      linear-gradient(#000,#000) right 0 top 0/14px 100% no-repeat;
+    mask:
+      linear-gradient(180deg,rgba(0,0,0,.35) 0,rgba(0,0,0,.35) calc(100% - 8px),transparent 100%),
+      linear-gradient(180deg,transparent 0,#000 2px,#000 20px,transparent 30px,
+        transparent calc(100% - 39px),#000 calc(100% - 30px),#000 calc(100% - 8px),transparent 100%),
+      linear-gradient(#000,#000) left 0 top 0/14px 100% no-repeat,
+      linear-gradient(#000,#000) right 0 top 0/14px 100% no-repeat;}
+  /* the host says it is snowing AND the reader has not asked for less motion (webview.js writes
+     both halves into this one class), so eleven months of the year the eighteen boxes below are
+     never laid out at all */
+  body.snow-fall .sn-l{display:block;}
+  .sn-l > i{position:absolute;display:block;pointer-events:none;border-radius:50%;
+    animation-timing-function:linear;animation-iteration-count:infinite;}
+  /* THE COLOUR IS DECIDED BY THE SURFACE AND NOT BY THE EDITOR. ink-dark is measured off the card
+     after a theme is applied (webview.js, inkDark), and vscode-light is the wrong question: a dark
+     panel theme on a light editor keeps that class on the body, which is a trap this file has
+     already paid for once. Measured: a white speck at .55 over the dark card composites to rgb(156)
+     for 5.73:1, which reads as weather. The same speck on the LIGHT card is white on white, 1.0:1,
+     and simply does not exist -- and the light card is this product's reference capture. So on
+     light a flake is a white centre with a --muted rim, rgb(171) at the edge for 2.29:1, which is
+     the idiom the speech bubble and the burn warning already use here. No new colour either way. */
+  body.ink-dark .sn-l > i{background:var(--bubble);opacity:.55;}
+  body:not(.ink-dark) .sn-l > i{opacity:.62;
+    background:radial-gradient(circle at 50% 50%,var(--bubble) 0 40%,var(--muted) 52%,transparent 76%);}
+  /* THREE SETS, AND WHAT SEPARATES THEM IS DISTANCE. A flake that falls 196px and one that falls
+     308px cannot share a keyframe set, because the travel is in the transform. Bigger falls faster
+     (18 to 34px a second), the sideways drift runs two to three cycles inside one fall and is
+     deliberately lopsided, and the ends fade so nothing pops into being mid-card.
+     TRANSFORM AND OPACITY ONLY. No layout or paint property is animated, so the whole thing runs
+     off the main thread and costs zero JS a frame. */
+  @keyframes sn-a{
+    0%{transform:translate(0,-8px);opacity:0}   9%{opacity:1}
+    27%{transform:translate(5px,46px)}  52%{transform:translate(-4px,100px)}
+    76%{transform:translate(4px,152px)} 88%{opacity:1}
+    100%{transform:translate(-2px,196px);opacity:0}}
+  @keyframes sn-b{
+    0%{transform:translate(0,-8px);opacity:0}   8%{opacity:1}
+    24%{transform:translate(7px,58px)}  49%{transform:translate(-6px,128px)}
+    74%{transform:translate(6px,196px)} 89%{opacity:1}
+    100%{transform:translate(3px,252px);opacity:0}}
+  @keyframes sn-c{
+    0%{transform:translate(0,-8px);opacity:0}   7%{opacity:1}
+    22%{transform:translate(9px,70px)}  44%{transform:translate(-8px,146px)}
+    68%{transform:translate(8px,222px)} 90%{opacity:1}
+    100%{transform:translate(-5px,308px);opacity:0}}
+  /* EIGHTEEN, AND THE ORDER IS THE SPEC. The cut below comes in from the END of the list, so the
+     first six have to divide the width and the height between them on their own; a list sorted by
+     position would stack every surviving flake down one side at a narrow width.
+     top IS A PER CENT because the card is 359 to 1290px tall depending on what is switched on and
+     how long the sidebar is. Pinned in px the flakes would leave a bare strip at the bottom of a
+     tall card, which is the same mistake the scene's layers are written in px to avoid -- the
+     opposite way round, because here the box IS the thing that stretches. It is also what makes
+     this agree with the crab's drop for free: a card that grows hands the new space to the sky and
+     the sky already has flakes in it.
+     The periods share no common factor, so the eighteen never line up again after the first pass. */
+  .sn-l > i:nth-child(1){left:8%;top:-2%;width:3px;height:3px;animation-name:sn-b;animation-duration:9.7s;animation-delay:0s}
+  .sn-l > i:nth-child(2){left:27%;top:18%;width:2px;height:2px;animation-name:sn-a;animation-duration:10.7s;animation-delay:-2.3s}
+  .sn-l > i:nth-child(3){left:46%;top:38%;width:4px;height:4px;animation-name:sn-c;animation-duration:11.1s;animation-delay:-5.1s}
+  .sn-l > i:nth-child(4){left:64%;top:56%;width:3px;height:3px;animation-name:sn-b;animation-duration:11.3s;animation-delay:-1.7s}
+  .sn-l > i:nth-child(5){left:82%;top:72%;width:2px;height:2px;animation-name:sn-a;animation-duration:8.9s;animation-delay:-6.3s}
+  .sn-l > i:nth-child(6){left:92%;top:88%;width:3px;height:3px;animation-name:sn-c;animation-duration:13.3s;animation-delay:-3.1s}
+  .sn-l > i:nth-child(7){left:17%;top:8%;width:2px;height:2px;animation-name:sn-a;animation-duration:7.1s;animation-delay:-4.7s}
+  .sn-l > i:nth-child(8){left:55%;top:46%;width:4px;height:4px;animation-name:sn-c;animation-duration:9.1s;animation-delay:-7.9s}
+  .sn-l > i:nth-child(9){left:74%;top:64%;width:3px;height:3px;animation-name:sn-b;animation-duration:8.3s;animation-delay:-2.9s}
+  .sn-l > i:nth-child(10){left:4%;top:28%;width:2px;height:2px;animation-name:sn-a;animation-duration:12.7s;animation-delay:-1.1s}
+  .sn-l > i:nth-child(11){left:36%;top:80%;width:3px;height:3px;animation-name:sn-b;animation-duration:14.9s;animation-delay:-8.7s}
+  .sn-l > i:nth-child(12){left:68%;top:4%;width:2px;height:2px;animation-name:sn-a;animation-duration:9.7s;animation-delay:-5.9s}
+  .sn-l > i:nth-child(13){left:88%;top:50%;width:4px;height:4px;animation-name:sn-c;animation-duration:10.9s;animation-delay:-3.7s}
+  .sn-l > i:nth-child(14){left:23%;top:68%;width:3px;height:3px;animation-name:sn-b;animation-duration:11.7s;animation-delay:-6.7s}
+  .sn-l > i:nth-child(15){left:48%;top:14%;width:2px;height:2px;animation-name:sn-a;animation-duration:13.1s;animation-delay:-9.3s}
+  .sn-l > i:nth-child(16){left:79%;top:34%;width:3px;height:3px;animation-name:sn-c;animation-duration:15.7s;animation-delay:-4.3s}
+  .sn-l > i:nth-child(17){left:12%;top:60%;width:2px;height:2px;animation-name:sn-a;animation-duration:16.3s;animation-delay:-7.1s}
+  .sn-l > i:nth-child(18){left:60%;top:92%;width:3px;height:3px;animation-name:sn-b;animation-duration:17.9s;animation-delay:-11.3s}
+  /* HOW MANY SURVIVE: TWO AXES, WIDTH AND HOW MUCH ELSE IS ALREADY MOVING.
+     The density that holds across widths is one flake per 16 to 20px of card (182/9 = 20.2,
+     230/14 = 16.4, 350/18 = 19.4), so the width axis is three steps.
+     THE SECOND AXIS IS NOT "HAS A THEME BEEN BOUGHT", and that distinction is the whole reason
+     this is a class rather than an attribute selector. A theme attribute is on the body for EVERY
+     reader, the free theme included -- it has an id of its own and the host resolves it like any
+     other -- so a rule written against the attribute being non-empty would quietly thin the snow
+     for people who have bought nothing, whose panel has almost nothing moving on it. That misread
+     is what put the crab on the wrong floor earlier in this release, and it is the same selector.
+     What the thinning is actually about is a budget: the forest already runs 32 animations (22
+     frame pieces, 8 motes, 2 scene children), and 18 more makes 50 with TWO kinds of falling
+     particle in the air at once. So a theme that brings its own motion says so, in a property of
+     its own, and the webview turns that into this class (webview.js, snowBusy). A theme that
+     brings none, and the free theme, are not asked and keep the full count. */
+  .sn-l > i:nth-child(n+15){display:none}
+  body.narrow .sn-l > i:nth-child(n+10){display:none}
+  body:not(.wrapcols) .sn-l > i:nth-child(n+19){display:none}
+  body.sn-busy .sn-l > i:nth-child(n+10){display:none}
+  body.sn-busy:not(.wrapcols) .sn-l > i:nth-child(n+15){display:none}
+  body.sn-busy.narrow .sn-l > i:nth-child(n+7){display:none}
+  /* ============================ AND THE SNOW THAT SETTLES =======================================
+     THREE SHELVES, AND EVERY ONE OF THEM GROWS UPWARD OUT OF A BOX'S TOP EDGE. That is the whole
+     of how this keeps the one sentence: a cap's pixels never enter the box, so it cannot eat a
+     padding or cover a figure, and the only thing it can run out of is the empty space ABOVE the
+     box. Probed at a 294px sidebar, dpr 1, and the three y values are identical on the Usage tab,
+     the Agents tab and the crossroads: the tab strip's top edge at y98 with 13px of air over it,
+     the reading box at y144 with 11px, and the stat row at y351 with 13px. Five pixels is the cap
+     and six is the smallest margin left, which is the thinner of the two reasons for the cap.
+     THE OTHER REASON IS CONTRAST. White at .8 over the dark card composites to rgb(211), which is
+     10.5:1 -- DARKER than the body text at 13.31:1. Snow is not allowed to out-shout a number, and
+     five pixels is where it stops doing so.
+     ON LIGHT IT IS READ AS A SHADOW AND NOT AS WHITE. The card is the brightest surface in the
+     product, so a white cap on it has nothing to be lighter than; what makes it a thing on a ledge
+     is the drop shadow under it, which is the speech bubble's and the burn warning's own idiom.
+     THE STAT ROW'S CAP HANGS OFF ITS SIBLING AND NOT OFF ITSELF. The row is overflow:hidden (the
+     fold's collapse needs it) so its own pseudo-element cannot grow upward out of it at all. Its
+     previous sibling can: the 12px offset is the row's 13px top margin less the 1px of overlap,
+     and the two boxes share their left and right edges (both measured x39..193 at a 232px sidebar).
+     NO DROPS OF MELTWATER. Each would need an element per shelf, a drop falling off the reading
+     box's top edge crosses the numbers underneath it, and there is no surface below to catch it.
+     AND NOTHING SETTLES ON THE CRAB. The eight drawings start their ink at eight different heights
+     -- the burn warning needed eight separate offsets for exactly that reason -- so a cap on the
+     mascot is eight measurements that break on the next redraw. True whether the crab is in the
+     reading box or standing on a theme's grass. */
+  .tabs,.body{position:relative;}
+  .tabs::after,.inner::after,.body::after{
+    content:"";position:absolute;pointer-events:none;
+    height:calc(var(--sn,0) * 5px);
+    opacity:clamp(0,calc(var(--sn,0) * 4),1);
+    transition:height .8s linear,left .8s linear,right .8s linear;}
+  /* THE ENDS RETREAT AS IT MELTS, which is what makes thawing read as thawing rather than as a
+     white bar being turned down: the inset is the box's own corner radius plus 18px of however
+     much is gone, so a full shelf reaches the straight part of the top edge and a thin one has
+     pulled back 22.6px from each end. The radius is where each one starts (10, 13 and 11), which
+     is what keeps a cap off the curve, where it would read as a bite out of the corner. */
+  .tabs::after{bottom:100%;margin-bottom:-1px;
+    left:calc(10px + (1 - var(--sn,0)) * 18px);right:calc(10px + (1 - var(--sn,0)) * 18px);
+    -webkit-mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
+    -webkit-mask-size:18px 100%;-webkit-mask-repeat:repeat-x;-webkit-mask-position:center bottom;
+    mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
+    mask-size:18px 100%;mask-repeat:repeat-x;mask-position:center bottom;}
+  .inner::after{bottom:100%;margin-bottom:-1px;
+    left:calc(13px + (1 - var(--sn,0)) * 18px);right:calc(13px + (1 - var(--sn,0)) * 18px);
+    -webkit-mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
+    -webkit-mask-size:23px 100%;-webkit-mask-repeat:repeat-x;-webkit-mask-position:center bottom;
+    mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
+    mask-size:23px 100%;mask-repeat:repeat-x;mask-position:center bottom;}
+  .body::after{bottom:-12px;
+    left:calc(11px + (1 - var(--sn,0)) * 18px);right:calc(11px + (1 - var(--sn,0)) * 18px);
+    -webkit-mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
+    -webkit-mask-size:16px 100%;-webkit-mask-repeat:repeat-x;-webkit-mask-position:center bottom;
+    mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
+    mask-size:16px 100%;mask-repeat:repeat-x;mask-position:center bottom;}
+  /* THE TOP IS NOT A STRAIGHT LINE, and it is not allowed to be: a 9.5px half-ellipse repeated
+     every 18px leaves 7 x sqrt(1 - (9/9.5)^2) = 2.25px standing at the seam, so 2.75px of the five
+     is relief. The three pitches are deliberately different, 18 then 23 then 16, because one pitch
+     on three shelves reads as the same rubber stamp pressed three times. */
+  body.ink-dark :is(.tabs,.inner,.body)::after{background:var(--bubble);opacity:.8}
+  body:not(.ink-dark) :is(.tabs,.inner,.body)::after{
+    background:var(--bubble);filter:drop-shadow(0 1px 2px rgba(0,0,0,.22))}
+  /* two shelves are not there to be snowed on in two states, and both are about a box that is gone
+     rather than about the snow: the stat row is display:none at the narrow width and collapsed by
+     the fold, and the fold also takes the reading box's border and padding to nothing */
+  body.narrow .body::after,.compact .body::after,.compact .inner::after{display:none}
+  /* THE CRAB TAKES THE SLACK, WHICH IS THE WHOLE OF BUNDLE A3 (2026-12-03). The card is stretched
+     to the sidebar (min-height above) and nothing inside it stretches, so a tall sidebar left a
+     flat painted strip under the readings. --mascot-drop:auto hands that strip to this one box,
+     and what is left above it reads as sky rather than as a gap, because there is now something
+     standing at the bottom of it.
+     HOW BIG THE STRIP IS, MEASURED, AND IT IS NOT ONE NUMBER. It is the viewport less the card's
+     own content height and less the 21px the min-height already gives back, and the content height
+     moves with the WIDTH because .inner does. Probed at dpr 1, forest, Usage, signed in, by
+     summing the card's own children against .inner's measured height:
+         width 170   strip = vh - 585      (.inner 326)
+         width 232   strip = vh - 549      (.inner 290)
+         width 250   strip = vh - 549      (.inner 290)
+         width 294   strip = vh - 524      (.inner 265)
+         width 351   strip = vh - 511      (.inner 252)
+         width 500   strip = vh - 511      (.inner 252)
+     Checked against the render rather than left as arithmetic: at 294 the card comes out 1292 tall
+     and this box probes 88 x 74 at y1198, and 409 (where it would sit with no slack) plus 789 (the
+     card's height less its 503px of content) is 1198 exactly. The same check holds at 170 and 351.
+     BEFORE A3 THE STRIP WAS BIGGER, because the crab was inside .inner and so it was not part of
+     what the card had to be tall enough for: at 294 the content came to 435 and the strip was
+     vh - 456, which is 352px of the reader's 808px sidebar. That 352 is the band this bundle was
+     opened for. Any figure near 198px, or any claim that the formula is width-independent, is from
+     the 1.47.0 spec and was never reproduced at any width.
+     --mascot-foot IS THE THEME'S AND NOT THE SHELL'S. The ground is a theme's drawing, so only a
+     theme knows how far up its own grass the crab's feet belong, and the forest's own block says
+     what its number is measured against. Written here the shell would stand the crab in mid air on
+     the next theme, so the default is 0.
+     AND IT IS A margin-bottom, SO IT IS MEASURED FROM THE CONTENT BOX AND NOT FROM THE CARD'S
+     FLOOR. The card's padding-bottom stacks under it, so the crab's real distance from the card's
+     bottom edge is this value PLUS 14px, and a theme that picks its number by looking at the
+     card's edge sets it 14px too high. That is half of why the forest's first value was wrong (the
+     other half was a ground line taken from the wrong place), and the two together hung the crab
+     52px in the air. The arithmetic that fixes it is written out in themes/forest/meta.js beside
+     the value, in the terms a theme author actually has: the padding box's floor, the card's
+     padding-bottom, and where the feet are wanted.
+     THE DROP IS OPT-IN, AND --mascot-drop EXISTS ONLY TO MAKE IT SO. A theme that draws ground
+     declares it as auto and gets the strip; every other theme leaves it 0 and the crab stays put.
+     Three reasons, and the first is the one that matters:
+        A CRAB THAT GOES DOWN HAS TO LAND ON SOMETHING, and the ground belongs to the theme. Only a
+        theme that paints a floor can catch it, so only a theme that paints a floor may ask for it.
+        Dropped by the shell, the crab stands at the bottom of a blank card.
+        AND "A THEME IS WORN" IS NOT WHAT [data-theme]:not([data-theme=""]) MEANS. This is the trap
+        that made the 1.47.0 spec wrong, so it is written down rather than left to be re-derived:
+        THE FREE THEME HAS AN ID OF ITS OWN. The host resolves it exactly like a bought one and the
+        shop's push writes it on the body, so in a shipped panel that attribute is never the empty
+        string and the selector above is in force for a reader who has bought NOTHING. The
+        min-height is one of those rules -- the card is already a full viewport tall for everybody,
+        which is 1.44.0's behaviour and not this bundle's to change -- so an unconditional
+        margin-top:auto here moved the crab for the whole install base. Measured on the free theme
+        at 294 wide, it went from (167,264) to (103,621), onto the floor of a card with nothing
+        drawn on it. Every rule scoped on a theme being present has to be read as including the
+        free one, and the id itself is never written in this file: the test suites count selector
+        strings out of this sheet and a sentence naming one answers for a rule that is not there.
+        AND IT KEEPS THE SIX RETIRED THEMES AS THEY ARE. cyberpunk, matrix, market, mine, ocean and
+        space declare no --mascot-foot, so a shell-wide drop would bury the crab 8 to 30px into
+        their ground. Opt-in means they are not asked: nobody who bought one sees their panel
+        change, and no value has to be invented for a theme that is no longer sold.
+     WHAT STILL CHANGES FOR THEM, because this is not nothing and the next reader deserves the
+     number: the crab is out of .inner in the MARKUP for every theme, so on the free theme it moves from
+     (167,264) to (103,409) at 294 -- down 145 and left 64, out of the reading box's right column
+     and centred directly under the box. The card's height is unchanged. That is inherent to moving
+     the element and is not something a variable can gate.
+     Z-INDEX 4 ABOVE IS LOAD-BEARING TWICE, and it was free while this box lived inside .inner.
+     Left at auto it would paint in the z-index:0 step, which is BELOW .th-floor (2) and .th-motes
+     (3): the crab would stand behind the grass it is supposed to stand in front of, with fireflies
+     in front of it. And .th-badge declares z-index:6 inside this box, which only stays inside it
+     while this box is a stacking context -- at auto the badge would escape into the card's own
+     context and paint over the theme's frame. */
+  #pm_mascot{margin-top:var(--mascot-drop,0px);margin-bottom:var(--mascot-foot,0px);align-self:center;}
+  /* THE TWO GATES .ringbox USED TO BE, AND WHY THEY HAVE TO BE WRITTEN NOW (2026-12-03).
+     This box was the last child of .ringbox until A3, and .ringbox was not only an alignment box:
+     it was the path by which two different things reached the crab, and moving the crab out cut
+     both. Neither is a judgement about where the crab looks best; each is a measurement.
+        OFF THIS TAB there is no ground to stand on. .th-floor is turned on by exactly one rule
+        (body.tab-usage .th-l, above) and the two layers that follow every tab are the scene and
+        the motes, so the grass does not exist on the Agents tab or on any of the five screens in
+        the games area. Probed on the Agents tab with a theme worn, .th-floor comes back 0 x 0
+        while .th-scene is 329 x 616. A crab hanging in the air over a painted wall is worse than
+        the band A3 set out to fill, and nobody asked for a crab on those six screens: the band is
+        a Usage-tab fact. Hiding used to be automatic because #panelUsage is display:none off this
+        tab and this box was inside it.
+        FOLDED, the crab was collapsed along with the ring: .compact .ringbox goes to max-height:0
+        with overflow:hidden and this box was inside it. It is NOT restored here to save card
+        height, and that correction is worth keeping -- on a themed Usage tab the min-height pins
+        the card, so folding does not shrink it at all (probed at 294, forest: 1292 tall folded and
+        unfolded, with .inner going 265 to 153 inside it). What the fold buys there is the readings
+        getting out of the way, and a 74px crab standing in a folded panel is the one thing on it
+        that is not a reading and did not get out of the way. The chevron means show me less of
+        this; it did not use to have to say so about the crab, and this is that sentence.
+     display:none and not visibility or an opacity: a hidden flex item is out of the layout
+     entirely, so the slack it was claiming goes back to the bottom of the card, which is the state
+     these two cases are restoring. The same thing happens when the reader unticks Mascot in the
+     settings (webview.js, applyPanelVis), and that one is their own choice.
+     THE FOLD HALF IS SCOPED ON THE FOLD ALONE AND NOT ON THE TAB AS WELL, which is this file's own
+     idiom for the fold (.compact .ringbox, .compact .body, .compact .card) and is also the honest
+     scope: the first half of this rule has already taken every tab but this one, so the tab is not
+     a condition the fold needs to repeat. It matters because the tab-and-fold prefix means
+     something specific in this file -- it is what the fold hides that is a READING, and
+     test/webview/games/_chrome.js counts rules under it and expects exactly one, the stat tiles.
+     The crab is not a reading and this is not the fold compressing one; it is the fold keeping the
+     height it already had. */
+  body:not(.tab-usage) #pm_mascot,.compact #pm_mascot{display:none;}
   /* THE FRAME, AND THE FOUR STRIPS IT MAY PAINT IN. Everything outside them is masked away, which
      is what lets this layer sit over the card's content: there is no overlap to resolve.
 
@@ -254,6 +568,18 @@ module.exports = `
     .th-l,.th-l::before,.th-l::after,.th-l *,.th-l *::before,.th-l *::after,
     .th-orbit,.th-orbit::before,.th-orbit::after,
     .th-orbit *,.th-orbit *::before,.th-orbit *::after{animation:none !important;}}
+  /* ...AND THE SNOW IS A SEPARATE RULE BECAUSE THE SNOW LAYER IS NOT ONE OF THOSE LAYERS. Written
+     at the same specificity as the rule that shows it, so it wins on order rather than by accident.
+     THE FALLING STOPS AND THE SETTLED SNOW STAYS, which is a judgement and worth the sentence.
+     What this preference is about is movement, and the caps are a surface: they change by 0.007px
+     a second, which no one can see happening. Turning them off as well would mean December looks
+     like November for a reader who asked for less motion, and nothing about a still white ledge is
+     what they asked to be rid of. The transition is dropped so a depth that arrives while they are
+     not looking snaps instead of sliding. The webview also keeps the falling class off entirely in
+     this state, so this is the second of two locks on the same door. */
+  @media (prefers-reduced-motion:reduce){
+    body.snow-fall .sn-l{display:none;}
+    .tabs::after,.inner::after,.body::after{transition:none;}}
   /* A THEME WITH A LANDSCAPE NEEDS THE BOARD TO SHOW IT, and the shell writes that once rather than
      every theme writing the same line (docs/panel-themes/reach-and-preview.md, 2-3). The surface a
      theme puts on the board is then its own (an ::before, a gradient, nothing at all).
@@ -490,10 +816,23 @@ module.exports = `
   .card,.inner{transition:padding .4s cubic-bezier(.4,0,.2,1),border-width .4s cubic-bezier(.4,0,.2,1);}
   .body{transition:gap .4s cubic-bezier(.4,0,.2,1);}
   .ttl .t2,.ihead,.stats{overflow:hidden;transition:max-height .4s cubic-bezier(.4,0,.2,1),opacity .3s ease,margin .4s cubic-bezier(.4,0,.2,1);}
-  /* max-height, not just max-width: the collapsed box kept its full 180px of HEIGHT and only lost
-     its width, so 27px of empty, unexplained band sat under the three bars in compact mode (the
-     bars are 153 and the row was 180). 220 is above the box's real 180 so the open panel is
-     unaffected, and it is a length rather than none because a transition needs two of them. */
+  /* max-height, not just max-width: the collapsed box kept its full HEIGHT and only lost its
+     width, so 27px of empty, unexplained band sat under the three bars in compact mode (the bars
+     are 153 and the row was 180). 220 is above the box's real height so the open panel is
+     unaffected, and it is a length rather than none because a transition needs two of them.
+     THE 180 IN THAT MEASUREMENT WAS THE RING PLUS THE CRAB, AND THE CRAB HAS LEFT (2026-12-03,
+     A3). Probed at a 294px sidebar the box was 88 x 180 with the crab in it and the ring part of
+     that is 104 (180 less the crab's 74 and its 2px of margin), so the box is 104 tall now and 220
+     still clears it with room to spare. The WIDTH is unchanged at 88, which is not luck: the ring
+     (.ringwrap, 88) and the crab (.sparkle, 88) were the same width, so the only thing that can
+     make this box wider than 88 is .rleft's nowrap line, and max-width:150 is what holds that.
+     AND THIS IS WHY .inner DID NOT SHRINK BY THE CRAB'S HEIGHT. .body is align-items:center, so
+     its height is max(.meters, .ringbox) and not a sum. Measured at 294px with the ring showing:
+     .meters 159, .ringbox 180, .body 180 -- so taking the crab out drops .body to max(159, 104) =
+     159, which is 21px and not 76. With the ring switched off in settings the box holds only the
+     crab's 76 against the same 159, so .body is already 159 and the move costs .inner NOTHING.
+     That is the configuration the band was reported from. The band is filled either way, because
+     what fills it is the crab moving down and not the reading box getting shorter. */
   .ringbox{max-width:150px;max-height:220px;overflow:visible;transition:max-width .45s cubic-bezier(.4,0,.2,1),max-height .45s cubic-bezier(.4,0,.2,1),opacity .35s ease;}
   .ttl .t2{max-height:20px;}
   .ihead{max-height:34px;}

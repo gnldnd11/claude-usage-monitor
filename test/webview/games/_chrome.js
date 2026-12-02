@@ -23,7 +23,8 @@ function RULES_HIDING(css, sel) {
 
 module.exports = {
   id: 'chrome',
-  modes: ['badtab', 'compact', 'favs', 'header', 'header-reduce', 'nohero', 'resp', 'resume-bj', 'resume-list'],
+  modes: ['badtab', 'compact', 'favs', 'header', 'header-reduce', 'nohero', 'resp', 'resume-bj',
+    'resume-list', 'snow', 'snow-reduce'],
   // what the webview had stored when the page was loaded: a reload resuming where it was
   // `door` is which side of the crossroads a stored view was on (docs/shop-spec.md, section 4-4).
   // `resume-bj` deliberately leaves it out: a view stored before the crossroads existed knows a
@@ -260,6 +261,25 @@ module.exports = {
     ok('folded, the crab is still there and the credits are still clickable',
       !!doc.querySelector('.head .mascot img') && $('hdCredits').style.display !== 'none'
       && !/\.mascot\{display:none/.test(css.replace(/\s/g, '')), bodyTabs());
+    // THE HEADER CRAB SURVIVES THE FOLD AND THE BIG ONE DOES NOT, and the two are different
+    // questions now (2026-12-03, A3). The big crab used to be the last child of .ringbox, so
+    // `.compact .ringbox{max-height:0;overflow:hidden}` folded it away with the ring and nothing
+    // had to say so. A3 made it a child of the CARD to give it the empty band under a themed
+    // panel, and that cut the fold's hold on it. NOT as card height, which is a figure that does
+    // not hold here: on a themed Usage tab the min-height pins the card, so folding does not
+    // shrink it at all (probed at a 294px sidebar, forest: 1292 tall folded and unfolded, with
+    // .inner going 265 to 153 inside it). It is cut as the thing the chevron is FOR -- a 74px crab
+    // left standing in a folded panel is the one thing on it that is not a reading and did not get
+    // out of the way. The same move cut the other hold -- it was inside #panelUsage, which
+    // applyView() hides outright off this tab, and off this tab there is no .th-floor for it to
+    // stand on (probed: 0 x 0 on the Agents tab with a theme worn).
+    // So both are one rule in the sheet, and this is the assertion that the rule is still there.
+    // comments stripped first: this sheet explains its own rules in prose, and a sentence that
+    // names a selector would answer for the rule whether or not the rule is still written
+    const bare = css.replace(/\/\*[\s\S]*?\*\//g, ' ');
+    const mgate = (bare.match(/[^{}]*#pm_mascot[^{}]*\{[^}]*display:\s*none[^}]*\}/g) || []).join(' ');
+    ok('the big crab is gated off this tab and gated by the fold',
+      /body:not\(\.tab-usage\)\s+#pm_mascot/.test(mgate) && /\.compact\s+#pm_mascot/.test(mgate), mgate);
     ok('and no rule hides the crab on any tab or in compact',
       !RULES_HIDING(css, '.mascot').length, RULES_HIDING(css, '.mascot').join(' | '));
     ok('the second header crab is gone from the page and the stylesheet',
@@ -273,6 +293,72 @@ module.exports = {
     $('bjDeal').click(); advance(2); advance(1200);
     ok('no player sprite: a hand still deals and shows', allCards().length === 4 && lineText(0) && !$('bjPlay').hidden, 'cards ' + allCards().length);
     ok('no player sprite: still no hero after the deal', doc.querySelectorAll('#bjHands .bj-hero').length === 0);
+    } else if (MODE === 'snow' || MODE === 'snow-reduce') {
+    // DECEMBER, AND THE WEBVIEW'S WHOLE SHARE OF IT. The host decides whether it is snowing and how
+    // deep it lies (extension.js, snowNow); everything on this side is three writes, and this is
+    // the test that the three go to the right places and come back off again.
+    //
+    // WHY THE TWO HALVES ARE TWO CLASSES. They come apart twice: on the first of January, when the
+    // flakes stop but the shelves are still melting, and for a reader who asked for less motion,
+    // who gets the settled snow and never the falling kind. One class could not say both.
+    const R = MODE === 'snow-reduce';
+    const base = { agents: [], agentActivity: { instances: [], stats: {} }, xp: {}, today: {}, count: 0, cfg: { panelHidden: [] } };
+    const snow = (s) => { toWebview({ type: 'data', data: Object.assign({}, base, s ? { snow: s } : {}) }); advance(20); };
+    const cls = (n) => doc.body.classList.contains(n);
+    const sn = () => doc.body.style.getPropertyValue('--sn');
+    // A HOST OLDER THAN THIS BUILD SAYS NOTHING ABOUT THE WEATHER, and the answer to that is to
+    // CHANGE NOTHING rather than to clear: a panel that reset on a silent push would be answering a
+    // question the host did not ask, and a panel that invented a depth would be worse. Within one
+    // session the field is either always there or never there, because it is one binary deciding.
+    // THE STATE IS SET FIRST ON PURPOSE. This harness runs the real host, so by the time this mode
+    // starts a genuine push has already arrived and it carries whatever month it really is today.
+    // Asserting "bare at the start" would be a test that passes in July and fails in December, so
+    // the known state is established here instead of assumed.
+    snow({ on: false, depth: 0 });
+    ok('a bare panel has no weather on it at all',
+      !cls('snow') && !cls('snow-fall'), 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
+    snow(null);
+    ok('and a push that says nothing about the weather changes nothing',
+      !cls('snow') && !cls('snow-fall'), 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
+    snow({ on: true, depth: 0.5 });
+    ok('December, half deep: both classes on and the depth is a custom property',
+      cls('snow') && cls('snow-fall') === !R && parseFloat(sn()) === 0.5,
+      'snow=' + cls('snow') + ' fall=' + cls('snow-fall') + ' --sn=' + sn());
+    if (R) {
+      // the stylesheet also hides the layer under this preference, so this is one of two locks on
+      // the same door; what is being checked here is that the webview does not even ask for it
+      ok('and a reader who asked for less motion is never sent the falling kind', !cls('snow-fall'));
+    }
+    // THE DEADBAND IS WHY THIS IS NOT A STYLE RECALCULATION EVERY TEN SECONDS. At a dead stop the
+    // depth moves 0.0139 a push, and a move under 0.005 is under a thousandth of a pixel of cap
+    snow({ on: true, depth: 0.502 });
+    ok('a move too small to see does not touch the page', sn() === '0.500', '--sn=' + sn());
+    snow({ on: true, depth: 0.51 });
+    ok('...and one big enough does', sn() === '0.510', '--sn=' + sn());
+    // THE FIRST OF JANUARY: the flakes stop at once and the shelves are still there, which is the
+    // whole reason there are two classes rather than one
+    snow({ on: false, depth: 0.51 });
+    ok('January with snow still on the shelves: the falling stops, the settled stays',
+      cls('snow') && !cls('snow-fall') && parseFloat(sn()) === 0.51,
+      'snow=' + cls('snow') + ' fall=' + cls('snow-fall') + ' --sn=' + sn());
+    snow({ on: false, depth: 0 });
+    ok('and once it has melted there is no weather on the page at all',
+      !cls('snow') && !cls('snow-fall'), 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
+    // ...AND IT COMES BACK. A panel left open across midnight on the 30th of November gets the
+    // first snow without a reload, because the push loop is already running
+    snow({ on: true, depth: 0.014 });
+    ok('the first snow of December arrives on a push, with no reload',
+      cls('snow') && cls('snow-fall') === !R, 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
+    // THE LAYER IS NOT A THEME'S LAYER, which is the distinction the whole bundle rests on: it must
+    // not pick up the class that hands a box to whatever theme is worn
+    const layer = doc.querySelector('.sn-l');
+    ok('the snow layer is in the page and is not one of the theme layers',
+      !!layer && !layer.classList.contains('th-l'), layer ? layer.className : '(missing)');
+    ok('the snow layer holds eighteen pieces and no text',
+      layer && layer.querySelectorAll('i').length === 18 && !layer.textContent.trim(),
+      layer ? layer.querySelectorAll('i').length + ' piece(s)' : '(missing)');
+    // and it is hidden from a screen reader, because weather is not a reading
+    ok('the snow is hidden from assistive technology', layer && layer.getAttribute('aria-hidden') === 'true');
     } else if (MODE === 'resp') {
     // THE PANEL'S LAYOUT MAY NOT BE DECIDED BY THE PANEL'S OWN HEIGHT.
     //

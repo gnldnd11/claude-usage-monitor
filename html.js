@@ -233,6 +233,18 @@ function renderHtml(vars) {
   <div class="th-l th-scene" aria-hidden="true">${pieces(2)}</div>
   <div class="th-l th-floor" aria-hidden="true">${pieces(6)}</div>
   <div class="th-l th-motes" aria-hidden="true">${pieces(8)}</div>
+  <!-- DECEMBER'S SNOW, AND IT IS NOT A th-l. The layers above belong to whatever theme is worn and
+       are listed in themes/registry.js as the shell's to lay out and a theme's to paint; this one
+       is the SHELL'S OWN WEATHER and no theme may touch it. Three reasons it could not borrow
+       .th-motes, each of them a measurement rather than a preference: the forest uses all eight of
+       that box's children already (six fireflies and two falling seeds), a theme has the right to
+       write rules for them so the shell and the theme would be fighting over the same elements
+       through the cascade, and the mask geometry is different (the motes are a hard cut, snow
+       needs an attenuation so it can fall past a reading without landing on a glyph).
+       Eighteen is the most this ever draws and the stylesheet cuts it down by width and by how
+       much else is already moving; the pieces are empty, so eleven months of the year this is one
+       display:none and eighteen boxes that are never laid out. -->
+  <div class="sn-l" aria-hidden="true">${pieces(18)}</div>
   <div id="authbar" style="display:none;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;margin-bottom:9px;border-radius:8px;background:#e8895a;color:#fff;font-size:11px;font-weight:600;line-height:1.35">
     <span>Sign in for <b>live</b> session &amp; weekly %</span>
     <button id="signinBtn" style="background:#fff;color:#c25a34;border:0;border-radius:6px;padding:4px 12px;font-weight:700;cursor:pointer;font-size:11px;white-space:nowrap">Sign In</button>
@@ -332,31 +344,6 @@ function renderHtml(vars) {
           </div>
           <div class="rleft" id="s_sub"></div>
         </div>
-        <!-- The box is a FIXED height and the picture is bottom-aligned inside it. The APNGs are
-             every ratio from 0.84 to 1.78, so a width with height:auto rendered them 49.5 to 104.5
-             tall: every state change shoved the stat tiles below down or up, and a session reset
-             (90%+ to single digits) did it in one 55px jump.
-             EIGHT DRAWINGS, ONE AXIS OF FIVE RUNGS, AND ONE POOL. How hard the machine is being
-             worked right now picks the rung (drive.js), the rungs are the shop's five scenes
-             exactly, and the reader's own choice picks the picture a rung draws; with nothing
-             chosen a rung draws its scene's free drawing (webview.js, MASCOT_ART).
-             The eighth belongs to no rung at all: it is in the pool, and it covers whatever is
-             there for four seconds now and then (webview.js, the cameo). All eight are named here
-             so the script only ever swaps the source for one of them.
-             data-lift is beside them because it is a fact ABOUT those files: which of them carry
-             ink the dark floor swallows (see INK_LIFT at the top). It is read by whatever draws one
-             of these pictures, in all three places they appear, so the stylesheet never learns a
-             drawing's name and a redrawn mascot is one word here rather than nine selectors.
-             test/panel-css.test.js recomputes this list from the PNGs and fails BOTH ways, so a
-             drawing that stops needing the lift fails here just as loudly as one that starts. -->
-        <div class="mascot-wrap" id="pm_mascot">
-          <!-- the theme's fourth layer, and the only one that is over the drawing rather than
-               under the card (styles.js, .th-badge). It is inside this box because the box is the
-               crab's own geometry and nothing outside it knows that -->
-          <div class="th-badge" aria-hidden="true"></div>
-          <div class="mwarn" id="mwarn" hidden>${IC.warn}</div>
-          <img id="mascot" class="sparkle" src="${mascotIdleUri}" data-idle="${mascotIdleUri}" data-working="${mascotWorkingUri}" data-despair="${mascotDespairUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
-        </div>
       </div>
     </div>
     <div class="stats" id="pm_tiles">
@@ -368,6 +355,43 @@ function renderHtml(vars) {
       <div class="stat" id="st_tok_tile"><div class="stop">${IC.bolt}</div><div class="srow"><span class="sval" id="st_tok">–</span><span class="sdelta" id="tok_delta"></span></div><div class="slabel">Tokens</div></div>
       <div class="stat"><div class="stop">${IC.doc}</div><div class="srow"><span class="sval" id="st_req">–</span><span class="sdelta" id="req_delta"></span></div><div class="slabel">Requests</div></div>
     </div>
+  </div>
+  <!-- THE CRAB STANDS ON THE CARD AND NOT IN THE RING BOX (2026-12-03). It was the last thing
+       inside .ringbox, beside the session ring, and what moved it out is a BAND: while a theme is
+       worn the card is stretched to the sidebar (styles.js, min-height) and nothing inside it
+       stretches with it, so a tall sidebar left a flat painted strip under the readings with
+       nothing in it. Measured, that strip is the viewport less 610px. The crab is the one thing on
+       this panel that belongs on the ground rather than in a reading, so it is the thing that goes
+       down there: margin-top:auto hands it the whole of the slack and --mascot-foot, which the
+       THEME sets, puts its feet in the theme's own grass. The empty band becomes sky.
+       WHAT IT IS NOT IS A CHILD OF .inner ANY MORE, and that costs two things that .ringbox was
+       quietly paying for -- being hidden off this tab, and being folded away. Both are back as one
+       selector in styles.js (#pm_mascot, the two gates), and the reason each is needed is written
+       there against the measurement that found it.
+       The box is a FIXED height and the picture is bottom-aligned inside it. The APNGs are
+       every ratio from 0.84 to 1.78, so a width with height:auto rendered them 49.5 to 104.5
+       tall: every state change shoved the stat tiles below down or up, and a session reset
+       (90%+ to single digits) did it in one 55px jump.
+       EIGHT DRAWINGS, ONE AXIS OF FIVE RUNGS, AND ONE POOL. How hard the machine is being
+       worked right now picks the rung (drive.js), the rungs are the shop's five scenes
+       exactly, and the reader's own choice picks the picture a rung draws; with nothing
+       chosen a rung draws its scene's free drawing (webview.js, MASCOT_ART).
+       The eighth belongs to no rung at all: it is in the pool, and it covers whatever is
+       there for four seconds now and then (webview.js, the cameo). All eight are named here
+       so the script only ever swaps the source for one of them.
+       data-lift is beside them because it is a fact ABOUT those files: which of them carry
+       ink the dark floor swallows (see INK_LIFT at the top). It is read by whatever draws one
+       of these pictures, in all three places they appear, so the stylesheet never learns a
+       drawing's name and a redrawn mascot is one word here rather than nine selectors.
+       test/panel-css.test.js recomputes this list from the PNGs and fails BOTH ways, so a
+       drawing that stops needing the lift fails here just as loudly as one that starts. -->
+  <div class="mascot-wrap" id="pm_mascot">
+    <!-- the theme's fourth layer, and the only one that is over the drawing rather than
+         under the card (styles.js, .th-badge). It is inside this box because the box is the
+         crab's own geometry and nothing outside it knows that -->
+    <div class="th-badge" aria-hidden="true"></div>
+    <div class="mwarn" id="mwarn" hidden>${IC.warn}</div>
+    <img id="mascot" class="sparkle" src="${mascotIdleUri}" data-idle="${mascotIdleUri}" data-working="${mascotWorkingUri}" data-despair="${mascotDespairUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
   </div>
   <div class="inner agents" id="panelAgents" style="display:none">
     <div class="ws-head">

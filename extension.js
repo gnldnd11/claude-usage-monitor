@@ -1468,6 +1468,48 @@ function logScope(wsPaths, calls, scope) {
     + ' from=' + JSON.stringify(Object.keys(from).map((d) => d + ' x' + from[d])));
 }
 
+// ===========================================================================
+// DECEMBER'S SNOW, AND THE HOST OWNS ITS DEPTH.
+//
+// WHY THE HOST AND NOT THE PANEL. The rule of this product is that the host decides and the webview
+// draws, and a month is a decision: a panel that read `new Date()` for itself would be judging, and
+// two windows open side by side would each judge separately and disagree. Three things fall out of
+// keeping it here and none of them had to be built.
+//   NO NEW TIMER. The push loop already runs every ten seconds, so the turn of the month arrives
+//   within ten seconds of midnight without anything being scheduled.
+//   A CLOSED PANEL KEEPS ACCUMULATING. The depth is integrated against the clock, not against
+//   frames, so folding the sidebar away for an hour and opening it again shows the hour's worth.
+//   Two windows show the same depth because there is only one number.
+//   AND IT IS ONE NUMBER, not a thickness per shelf. The three shelves are one depth drawn at three
+//   pitches, which is what makes this four bytes of state instead of a model.
+//
+// IT IS NOT PERSISTED, on purpose. A restart starts at zero and takes twelve minutes to fill, which
+// is the same thing a cold morning does, and writing it to disk would mean a reader who restarts
+// twice an hour has a panel that remembers weather they never saw.
+//
+// THE MELT IS THE DRIVE, which is the one idea here. 1.0 on that scale is "working at exactly the
+// pace the week allows" (drive.js) and that is the balance point: below it the snow gathers, above
+// it the snow goes. Nobody has to be told that a warm machine melts snow, so the panel says
+// something about how hard it is being worked without spending a single character on saying it.
+// Twelve minutes from bare to full at a dead stop, and the ceiling of 6 is there so one burst of
+// work cannot sweep the whole thing away in a few seconds.
+let snowDepth = 0, snowAt = 0;
+function snowNow(drv) {
+  const now = Date.now();
+  const on = new Date().getMonth() === 11;   // December, in the reader's own timezone
+  if (snowAt) {
+    const dt = now - snowAt;
+    // out of December it retreats on its own clock, three minutes, so the first of January is not
+    // a panel that changes in one frame
+    snowDepth += on
+      ? (dt / 720000) * (1 - Math.min(6, Math.max(0, drv || 0)))
+      : -dt / 180000;
+    snowDepth = Math.min(1, Math.max(0, snowDepth));
+  }
+  snowAt = now;
+  return { on, depth: +snowDepth.toFixed(3) };
+}
+
 function collect() {
   const wsPaths = activeProjectPaths();
   const tokens = readTokens(wsPaths);
@@ -1483,6 +1525,10 @@ function collect() {
   // Context reflects THIS workspace's most recent turn; fall back to the global
   // latest only when no workspace transcript is found (e.g. no folder open).
   const cp = contextPct(tokens.lastProj || tokens.last);
+  // ONE READING, TWO USES. The crab's rung and December's weather are both this number, and it has
+  // to be the SAME number: read twice it would be read at two timestamps, and the snow integrates
+  // against the clock, so a second read would charge the melt to a drive the crab never drew
+  const dr = drive.of(tokens.recent, Date.now(), planTier());
   return {
     fh: usageCache ? usageCache.five_hour : null,
     sd: usageCache ? usageCache.seven_day : null,
@@ -1503,7 +1549,10 @@ function collect() {
     // 1.0 is working at exactly the pace the week allows. It is a figure about the last hour of
     // replies, not about a limit: every limit on this panel keeps the place it already had, and the
     // crab is the one reader that stopped being about them
-    drive: drive.of(tokens.recent, Date.now(), planTier()),
+    drive: dr,
+    // ...and the same figure decides the weather, because the one thing the snow has to say is
+    // that a machine being worked hard is a warm one (snowNow above)
+    snow: snowNow(dr),
     agents: readAgents().map((a) => ({ name: a.name, model: a.model, description: a.description })),
     agentActivity: activity,
     nicknames: agentNicknames,

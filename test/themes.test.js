@@ -286,9 +286,105 @@ test('the layers are boxes, and the order they are in is a number', () => {
   assert.ok(!/body\[data-theme\]:not\(\[data-theme=""\]\) \.inner\{/.test(BARE),
     'a theme makes every panel see-through, so a landscape would be drawn behind the felt');
   const z = (sel) => parseInt((declOf(sel) || {})['z-index'], 10);
-  const content = parseInt((declOf('.card > .head,.card > .tabs,.card > .inner,.card > #gameStage,.card > #authbar') || {})['z-index'], 10);
+  // THE CONTENT LAYER IS FOUND BY A MEMBER OF ITS GROUP AND NOT BY THE WHOLE LIST (2026-12-03).
+  // This read the selector group as one literal string, so a group that grew a member made the
+  // lookup MISS: the content layer came back NaN and the failure said the six layers were out of
+  // order, which was not what was wrong. It happened when the casino added #gameStage and again
+  // when the crab became a child of the card (A3).
+  // THE ROSTER IS NOT LOST WITH IT, and that is the half this nearly dropped: read as a literal
+  // the old string was also pinning WHO is in the group, and nothing else in this repository was.
+  // Proven by mutation -- take #gameStage out of the group and the literal lookup fails while a
+  // lookup by one member passes. So the roster is now checked against the MARKUP, below, which is
+  // stronger than the literal was: it fails for a child that is added to the card and left out of
+  // the group, which the literal could not do at all.
+  // The card writes TWO grouped rules over its own children -- one raises them to this layer and
+  // one takes their flex factors away (A3) -- so the member alone does not identify the rule. What
+  // identifies it is the property it is being read for.
+  const contentRule = (() => {
+    for (const m of BARE.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const sels = m[1].split(',').map((s) => s.trim());
+      if (sels.indexOf('.card > .head') >= 0 && /z-index:/.test(m[2])) return { sels, body: m[2] };
+    }
+    return null;
+  })();
+  assert.ok(contentRule, 'the card does not raise its own children to a layer of their own at all');
+  const content = parseInt(/z-index:\s*(-?\d+)/.exec(contentRule.body)[1], 10);
   assert.deepEqual([z('.th-scene'), z('.th-floor'), z('.th-motes'), content, z('.th-frame'), z('.th-badge')],
     [1, 2, 3, 4, 5, 6], 'the six layers are not in the order the spec fixed');
+  // ...AND THE CRAB HAS TO BE IN THAT GROUP, which was free until A3 and is not any more. The
+  // mascot box used to live inside .inner and inherited the content layer from it; as a child of
+  // the card it carries z-index:auto unless this group names it, and auto paints in the z-index:0
+  // step -- BELOW .th-floor (2) and .th-motes (3). The crab would stand behind the grass it is
+  // drawn to stand in front of, with the fireflies in front of it.
+  // The second reason is .th-badge, which declares 6 INSIDE the mascot box: that number only stays
+  // inside the box while the box is a stacking context, and at auto it is not one, so the badge
+  // would escape into the card's own context and paint over a theme's frame.
+  assert.ok(contentRule.sels.indexOf('.card > #pm_mascot') >= 0,
+    'the mascot is not in the content layer, so it paints under the landscape it stands on');
+  // THE ROSTER, READ OFF THE MARKUP. Every in-flow child of the card has to be in that group, and
+  // the reason is the whole of why the group exists: the three layers under the content sit at
+  // z-index 1, 2 and 3, and a positioned child left at z-index:auto paints in the z-index:0 step,
+  // which is UNDER all three. A child that is added to the card and forgotten here does not look
+  // wrong in a diff; it goes behind the landscape, and only on the themes that draw one.
+  // The layers themselves must stay OUT: they carry their own numbers and naming them here would
+  // put the ground on top of the words.
+  const cardKids = (() => {
+    const page = html.renderHtml({
+      csp: 'x', scriptUri: 's', crabUri: 'c',
+      mascotIdleUri: 'i', mascotWorkingUri: 'w', mascotDespairUri: 'd', mascotStunnedUri: 'st',
+      mascotCodingUri: 'co', mascotFloatUri: 'fl', mascotSleepUri: 'sl', mascotBlackholeUri: 'bh',
+      doors: [], heroShopUri: 'hs', roomMinecraftUri: 'rm', assetsJson: '{}',
+      gameList: [], gameScripts: [], theme: '', themeVars: ''
+    }).replace(/<!--[\s\S]*?-->/g, '');          // a comment may say "<div" and is not markup
+    const at = page.indexOf('<div class="card">');
+    assert.ok(at >= 0, 'the card is not in the markup under that class any more');
+    const out = [];
+    let depth = 0;
+    // every direct child of the card is a <div>, so tracking div depth is enough to find them
+    for (const m of page.slice(at).matchAll(/<(\/?)div\b([^>]*)>/g)) {
+      if (m[1]) { depth--; if (depth === 0) break; continue; }
+      if (depth === 1) {
+        const cls = /class="([^"]*)"/.exec(m[2]), id = /id="([^"]*)"/.exec(m[2]);
+        out.push({ cls: cls ? cls[1].split(/\s+/) : [], id: id ? id[1] : '' });
+      }
+      depth++;
+    }
+    return out;
+  })();
+  assert.ok(cardKids.length >= 8, 'the card has ' + cardKids.length + ' children, which is too few to be right');
+  // does any selector in the content group pick this child out
+  const covered = (kid) => contentRule.sels.some((s) => {
+    const m = /^\.card > ([.#])([A-Za-z0-9_-]+)$/.exec(s);
+    if (!m) return false;
+    return m[1] === '#' ? kid.id === m[2] : kid.cls.indexOf(m[2]) >= 0;
+  });
+  // WHAT MAKES A CHILD A LAYER IS READ OFF THE SHEET AND NOT NAMED HERE. A layer is out of flow and
+  // carries its own number in the stack; a reading is in flow and belongs to the content layer. The
+  // first version of this named .th-l, and that was already wrong by the time it was written: the
+  // snow is a layer too and it is not one of a theme's. Asking the stylesheet whether the child is
+  // absolutely positioned is the same question without the list.
+  const isLayer = (kid) => kid.cls.some((c) => (declOf('.' + c) || {}).position === 'absolute');
+  let nLayer = 0, nFlow = 0;
+  for (const kid of cardKids) {
+    const name = kid.id ? '#' + kid.id : '.' + kid.cls.join('.');
+    if (isLayer(kid)) {
+      nLayer++;
+      assert.ok(!covered(kid), 'the layer ' + name + ' is in the content group, so it paints over the words');
+      continue;
+    }
+    nFlow++;
+    assert.ok(covered(kid), 'the card child ' + name + ' is not in the content layer, so a theme that draws a landscape paints over it');
+  }
+  // both kinds are there, so neither branch above is passing by never running
+  assert.ok(nLayer >= 4 && nFlow >= 4,
+    'the card has ' + nLayer + ' layers and ' + nFlow + ' in-flow children, so one branch above never ran');
+  // ...and no selector in the group is aimed at a child that is not there any more
+  for (const s of contentRule.sels) {
+    assert.ok(cardKids.some((k) => covered(k) && (() => {
+      const m = /^\.card > ([.#])([A-Za-z0-9_-]+)$/.exec(s);
+      return m && (m[1] === '#' ? k.id === m[2] : k.cls.indexOf(m[2]) >= 0);
+    })()), 'the content layer names ' + s + ', which is not a child of the card');
+  }
   // THE LANDSCAPE IS UNDER THE WORDS AND THE FRAME IS OVER THEM, and the second one is only safe
   // because of the mask: the frame may paint in a few strips and the rest of it is transparent, so
   // there is no stacking order in which it could cover a figure.
@@ -528,6 +624,33 @@ test('an id that could write markup never reaches the page', () => {
   // ...and the badge is inside the crab's own box, which is the only thing that knows its geometry
   assert.ok(/<div class="mascot-wrap" id="pm_mascot">[\s\S]{0,400}?class="th-badge"/.test(p),
     'the badge is not inside the mascot box');
+  // THE SNOW LAYER IS IN THE MARKUP TOO AND IT IS NOT ONE OF THOSE LAYERS, which is the whole
+  // distinction this bundle rests on. A theme may paint in every box above; the snow is the SHELL'S
+  // weather, the host decides whether it falls at all, and the register refuses a theme any rule on
+  // it. If it ever picked up the th-l class it would inherit a theme's display switch, a theme's
+  // reduced-motion guard and a theme's right to repaint it, all three silently.
+  assert.ok(p.indexOf('class="sn-l"') >= 0, 'the snow layer is not on the page');
+  assert.ok(!/class="[^"]*\bth-l\b[^"]*\bsn-l\b|class="[^"]*\bsn-l\b[^"]*\bth-l\b/.test(p),
+    'the snow layer carries the th-l class, so a theme owns the shell\'s weather');
+  // eighteen empty pieces, which is what costs nothing for eleven months
+  const snOpen = p.indexOf('class="sn-l"');
+  const snBlock = p.slice(snOpen, p.indexOf('</div>', snOpen) + 6);
+  assert.equal((snBlock.match(/<i><\/i>/g) || []).length, 18,
+    'the snow layer does not hold eighteen pieces: ' + snBlock.slice(0, 120));
+  // and a theme cannot have it, which is the register's answer rather than this file's opinion
+  for (const sel of ['.sn-l', '.sn-l > i']) {
+    assert.ok(themes.whyNotCss('forest', 'body[data-theme="forest"] ' + sel + '{background:red}'),
+      'a theme is allowed to write ' + sel);
+  }
+  for (const sel of ['.tabs::after', '.inner::after', '.body::after', '.tabs:after']) {
+    assert.ok(themes.whyNotCss('forest', 'body.tab-usage[data-theme="forest"] ' + sel + '{content:""}'),
+      'a theme is allowed to write ' + sel + ', which the settled snow is drawn in');
+  }
+  // ...and ::before on the same boxes is still a theme's, which is how the forest draws its surfaces
+  for (const sel of ['.tabs::before', '.inner::before']) {
+    assert.equal(themes.whyNotCss('forest', 'body.tab-usage[data-theme="forest"] ' + sel + '{content:""}'), null,
+      'a theme can no longer write ' + sel + ', which is how it is supposed to draw a surface');
+  }
 });
 
 // --- the second prefix ---------------------------------------------------------------------------

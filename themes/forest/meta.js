@@ -245,6 +245,23 @@
 //   sprite rather than worn by it. The layer stays in the markup and this theme does not claim it,
 //   so a later theme may still use the box.
 //
+// 7 (2026-12-03). THE LINE STAYS OFF AND THE SURFACE NOW HAS AN EDGE, which is not this
+//   decision reversed. What 1.44.0 took away was a 1px --iborder RULE around the box, and what
+//   was wrong with it was that a stamped rectangle sits on a painted forest like a dialog. What
+//   was given instead was a surface, and the surface was given no edge at all: --card and --inner
+//   are the SAME colour here (#0f1a10), the fill is a DARKENING gradient, and it ends in a 15px
+//   horizontal and 11px vertical alpha ramp. So the entire difference between the reading plate
+//   and the ground is 7 of 256 levels spread over 14px, which is 0.43 levels per pixel and no eye
+//   resolves it. Measured off the reader's own screenshot: the plate reads green 19 and the card
+//   2px outside it reads green 26, with nothing in between, and the stat row's own fill ends at
+//   alpha .05 six pixels above where the plate's mask reaches zero, so the bottom edge cannot be
+//   put on a pixel at all. It was reported as "the colour boundary is vague and something straddles
+//   it", and both halves of that sentence are this ramp. The ramp is 2px now, the plate catches 1px
+//   of light on its top edge and casts 1px of hard shadow under its bottom, and the stat row keeps
+//   its fill to its own floor. 32 levels and 14 levels, each in one pixel. A plate that is lit at
+//   the top and shadowed at the bottom is not a stamped rectangle: it is the surface this section
+//   chose, with the edge it forgot to give it.
+//
 // 8 A NARROW SIDEBAR. At a 170px card the left mass (120), the middle (160) and the right (110) add
 //   up to 390 with nowhere to go, and measured, the left one overlapped the middle by 101.5px. The
 //   middle is the subject and the two end masses are the ones drawn to crop, so they go. The top
@@ -285,6 +302,52 @@ body[data-theme="forest"]{
   --glow:0 0 0 1px #24411f,0 0 24px -4px rgba(163,217,74,.30);
   --fb-ink:#09150b;--fb-far:#172d16;--fb-mid:#24421d;--fb-lit:#3c6a2c;
   --fb-soil:#1d2e16;--fb-soil2:#101e0c;
+  /* WHERE THE CRAB'S FEET GO, AND IT IS THIS THEME'S NUMBER BECAUSE THE GROUND IS THIS THEME'S
+     DRAWING (2026-12-03, styles.js #pm_mascot). The shell stands the crab on the bottom of the
+     card and a theme lifts it to its own grass line. Feet ON TOP of the blades read as a sprite
+     parked on a lawn; 5px down into them reads as standing IN grass, so that is what this is.
+     IT IS MEASURED FROM THE CONTENT BOX AND NOT FROM THE CARD'S FLOOR, which is the one thing to
+     know before setting it in the next theme. The shell applies it as margin-bottom on a flex
+     item, so the card's own padding-bottom of 14px stacks UNDER it: a value picked by eye off the
+     card's edge lands 14px high before anything else is even wrong. The arithmetic, at a 294px
+     sidebar where the card's padding box ends at y1301:
+         15 = 1301 - 14 (the card's padding-bottom) - 1272 (where the feet are wanted)
+     THE GROUND IS THE BOTTOM 34px OF A 156px LAYER, which is what section 4 above says in words
+     and is worth having as coordinates here too, because the first attempt at this value was
+     derived from a 77px ground and came out 72, which hung the crab 52px in the air.
+     Probed at a 294px sidebar, dpr 1, Usage, where the card runs y10..1302 and its padding box
+     ends at y1301. SIX children, one of them switched off: child 3 is display:none and comes back
+     0x0, and the five that draw are child 1 (272x34 at y1267), child 2 (272x26 at y1267), child 4
+     (88x32 at y1267), child 5 (76x28 at y1271) and child 6 (30x32 at y1267). Four of the five
+     share the top edge at y1267 and none of them is above it.
+     So .th-floor's 156px is 122px of nothing above 34px of ink, not 79 above 77, and the ink's top
+     edge is 34px above the padding box's floor. Feet at y1272 are 5px below the top blade.
+     Verified by rendering it rather than left as arithmetic: at 15 the box probes 88x74 at y1198,
+     so the feet land on 1272 exactly.
+     AND THE CRAB NOW CROSSES THE SWAYING TUFT, which is recorded rather than fixed because it is
+     a trade and the ground's layout is the designer's. The crab is centred (styles.js,
+     align-self) and child 6 is pinned at left:118px, so measured at dpr 1 they share x129..159 at
+     a 232px and a 294px sidebar (the tuft's whole 30px width) and x131.5..159 at 351. Vertically
+     they share only y1267..1272, which IS the 5px the feet are sunk, and the crab is on the
+     content layer over the floor's z-index 2, so what it covers is the tip of the tuft exactly
+     where a crab standing in grass would cover it. Moving the tuft is a change to this theme's
+     drawing and is not made here.
+     THE DROP ITSELF IS OPT-IN AND --mascot-drop IS HOW THIS THEME ASKS FOR IT. The shell will not
+     move the crab for a theme that has not said it draws ground, because the free theme wears an
+     id too and an unconditional drop reached every reader who has bought nothing (styles.js,
+     #pm_mascot). A theme that sets one of these two and not the other is a mistake in one
+     direction or the other: drop without foot buries the crab, foot without drop does nothing.
+     The shell's default is 0, so a theme that paints no ground leaves the crab on the card's
+     floor, which is where a crab with nothing drawn under it belongs. */
+  --mascot-drop:auto;--mascot-foot:15px;
+  /* THIS THEME ALREADY HAS WEATHER, so December's snow draws fewer flakes over it. Counted off the
+     blocks below: 22 frame pieces, 8 motes and 2 scene children are animated here, which is 32
+     before the shell adds anything, and the eight motes include two falling seeds -- so the full
+     eighteen flakes would put TWO kinds of falling particle in the same air. The shell reads this
+     property off the page rather than keeping a list of theme names (webview.js, snowBusy); any
+     positive value means the same thing. A theme with still art leaves it out and keeps the full
+     count, and so does the free theme, whose panel has almost nothing moving on it. */
+  --sn-busy:1;
   --dither:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAQAAADZc7J/AAACZklEQVR42lVVCXLEMAgT8P83u0aHs20nycY2IIQgOA3caw5OnT51f819zl2d3UOj7n32ec/c//3b+z0zd08LPHDNvNFye9+GV/kUHZziT+5eq8OIqJhi4ysCeATH1z1Ti5BI9n0ti57kl/CVglyWI27M5tsY455ehHYwiUHgG3fdbEoy2/vuFJalRnAN01jqaMZXQgONhrkXguV7bjLEIj6UvVnls0gfftDsvXicWBi5XY2jJMQzC+gVeJX4yLeMSuVl/FYU8r4xGB0I++16dIimJprJ9K6CCS+4gY4l2hy5G6c1jFY8Za0wJK+hARLNFYcAH2UOlzjoyNJRTZjCvmwixCLuU3fIVPUY310pUADUl2OLZQuX8FWsiDo1MT88aQKV/bpRrAf/pOojQZGNUfZkwgfkzXkKGlke9agUeKKJr+Gg6GXA9m01mP1/SH4wOpgLFTlLk3JK9SG0yfhjRuxMJNuKrs5wDbziusDtFLk7afE6aWhFTHfgyYWytvKiVs8Lja9P70dlVbN2EjqVBH06pLZ6wDPpUGPO3S2Fb4BxGkEz9M0K9hzKjfLmAdyLRPKZCtm4W9m9UiIQtt15T/0pVr1BVm6uN51HHfAGZwhU0UwohVOhVU6s3kyfnzGlMo4EbWll9E2+DhptyE0AoU8L0C+JN9RoIp7kGFaG1Z4PhoSqJp+vzV41pFV9dpSIB3cGaqAqCbgOo4nsb1S4yvA96T/DZ41HsymTwXT2a3mnA41V1tlEcjKnVftHj57aEtxRkJL3Vm95OsqJWfC+Gj2dIF7G34lAJah5xv1Ga3hIB3bWRP4ftkkO4dEhKSoAAAAASUVORK5CYII=") 0 0/32px 32px repeat;
   /* ...AND NOT ONE OF THESE MAY BE SIZED IN PER CENT. A view in a sidebar is whatever height
      the reader drags it to: alone it can be 900px, stacked under other views it can be 200.
@@ -789,13 +852,65 @@ body.tab-usage[data-theme="forest"] .inner::before{
     linear-gradient(0deg,rgba(168,214,118,.055) 0 2px,transparent 2px),
     radial-gradient(ellipse 58% 42% at 6% 3%,rgba(206,250,152,.105),transparent 72%),
     linear-gradient(154deg,rgba(12,26,14,.22) 0%,rgba(4,11,6,.66) 100%);
-  box-shadow:0 5px 20px rgba(0,0,0,.46),
+  /* THE EDGE. Four shadows and a 2px ramp, and no new colour. Header, 7 (12-03).
+     MEASURED OFF THE RENDER, NOT CALCULATED, and the sample point is part of the figure: a 294px
+     sidebar at dpr 1 with every transition at its end state, green channel, the plate running
+     y144..409 and its ::before y141..412. Figures are the mean across the plate's width
+     (x30..264), with the centre column x147 in brackets.
+        the top edge   y141 ground 32.4 [35] -> y142 LINE 37.4 [40] -> y143 plate 21.0 [19]
+        the bottom     y408 plate 13.9 -> y409 14.2 -> y410 24.6 -> y411 29.1 -> flat ground 28.7
+        the left side  at y300, x22 28 -> x25 17, about 11 levels over 3px
+        the right side at y300, x269 14 -> x273 23, about 7 levels over 4px
+     So the top edge is a real line of about 16 levels over the plate (21 at the centre) in ONE
+     pixel, and the sides fall 3 to 4 levels per pixel where they used to fall 0.43. That is the
+     thing this block was for and it is there.
+     EVERY OUTER box-shadow ON THIS ELEMENT IS CLIPPED BY ITS OWN MASK AND IS NOT DRAWN. A mask
+     clips the element's whole rendering, its shadows included, so a shadow that falls outside the
+     box falls where the mask has already gone transparent. That is why the bottom line below is
+     written INSET: as an outer shadow (0 1px 0) it drew nothing at all. Scanned across the whole
+     width there was no minimum anywhere in y406..416, the green rising monotonically 14 -> 29.
+     THE SOFT DROP SHADOW (0 6px 18px) IS NOT DRAWN EITHER, AND HAS NOT BEEN SINCE THE MASK WAS A
+     15px ONE. That is not something this block did: the plate before it carried 0 5px 20px and
+     that was clipped the same way. The declaration is LEFT IN PLACE rather than deleted, because
+     a real drop shadow has to come from another mechanism (an unmasked parent, or
+     filter:drop-shadow on one) and choosing one is a design decision, not a correction.
+     THE INSET BOTTOM LINE IS 2px AND NOT 1px, BECAUSE THE RAMP EATS THE LAST PIXEL. Measured A/B
+     three ways, the same shot with only this one declaration changed, at 294 and at 351. The
+     ::before's two bottom inner rows are y409 and y410 at 294, y396 and y397 at 351 (its last row
+     is one below the plate's). Means across the plate's width, card ground in the row beyond:
+                            y409   y410   card        y396   y397   card
+        A  outer 0 1px 0    22.9   27.2   29.1        23.4   28.4   29.8
+        B  inset 0 -1px 0   22.7   24.6   29.1        23.2   25.5   29.8
+        C  inset 0 -2px 0   14.2   24.6   29.1        14.2   25.5   29.8
+     A drew nothing at all. B moved one row by 2.6 to 2.9 levels. C spans 14.9 levels at 294 and
+     15.6 at 351 from its darkest row to the card, which is the bar this was held to, so 2px stays.
+     THE MECHANISM IS THE MASK'S OWN RAMP AND THE ALPHAS COME OUT RIGHT. The bottom 2px of the
+     vertical mask layer ramps to zero, so the last inner row sits at about a quarter alpha (0.55
+     becomes 0.14, which is B's 2.6 levels) and the row above it at about three quarters (0.55
+     becomes 0.41: 22.9 x 0.59 = 13.5 against C's measured 14.2).
+     WHAT 2px DOES NOT DO IS EAT THE PLATE. The row it takes was never plate interior: at A it read
+     22.9, already halfway between the plate's 14 and the card's 29. What C does is end the
+     transition one row earlier, so the boundary is 14 / 14 / 25 / 29 instead of 14 / 23 / 27 / 29.
+     There is still no local minimum anywhere below the plate -- no DARK LINE in the sense of a row
+     darker than both its neighbours -- and that was worth knowing before reaching for a third pixel.
+     THE LINE IS A CORNER LINE MORE THAN A BOTTOM LINE, and that is a property of this plate rather
+     than a flaw. Where the line follows the 15px radius UP the sides it leaves the bottom ramp and
+     lands in full. The minimum found in a row, which is where the corner is:
+        294   y407 11 -> 5,  y408 11 -> 6     351   y394 11 -> 6,  y395 11 -> 6
+     So the corners carry a line of 5 or 6 against a card of 29 while the flat bottom carries 15.
+     ANYONE WHO CHANGES THE RAMP WIDTH CHANGES THAT SPLIT: the ramp attenuates the edges and does
+     not touch the corners, and both figures above move with it.
+     THE STAT ROW HOLDS ITS FLOOR, which is what the .22 end stop below is for: at y408, inside the
+     plate and above the line, the row still reads 13.9 rather than fading into the plate's edge. */
+  box-shadow:inset 0 -2px 0 rgba(0,0,0,.55),
+    0 6px 18px rgba(0,0,0,.42),
+    inset 0 1px 0 rgba(206,250,152,.14),
     inset 0 0 30px 10px rgba(3,9,4,.46);
-  -webkit-mask:linear-gradient(90deg,transparent 0,#000 15px,#000 calc(100% - 15px),transparent 100%),
-    linear-gradient(180deg,transparent 0,#000 4px,#000 calc(100% - 11px),transparent 100%);
+  -webkit-mask:linear-gradient(90deg,transparent 0,#000 2px,#000 calc(100% - 2px),transparent 100%),
+    linear-gradient(180deg,transparent 0,#000 2px,#000 calc(100% - 2px),transparent 100%);
   -webkit-mask-composite:source-in;
-  mask:linear-gradient(90deg,transparent 0,#000 15px,#000 calc(100% - 15px),transparent 100%),
-    linear-gradient(180deg,transparent 0,#000 4px,#000 calc(100% - 11px),transparent 100%);
+  mask:linear-gradient(90deg,transparent 0,#000 2px,#000 calc(100% - 2px),transparent 100%),
+    linear-gradient(180deg,transparent 0,#000 2px,#000 calc(100% - 2px),transparent 100%);
   mask-composite:intersect}
 body[data-theme="forest"] .tabs{position:relative;isolation:isolate;background:transparent}
 body[data-theme="forest"] .tabs::before{
@@ -812,8 +927,12 @@ body[data-theme="forest"] .tabs::before{
   mask:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 12px),transparent 100%),
     linear-gradient(180deg,transparent 0,#000 3px,#000 calc(100% - 7px),transparent 100%);
   mask-composite:intersect}
+/* AND THE STAT ROW KEEPS ITS FILL TO ITS OWN FLOOR. The end stop was .05, which put the row's
+   last 16px into the same vanishing act as the plate's old 11px bottom ramp: two things fading
+   out six pixels apart left no pixel the bottom edge could be put on. At .22 the row holds a
+   surface down to its own last line, so the row's floor and the plate's floor end together. */
 body.tab-usage[data-theme="forest"] .stats{
-  background:linear-gradient(180deg,rgba(3,10,5,.34) 0%,rgba(3,10,5,.05) 100%)}
+  background:linear-gradient(180deg,rgba(3,10,5,.34) 0%,rgba(3,10,5,.22) 100%)}
 /* 8 A NARROW SIDEBAR. The two end masses overlap the middle by 101.5px at a 170px card, so they go. The top tile stays: 0.98 of one lands at 190px.
    THE SIDES NARROW TO 16px AND KEEP THEIR MOTION, which falls out of what each transform does: a
    16px box crops the half of scaleX that reaches inward, so the sideways travel simply stops being

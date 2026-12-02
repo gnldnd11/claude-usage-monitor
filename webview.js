@@ -1201,7 +1201,53 @@
     _themeOn = id;
     document.body.setAttribute('data-theme', id);
     inkDark();
+    snowBusy();
     nearInstall();      // a theme bought in this session gets the pointer table from here on
+  }
+  // DOES THE WORN THEME BRING ITS OWN MOVING THINGS, which December's snow thins itself for.
+  //
+  // IT IS READ OFF THE PAGE AND NOT OFF A LIST, exactly as inkDark below reads the card's colour: a
+  // theme that animates says so by SETTING A PROPERTY, nothing here learns a theme's name, and a
+  // theme added tomorrow is covered by the same four lines.
+  //
+  // AND IT IS NOT "IS A THEME WORN". That question has no useful answer, because the free theme has
+  // an id of its own and the host resolves it like any other, so every reader has the attribute and
+  // a rule written against it being non-empty thins the snow for people whose panel has almost
+  // nothing moving on it. That exact misread put the crab on the wrong floor earlier in this
+  // release. What the thinning is about is a BUDGET: the forest runs 32 animations before the snow
+  // arrives, and eighteen more puts two kinds of falling particle in the air at once.
+  function snowBusy() {
+    var busy = false;
+    try {
+      busy = parseFloat(getComputedStyle(document.body).getPropertyValue('--sn-busy')) > 0;
+    } catch (e) { /* no computed style (a shim): the full count is the safe side, not the thin one */ }
+    document.body.classList.toggle('sn-busy', busy);
+  }
+  // DECEMBER, AS THE HOST SEES IT. Three writes and all of them cheap, because this runs on every
+  // push: a custom property for the depth and two classes for the two states.
+  //
+  // THE DEADBAND IS WHY THIS IS NOT A REPAINT EVERY TEN SECONDS. The depth moves by 0.0139 a push
+  // at a dead stop, and a change under 0.005 is under a thousandth of a pixel of cap, so the
+  // property is only written when it has moved enough to be worth a style recalculation.
+  //
+  // TWO CLASSES AND NOT ONE, because the two halves come apart on the first of January and for a
+  // reader who has asked for less motion: `snow` is "there is snow on this panel", which is true
+  // while the last of it is still melting off the shelves, and `snow-fall` is "flakes are in the
+  // air", which is false the moment the month turns and false all month for reduced motion.
+  var _snOn = null, _snD = -1;
+  function applySnow() {
+    var s = lastData && lastData.snow;
+    if (!s) return;                 // a host older than this build says nothing about the weather
+    var d = s.depth || 0;
+    if (Math.abs(d - _snD) >= 0.005) {
+      _snD = d;
+      document.body.style.setProperty('--sn', d.toFixed(3));
+    }
+    if (s.on !== _snOn) {
+      _snOn = s.on;
+      document.body.classList.toggle('snow-fall', !!s.on && !_reduceMotion);
+    }
+    document.body.classList.toggle('snow', !!s.on || d > 0);
   }
   // IS THE SURFACE UNDER THE DRAWINGS DARK. Two rules in the stylesheet need this and both of them
   // used to ask a different question, "is the EDITOR dark", which was the same question until a
@@ -2554,8 +2600,16 @@
   //
   // A SECOND NOBODY COULD SEE IS NOT A SECOND OF WAITING, which is the other half of that choice
   // and the one that was missing. `document.hidden` is the whole window; this panel has three tabs
-  // and the big crab is in one of them (html.js, #pm_mascot, inside #panelUsage), and the settings
-  // sheet can hide its box outright. A showing that started while the Games or the Agents tab was
+  // and the big crab is only drawn on one of them, and the settings sheet can hide its box
+  // outright. It is a child of the CARD rather than of #panelUsage since 2026-12-03 (html.js,
+  // #pm_mascot; the band A3 fills needs the card's own free space), so the tab no longer hides it
+  // by hiding the panel it was in: what hides it is a rule of its own (styles.js, the two gates)
+  // and the fold is the second half of that rule. THIS GATE DID NOT HAVE TO CHANGE ANYWAY, and
+  // not because the rule covers it: a stylesheet rule does not touch the inline style cameoSeen()
+  // reads. It is because the two readings are already the two this function makes for its own
+  // reasons -- curTab() is the tab, and the inline display is the settings tick. The fold is not
+  // one of them and never was: the collapse that used to hide this box with the ring was CSS too.
+  // A showing that started while the Games or the Agents tab was
   // open spent its four seconds and reset the floor behind it with nobody watching, so a reader who
   // had bought a drawing for the pool and left it switched on could go weeks without seeing it
   // once. Starting is therefore gated on the crab being visible, and only starting: one that is
@@ -2621,6 +2675,13 @@
   // hidden the box (webview.js, applyPanelVis). Read on the box rather than on the picture, because
   // hiding the picture alone would leave the box's 74px of nothing behind and that is why the
   // setting moves the wrap.
+  // A FOLDED PANEL IS A THIRD WAY AND IS DELIBERATELY NOT READ HERE, which is worth saying now
+  // that the fold hides this box by a rule of its own (styles.js, the two gates) rather than by
+  // collapsing .ringbox around it. Both are stylesheet rules and neither shows up in the inline
+  // display this function reads, so the behaviour is what it has always been: a cameo can spend
+  // its four seconds behind a fold. It is left that way because the fold is a reader asking for
+  // less panel for a moment, not for a different panel, and the floor it resets is ten minutes
+  // long -- a chevron pressed and unpressed should not cost them a showing they were owed.
   function cameoSeen() {
     if (curTab() !== 'usage') return false;
     var box = el('pm_mascot');
@@ -2751,6 +2812,7 @@
     applyFavs(d.favGames); // the host owns the set, so every window hears about a star through here
     shopFromPush(d);       // ...and about a seat bought in another window the same way
     applyTheme();          // ...and about the theme the panel is wearing, which is the same push
+    applySnow();           // ...and about the weather, which the host decided (extension.js, snowNow)
     // compact usage HUD over the room (so session/weekly stay visible on the Agents tab)
     hudSessionPiece(!noSession);
     var _hs = el('wsHudS');

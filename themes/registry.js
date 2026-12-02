@@ -254,7 +254,29 @@ function whyNotCss(id, css) {
   // only scope was a tab on which none of these six could be seen. It is load-bearing now: the
   // shell's scope is in force on the screens they name, so a rule about one of them under it would
   // actually be delivered. SHELL is what keeps them out; this says so twice, and names the area
-  const NEVER = ['.bj-', '#gameStage', '#panelGames', '#panelCross', '#panelShop', '#panelAgents'];
+  const NEVER = ['.bj-', '#gameStage', '#panelGames', '#panelCross', '#panelShop', '#panelAgents',
+    // DECEMBER'S SNOW IS THE SHELL'S WEATHER AND NOT A THEME'S LAYER. The boxes a theme may paint
+    // in are the five in SHELL above, every one of which exists only to be painted by a theme and
+    // is empty until one does. This one is the opposite: the shell draws it, the HOST decides
+    // whether it is drawn at all (extension.js, snowNow), and a theme repainting it would be a
+    // theme answering a question about the month. It is also the one layer whose mask is a
+    // CONTRACT rather than a convenience -- it is what keeps a flake off a glyph -- and a theme
+    // that set a background here would inherit that mask without knowing it was the point.
+    '.sn-l'];
+  // ...AND THE THREE PSEUDO-ELEMENTS THE SETTLED SNOW IS DRAWN IN, refused by name under EVERY
+  // scope rather than by the scope rules. The scope rules cannot catch these two different ways.
+  // Under the shell scope a pseudo-element is deliberately waved through, because that is how a
+  // theme reaches inside its own layers, so .tabs::after would pass on .tabs being in SHELL. And
+  // .inner and .body are not shell boxes at all, so the Usage-tab scope has no class list to check
+  // them against and .inner::after would pass unexamined.
+  // THE REASON IS THAT TWO AUTHORS CANNOT SHARE ONE PSEUDO-ELEMENT. There is only one ::after per
+  // box: whichever of the shell and the theme is written later in the sheet wins outright, and the
+  // loser's declaration block is simply not there. A theme that wanted a ledge of its own would
+  // silently delete the snow, or be deleted by it, depending on concatenation order -- which is
+  // not a conflict anyone would find by reading either file.
+  // The forest already shows the way a theme is meant to do this: it draws its surfaces in
+  // ::before on the same two boxes, and ::before is left entirely to themes.
+  const TAKEN = ['.tabs::after', '.inner::after', '.body::after'];
   const flat = src.replace(/@keyframes\s+[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ' ');
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
@@ -274,6 +296,15 @@ function whyNotCss(id, css) {
       if (!one) continue;
       for (const bad of NEVER) {
         if (one.indexOf(bad) >= 0) return 'its selector "' + one + '" names ' + bad + ', which is another area of this product';
+      }
+      // one colon or two: the old syntax is still what every browser accepts
+      for (const taken of TAKEN) {
+        const box = taken.slice(0, taken.indexOf('::')), pseudo = taken.slice(taken.indexOf('::') + 2);
+        if (new RegExp('\\' + box + '\\s*::?' + pseudo + '(?![-\\w])').test(one)) {
+          return 'its selector "' + one + '" writes ' + taken + ', which the shell draws the settled snow in. '
+            + 'A box has one ::after and the later rule wins outright, so this would delete the snow or be '
+            + 'deleted by it. Use ::before, which is a theme\'s';
+        }
       }
       // ...and the scope has to be the WHOLE of the first compound, or body[data-theme="forest-x"]
       // would pass the check of the theme called forest
