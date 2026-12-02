@@ -271,15 +271,21 @@ module.exports = `
   .brand{display:flex;align-items:center;gap:8px;min-width:0;}
   .ttl{min-width:0;flex:1 1 auto;overflow:hidden;}
   .ttl .t2{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  /* A FIXED BOX, 44 x 34, and the drawing is fitted into it bottom-first, the same rule the big
+  /* A FIXED BOX, 44 x 44, and the drawing is fitted into it bottom-first, the same rule the big
      mascot follows (.mascot-wrap below), so the two crabs stand on their floors the same way.
      It is a box and not a width because the header's height is this element's now that the title
-     is gone: crab.png is 261x195 (ratio 1.3385) and a width of 44 with height:auto comes out
-     32.86 tall, so a redrawn crab that is a little squarer would make the whole panel taller and
-     take the speech bubble with it (.bubble is placed against this box). 34 is the button height
-     docs/game-panels.md section 2 already uses, and it is above 32.86, so today's drawing is not
-     cropped by it. */
-  .mascot{position:relative;flex:none;height:34px;display:flex;align-items:flex-end;}
+     is gone: a width of 44 with height:auto renders every drawing's own ratio, so a squarer crab
+     would make the whole panel taller and take the speech bubble with it (.bubble is placed
+     against this box).
+     IT WAS 34 UNTIL THE CRAB PUT A HAT ON. 34 was the button height docs/game-panels.md section 2
+     uses and it cleared the old crab.png (261x195, 32.86 tall at width 44) with room to spare. The
+     winter drawing is crab-winter.png, 264x262, all but square, and in a 34-tall box object-fit
+     fits it by HEIGHT instead of width: the picture lands 34.3 x 34 and the crab inside it reads
+     31.7px across where it used to read 41.1. The body is 93.5% of the old canvas's width and
+     92.4% of this one's, so the width is the thing that holds the body's size, and the only way to
+     keep 44 of it is a box that is 43.67 tall or more. 44 is that, and square, which is what the
+     drawing is. The whole cost is 10px of header. */
+  .mascot{position:relative;flex:none;height:44px;display:flex;align-items:flex-end;}
   .mascot img{width:44px;height:100%;object-fit:contain;object-position:bottom;image-rendering:pixelated;display:block;}
   .bubble{position:absolute;top:-10px;right:-13px;background:var(--bubble);border:1px solid var(--bubblebd);
     border-radius:8px;padding:3px 4px;line-height:0;box-shadow:0 2px 5px rgba(0,0,0,.2);}

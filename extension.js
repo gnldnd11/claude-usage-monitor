@@ -1733,7 +1733,12 @@ class UsageViewProvider {
   }
   html(webview) {
     const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'webview.js'));
-    const crabUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'crab.png'));
+    // The header crab wears the winter hat (1.46.0) and the dealer on the felt does not: this is
+    // the header's own picture, and `ui.crab` further down is the one the games ask for by
+    // CUC.crab(). They were already two separate reads of the same file, which is the only reason
+    // the header could change alone -- .bj-crab sizes its img by WIDTH with height:auto, so the
+    // same swap there would have grown the dealer 12.7px upward into the felt in two games.
+    const crabUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'crab-winter.png'));
     const mascotIdleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-idle.png'));
     const mascotStunnedUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-stunned.png'));
     const mascotDespairUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-despair.png'));

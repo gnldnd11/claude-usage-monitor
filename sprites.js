@@ -55,6 +55,28 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   // which is what it does in the panel too. (2026-12-01)
   npcs.crab_float = D({ u: su('npc-crab-float.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
   npcs.crab_coding = D({ u: su('npc-crab-coding.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
+  // ...AND TWO MORE OF THEM, from GIFs the user drew: a machete swing through the brush (16 frames)
+  // and a snowboard run (8). Neither was cut down, because both are drawn at 120ms a frame and the
+  // walk clock here is 143ms: the whole machete arc is one swing with an anticipation and a follow
+  // through, and dropping every other frame of it (frames 8-13 are where the blade actually travels,
+  // 0.24-0.26 RMSE a step against 0.11 at the slowest) turns the swing into two jumps. The cost of
+  // keeping them is sheet width and nothing else. The idle clock is 333ms, so a swing takes 5.3s
+  // standing still, which is the same trade the two above already took.
+  // WHAT MADE THEM, so the next person does not have to guess: ffmpeg -vsync 0 to split, then ONE
+  // trim box for the whole animation (the union of every frame's alpha box: 299x257+7+41 for the
+  // machete, 364x374+32+35 for the snowboard) rather than a box per frame, so the body does not
+  // jitter from cell to cell and the ground line is the same in all sixteen. -filter Box to resize,
+  // NOT -filter Point like the first two: at this reduction (0.16x and 0.11x) nearest sampling of
+  // soft-edged art broke the dark outline into speckle, and Box kept it solid. 47x40 and 39x40, laid
+  // into ordinary 64px cells at +8+24 and +12+24 (bottom of the box on the bottom of the cell), then
+  // +append and -colors 128, which is 76% off the sheet for 1.5% RMSE. The trim box is 40 TALL on
+  // purpose: the webview scales bb[3] to the render target, and the two largest targets are
+  // ROSTER_T and PICKER_T at 40, so those two draw at 1:1 and the room's 39 drops one row of forty.
+  // Neither has a walk cycle, so the walk row IS the idle row, same as the two above: the one with
+  // the machete keeps cutting while it crosses the room and the one on the board keeps sliding.
+  // The brush and the snow spray travel with them, because they are in the drawing. (2026-12-02)
+  npcs.crab_machete = D({ u: su('npc-crab-machete.png'), w: 1024, h: 64, cell: 64, cols: 16, idleFrames: 16, walkRow: 0, walkFrames: 16, cat: 'crab' });
+  npcs.crab_snowboard = D({ u: su('npc-crab-snowboard.png'), w: 512, h: 64, cell: 64, cols: 8, idleFrames: 8, walkRow: 0, walkFrames: 8, cat: 'crab' });
 
   // attach measured character bounding boxes ([x,y,w,h] in cell px) so the webview can crop to the character
   try {

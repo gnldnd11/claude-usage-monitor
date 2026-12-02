@@ -111,7 +111,7 @@ const lastCompound = (group) => group.trim().split(/\s+/).pop();
 
 // The page the host renders, with the asset URIs standing in for themselves
 const PAGE = require(path.join(ROOT, 'html.js')).renderHtml({
-  csp: '*', scriptUri: 'webview.js', crabUri: 'crab.png',
+  csp: '*', scriptUri: 'webview.js', crabUri: 'crab-winter.png',
   mascotIdleUri: 'mascot-idle.png', mascotWorkingUri: 'mascot-working.png',
   mascotDespairUri: 'mascot-despair.png', mascotStunnedUri: 'mascot-stunned.png',
   mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
@@ -655,9 +655,14 @@ ok('the second header crab is gone, element and rules',
   !DOC.querySelector('.sparkle-hd') && !/sparkle-hd/.test(CSS));
 
 // The header's height is the crab's now, so the drawing's own ratio would decide how tall the
-// whole panel is: crab.png is 261x195 and a squarer redraw would push everything below it down,
-// speech bubble included. Same derivation as the big mascot above: a box with a length for a
-// height renders one height for every picture, and height:auto renders the picture's own.
+// whole panel is: a squarer drawing would push everything below it down, speech bubble included.
+// Same derivation as the big mascot above: a box with a length for a height renders one height for
+// every picture, and height:auto renders the picture's own.
+// THE DRAWING IS crab-winter.png AND IT IS ALL BUT SQUARE (264x262, 1.46.0), which is what the
+// second check below is for. `contain` crops nothing ever, so what it really asks is whether the
+// box is tall enough for the picture to be fitted by its WIDTH: the header reserves 44px across
+// for the crab, the crab's body is 92.4% of that width, and a box too short for 44/ratio fits the
+// picture by height instead and hands the body back smaller than the header asked for.
 const mas = declOf('.mascot') || {};
 const masImg = declOf('.mascot img') || {};
 function headCrabHeight(size) {
@@ -668,12 +673,12 @@ function headCrabHeight(size) {
   const w = px(masImg.width);
   return w == null ? null : w / (size.w / size.h);
 }
-const crab = pngSize('crab.png');
+const crab = pngSize('crab-winter.png');
 const square = { w: 200, h: 200 };
 ok('the header crab stands in a box, so its drawing cannot set the header’s height',
   headCrabHeight(crab) != null && headCrabHeight(crab) === headCrabHeight(square),
-  'crab.png ' + headCrabHeight(crab) + ', a square drawing ' + headCrabHeight(square));
-ok('and the box is tall enough that today’s drawing is not cropped in it',
+  'crab-winter.png ' + headCrabHeight(crab) + ', a square drawing ' + headCrabHeight(square));
+ok('and the box is tall enough that today’s drawing fills the 44px it reserves',
   parseFloat(mas.height) >= parseFloat(masImg.width) / (crab.w / crab.h),
   'box ' + mas.height + ', drawing ' + (parseFloat(masImg.width) / (crab.w / crab.h)).toFixed(2) + 'px tall');
 ok('it is fitted whole and stands on the box’s floor, like the big one',

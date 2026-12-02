@@ -724,7 +724,7 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
   }).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
   let page = html.renderHtml({
     csp: '*',
-    scriptUri: 'webview.js', crabUri: 'crab.png',
+    scriptUri: 'webview.js', crabUri: 'crab-winter.png',
     mascotIdleUri: 'mascot-idle.png', mascotWorkingUri: 'mascot-working.png',
     mascotDespairUri: 'mascot-despair.png', mascotStunnedUri: 'mascot-stunned.png',
     // the activity axis's two drawings and the crossroads' two doors: the page names them all, so

@@ -515,19 +515,33 @@ B3 의 10 은 새로 만든 수가 아니라 `game-panels.md` 2절 「간격 4·
 ### 5-3. 규격
 
 ```css
-.mascot{position:relative;flex:none;height:34px;display:flex;align-items:flex-end;}
+.mascot{position:relative;flex:none;height:44px;display:flex;align-items:flex-end;}
 .mascot img{width:44px;height:100%;object-fit:contain;object-position:bottom;image-rendering:pixelated;display:block;}
 ```
 
 | | |
 |---|---|
-| 상자 | **44 x 34 고정** |
-| 왜 34 | `game-panels.md` 2절의 버튼 높이가 34 다. 그리고 지금 그림 32.86 보다 커서 **지금 그림이 안 잘린다** |
+| 상자 | **44 x 44 고정** |
+| 왜 44 | 그림이 `crab-winter.png` 264x262(비 1.0076)라 **폭 44 로 맞추면 43.67 이 필요하다**. 44 는 그 위이고 정사각이다 |
 | 정렬 | 아래. 큰 마스코트(`.mascot-wrap`)와 같은 규칙이라 두 게의 발바닥 규칙이 하나다 |
 | `object-fit` | `contain`. 어떤 비율이 와도 그림의 모든 화소가 남고 상자 밖으로 안 나간다 |
 
-실측 확인: 이 상자를 걸면 `.mascot` 44 x 34, `.head` 38.59(지금은 `.ttl` 이 더 커서), `.card` 440.59.
-정사각 그림을 넣어도 상자가 44 x 34 라 아무것도 안 움직인다.
+실측 확인: 이 상자를 걸면 `.mascot` 44 x 44, 그림은 44 x 43.67.
+정사각 그림을 넣어도 **상자가 고정이라 그림 비율이 레이아웃을 못 건드린다.** 바뀌는 것은 상자를 바꿀 때뿐이다.
+
+**34 였다가 44 가 된 이유 (1.46.0, 2026-12-02).** 34 는 `game-panels.md` 2절의 버튼 높이였고,
+옛 그림 `crab.png` 261x195 가 폭 44 에서 32.86 이라 그 안에 들어갔다.
+겨울 모자를 쓴 그림은 거의 정사각이고, **34 상자에서는 `contain` 이 폭이 아니라 높이로 맞춘다.**
+그러면 그림이 34.3 x 34 로 서고 게 몸통이 41.1 -> 31.7px 로 줄어든다(몸통은 옛 그림 캔버스 폭의
+93.5%, 새 그림의 92.4% 라 **몸통 크기를 쥐고 있는 것은 폭이다**). 폭 44 를 지키려면 상자가 43.67
+이상이어야 하고 그래서 44 다. **대가는 머리글 10px 이고 그게 전부다.** 5-2 의 표가 미리 센 것이
+이 경우다(그 표의 절대값은 `.t1` 이 있던 때의 실측이라 지금 수치는 아니다).
+`test/panel-css.test.js` 의 「the box is tall enough that today's drawing fills the 44px it
+reserves」가 이 줄을 지킨다. 34 로 되돌리면 그 단언이 깨진다.
+
+**딜러는 안 바뀌었다.** `.bj-crab img` 는 `width:52px;height:auto` 라 같은 그림을 끼우면 블랙잭과
+하이로우의 딜러가 위로 12.7px 자란다. 머리글은 `crabUri`(`extension.js`), 딜러는 `ui.crab`
+(`CUC.crab()`)로 **읽는 자리가 원래 둘이어서** 머리글만 갈아끼울 수 있었다.
 
 ### 5-4. 말풍선
 
@@ -582,7 +596,7 @@ B3 의 10 은 새로 만든 수가 아니라 `game-panels.md` 2절 「간격 4·
 | B 접힘 높이 | `--only usage --click '#toggle' --probe '.card,.body,.meters,.ringbox,.inner'` | `.card` **263**, `.ringbox` **0 x 0**, `.body` 153 | `.card` **265**, `.ringbox` **0 x 0**, `.body` 153, `.inner` 309 x 153. 263 이 아니라 265 인 이유는 **접힘 머리글이 2px 더 크기** 때문이다. 263 은 접힘에서 `.ttl` 이 `display:none` 이던 때의 머리 32 로 계산한 값이고, 2-4 로 크레딧이 접힘에서도 남으므로 머리는 펼침과 같은 34 다. 같은 명령 두 번 같은 값 |
 | B 펼침이 안 변함 | `--only usage --probe '.card,.body,.meters,.ringbox'` | `.card` 436(A 적용 후), `.ringbox` 88 x 180 | `.card` **409**, `.ringbox` **88 x 180**, `.meters` 171 x 146. 신선도 줄이 뜬 상태는 **433**(그 줄 12 + 여백 12) |
 | B 죽은 배선 | `grep -n 'rosterCollapsed' webview.js` | `#toggle` 핸들러에 안 나옴 | 안 나옴(핸들러는 compact 만 안다). `agents-wait` 모드가 「패널 셰브론이 로스터를 안 건드린다」를 잰다 |
-| D 상자 | `--only usage --probe '.mascot,.head'` | `.mascot` **44 x 34** | **44 x 34** |
+| D 상자 | `--only usage --probe '.mascot,.head'` | `.mascot` **44 x 44** | **44 x 44** (2026-12-02 에 34 에서 올랐다. 5-3 참고. 그 전 실측은 44 x 34) |
 | D 새 그림 내성 | `crab.png` 를 바꾼 뒤 위 명령 | `.mascot` 과 `.head` 가 **안 바뀜** | 그림은 안 바꿨다. 대신 `test/panel-css.test.js` 가 `crab.png` 헤더와 정사각 그림 둘로 렌더 높이를 계산해 **둘이 같은 값**임을 본다(큰 마스코트와 같은 방식) |
 | E 상태 1 불변 | `--only usage --probe '.card,.ringbox,.meters,#ringPct,.rtext,.rleft,#st_time,.stats'` | `.card` 436, `.meters` 146(막대 셋), `.rtext` `used` | `.card` **409**, `.meters` 171 x **146**, `.rtext` `used` 20.91, `#ringPct` 42, `.rleft` `2h54m left`, `.stats` 273 x 65 |
 | E 상태 2 | `--only usage --no-session --probe '.card,.ringbox,.meters,#ringPct,.rtext,.rleft,#st_time'` | `.card` **436**(상태 1 과 같다), `.meters` **94**, `.rtext` `7d used` 34.55, `#ringPct` 와 `#st_time` 에 `—` 가 **없음** | `.card` **409**(상태 1 과 같다), `.meters` 171 x **94**, `.rtext` `7d used` **34.53**, `#ringPct` 61, `#st_time` `4h 10m`, `#st_time_lab` `Active today`, `#pm_weekly` 0 x 0(DOM 에는 있다) |
@@ -590,6 +604,11 @@ B3 의 10 은 새로 만든 수가 아니라 `game-panels.md` 2절 「간격 4·
 | E 판별식 | `grep -cn 'd\.fh == null\|!d\.fh' webview.js` | `noSession` 을 만드는 **한 군데**만 | `noSessionWindow()` 한 군데 |
 | 시험 | `node test/panel-css.test.js` | 통과 | 12 스위트 + 웹뷰 **32 모드** 전부 통과 |
 | (추가) 상태 2 접힘 | `--only usage --no-session --click '#toggle' --probe '.card,.meters,.ringbox'` | 4-5 의 계산 211 | `.card` **214**, `.meters` 102, `.ringbox` 0 x 0. 접힘 머리 +2px 은 위와 같은 이유 |
+
+> **위 표의 34 는 2026-11-19 자다.** 1.46.0 에서 머리글 게가 겨울 모자를 쓰면서 상자가
+> **44 x 44** 가 됐다(5-3 참고). A·C·D 행의 `.mascot` 34 와 `.head` 34 는 그만큼 올라가고,
+> `.card` 네 수치도 각각 +10 이다. **다시 재지 않았으므로 여기 숫자는 고치지 않는다.**
+> D 의 「새 그림 내성」도 이제 바꿔 본 셈이고, 바뀐 것은 상자뿐이지 그림의 비율이 아니다.
 
 **실측으로 바꿔 놓았다.** `.card` 436 은 계산값이었고 A+D+B 직후 실측도 436 이었다.
 접힘만 263 -> **265**, 상태 2 접힘 211 -> **214** 로 각각 2~3px 커졌고, 이유는 표에 적었다.

@@ -5,7 +5,11 @@ node_modules/
 # out of the repository so one of them can never reach the listing the way media/ does
 tools/.measure/
 tools/.shoot/
-# character sprites: embedded as base64 in sprite-data.js, raw png kept local only (not redistributed)
+# character sprites: embedded as base64 in sprite-data.js, raw png kept local only (not redistributed).
+# THESE ARE THE GENERATED SHEETS and nothing else. The drawings they were cut from are the reader's
+# own and are not recoverable from the base64 at the size they arrived at, so they are tracked, in
+# docs/sprite-sources/ (.vscodeignore holds docs/** back from the package, the way it holds media/).
+# media/mascot-*.gif is the same arrangement and the same reason: tracked in git, out of the .vsix.
 npc-*.png
 hum-*.png
 mon-*.png
