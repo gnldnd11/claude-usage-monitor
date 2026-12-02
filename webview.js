@@ -3061,8 +3061,14 @@
     var mm = (ag && ag.model || '').toLowerCase();
     return mm.indexOf('opus') >= 0 ? 'opus' : mm.indexOf('sonnet') >= 0 ? 'sonnet' : mm.indexOf('haiku') >= 0 ? 'haiku' : 'inherit';
   }
-  var CAT_LABEL = { human: 'Human', monster: 'Monster', animal: 'Animal' };
-  var CAT_ORDER = ['human', 'monster', 'animal'];
+  // EVERY CATEGORY sprites.js DEFINES HAS TO BE LISTED HERE, because the tab row is built from this
+  // order and a category missing from it is filtered out of the picker altogether. The crabs were
+  // added to the roster in 1.45.0 and shipped unreachable for exactly that reason: four drawings in
+  // the package that no reader could put on an agent, with no error anywhere to say so. The filter
+  // below already drops a category that holds nothing, so a name listed here before its drawings
+  // exist costs nothing, and a drawing added without its name here is invisible.
+  var CAT_LABEL = { human: 'Human', monster: 'Monster', animal: 'Animal', crab: 'Crab' };
+  var CAT_ORDER = ['human', 'monster', 'animal', 'crab'];
   var amCat = null; // active appearance-picker tab
   function buildAppearancePicker(name) {
     var wrap = el('amAppear'); if (!wrap) return;

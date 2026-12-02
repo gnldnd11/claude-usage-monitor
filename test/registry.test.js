@@ -160,6 +160,29 @@ test('every ui asset the webview reads is one the host actually sends', () => {
   for (const k of read) assert.ok(sent.indexOf(k) >= 0, 'webview reads ASSET_UI.' + k + ', host sends ' + sent.join());
 });
 
+// The same shape of fault, and this one shipped. 1.45.0 added four crab drawings to the roster with
+// cat: 'crab', and the appearance picker builds its tab row out of CAT_ORDER, which did not name
+// that category: the filter under it drops a category with nothing in it, so a category the list
+// does not mention is dropped the same quiet way. Four drawings rode in the package that no reader
+// could reach, and nothing anywhere said so. This compares the two lists.
+test('every sprite category the roster uses is one the appearance picker lists', () => {
+  const sp = fs.readFileSync(path.join(ROOT, 'sprites.js'), 'utf8');
+  const view = fs.readFileSync(path.join(ROOT, 'webview.js'), 'utf8');
+  const used = [...new Set([...sp.matchAll(/\bcat:\s*'([a-z_]+)'/g)].map((m) => m[1]))];
+  assert.ok(used.length >= 2, 'found no cat: in sprites.js at all: this test stopped testing anything');
+  const ord = view.match(/CAT_ORDER\s*=\s*\[([^\]]*)\]/);
+  assert.ok(ord, 'webview.js no longer builds CAT_ORDER as one array literal');
+  const lab = view.match(/CAT_LABEL\s*=\s*\{([^}]*)\}/);
+  assert.ok(lab, 'webview.js no longer builds CAT_LABEL as one object literal');
+  const listed = [...ord[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+  const named = [...lab[1].matchAll(/([a-z_]+)\s*:/g)].map((m) => m[1]);
+  for (const c of used) {
+    assert.ok(listed.indexOf(c) >= 0, 'sprites.js draws cat ' + c + ', the picker lists ' + listed.join());
+    assert.ok(named.indexOf(c) >= 0,
+      'the picker orders cat ' + c + ' but has no CAT_LABEL for it, so its tab would read undefined');
+  }
+});
+
 test('every panel the register names is a file that is published', () => {
   const ignore = fs.readFileSync(path.join(ROOT, '.vscodeignore'), 'utf8').split('\n').map((s) => s.trim());
   assert.ok(ignore.indexOf('games/**') < 0, 'games/** is excluded from the .vsix: the panels would 404');
