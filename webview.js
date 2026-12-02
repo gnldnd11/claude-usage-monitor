@@ -1201,6 +1201,7 @@
     _themeOn = id;
     document.body.setAttribute('data-theme', id);
     inkDark();
+    nearInstall();      // a theme bought in this session gets the pointer table from here on
   }
   // IS THE SURFACE UNDER THE DRAWINGS DARK. Two rules in the stylesheet need this and both of them
   // used to ask a different question, "is the EDITOR dark", which was the same question until a
@@ -1226,6 +1227,115 @@
       }
     } catch (e) { /* no computed style (a shim): the editor's own class is the fallback above */ }
     document.body.classList.toggle('ink-dark', dark);
+  }
+
+  // --- WHERE THE POINTER IS AGAINST EACH THEME LAYER'S OWN EDGES.
+  //
+  // THE SECOND THING THE SHELL HANDS A THEME, after the fixed number of empty children
+  // (styles.js). The reader asked whether the leaves of a frame could answer the mouse, and the
+  // layer cannot be asked directly: every .th-l is pointer-events:none, and turning that off hands
+  // the frame the header row, which is 40px of full-width click target sitting over a button. So
+  // this reads the pointer and writes down WHERE IT IS; what that means is a theme's own CSS.
+  //
+  // IT IS GEOMETRY AND IT CARRIES NO THEME'S NAME, which is the line applyTheme above keeps too.
+  // What lands on the element is data-near-top / -right / -bottom / -left, present or absent, and
+  // the edges are EACH LAYER'S OWN rect rather than the panel's, so a theme is answered in the box
+  // its own art was composed in.
+  //
+  // FOUR BOOLEANS AND NOT ONE LIST, deliberately. A space-separated data-near="top left" would be
+  // read with [data-near~="top"], and the register's selector check splits a selector on
+  // /[\s>+~]+/ to work out what each compound is about: that attribute selector comes apart at the
+  // tilde and the theme is refused (themes/registry.js). Four attributes cannot be split.
+  //
+  // ...AND A CORNER IS BOTH OF ITS EDGES, each on a clock of its own: at the top left, `top` and
+  // `left` attach independently and time out independently.
+  var NEAR_PX = 36;        // the frame's outer band is at most 24px deep (styles.js) plus a 12px
+                           // approach. At a 250px panel the middle 178px is quiet
+  var NEAR_HOLD_MS = 1500; // once attached it stays at least this long, THE POINTER LEAVING
+                           // INCLUDED, which is the whole of the contract a theme has to meet: be
+                           // back at the identity inside 1400ms. It was a retrigger interval and
+                           // nothing more until it was measured: sweeping across an edge attached
+                           // and detached in the same 116ms, and a reaction that runs once has no
+                           // fill-mode, so it went back to the identity in one frame from whatever
+                           // it was on. Forest's biggest keyframe is 7% in, so that cut 4.9px of
+                           // skew out of a 23px column on the commonest gesture there is. A theme
+                           // writing a one-shot cannot cancel one safely, so the shell does not
+                           // cancel: it holds, asks for frames while it holds, and drops at the end
+  var NEAR_MOVE_PX = 6;    // after the hold, still at that edge and moved this far from where it
+                           // attached: drop the attribute for ONE frame and put it back. That is
+                           // how a reaction that runs once runs again, with nothing to reset
+  var NEAR_EDGES = ['top', 'right', 'bottom', 'left'];
+  var _nearOn = false, _nearLayers = null;
+  var _nearX = -1e4, _nearY = -1e4, _nearTick = 0;
+  function nearSchedule() {
+    if (!_nearTick) _nearTick = requestAnimationFrame(nearFrame);   // one pass a frame, whatever
+  }                                                                 // rate the pointer reports at
+  // One edge of one layer. It answers whether it wants ANOTHER frame, and there are two cases where
+  // it does: the hold is still running, so something has to come back and end it even if the
+  // pointer never reports again, and the attribute has just been dropped for a retrigger and has to
+  // go back on next frame
+  function nearEdge(L, edge, want, now) {
+    var s = L.st[edge] || (L.st[edge] = { on: false, t: 0, x: 0, y: 0 });
+    if (s.on && now - s.t < NEAR_HOLD_MS) return true;   // held: the pointer's whereabouts do not
+    if (!want) {                                         // matter again until the hold is over
+      if (s.on) { s.on = false; L.el.removeAttribute('data-near-' + edge); }
+      return false;
+    }
+    if (!s.on) {
+      s.on = true; s.t = now; s.x = _nearX; s.y = _nearY;
+      L.el.setAttribute('data-near-' + edge, '');
+      return true;
+    }
+    var dx = _nearX - s.x, dy = _nearY - s.y;
+    if (dx * dx + dy * dy < NEAR_MOVE_PX * NEAR_MOVE_PX) return false;
+    s.on = false; L.el.removeAttribute('data-near-' + edge);
+    return true;
+  }
+  function nearFrame() {
+    _nearTick = 0;
+    var themed = !!document.body.getAttribute('data-theme');
+    var i, j, again = false, now = Date.now();
+    // MEASURED EVERY FRAME, AND A CACHE HERE WAS A BUG RATHER THAN A SAVING. These boxes are the
+    // wrap's, and off the usage tab the wrap is as tall as its content: a fifth agent wraps the
+    // crew to a second row, a round plays out, and the layer is a different height with no resize
+    // and no scroll to say so. A cache invalidated on those two signals and on a tab change still
+    // answered 115px below the card, so the leaves rustled for a pointer that was nowhere near
+    // them. Four rect reads on the frames where the pointer moved is not a cost worth that.
+    for (i = 0; i < _nearLayers.length; i++) {
+      var L = _nearLayers[i], r = L.el.getBoundingClientRect();
+      // A HIDDEN LAYER HAS A 0x0 RECT and every edge of that is near everything: the landscape is
+      // display:none on four of the five screens, so this is the ordinary case rather than a guard
+      var live = themed && r.width > 0 && r.height > 0;
+      // distance from each edge in NEAR_EDGES order, negative once the pointer is outside it
+      var d = [_nearY - r.top, r.right - _nearX, r.bottom - _nearY, _nearX - r.left];
+      var inBox = d[0] > -NEAR_PX && d[1] > -NEAR_PX && d[2] > -NEAR_PX && d[3] > -NEAR_PX;
+      for (j = 0; j < 4; j++) {
+        if (nearEdge(L, NEAR_EDGES[j], live && inBox && d[j] <= NEAR_PX, now)) again = true;
+      }
+    }
+    if (again) nearSchedule();
+  }
+  // Installed once, from boot and from the first theme that lands after it, and NOT AT ALL under
+  // reduced motion: a reader who asked for stopped motion is not asking for a pointer to start
+  // any. Nor on the free theme, which has no rule that could read this -- a theme bought later
+  // comes through applyTheme and installs it then
+  function nearInstall() {
+    if (_nearOn || _reduceMotion) return;
+    if (!document.body.getAttribute('data-theme')) return;
+    var ls = document.querySelectorAll('.th-l');
+    if (!ls.length) return;
+    _nearLayers = [];
+    for (var i = 0; i < ls.length; i++) _nearLayers.push({ el: ls[i], st: {} });
+    _nearOn = true;
+    document.addEventListener('pointermove', function (e) {
+      _nearX = e.clientX; _nearY = e.clientY; nearSchedule();
+    }, { passive: true });
+    // A POINTER THAT LEAVES THE PANEL STOPS REPORTING, so without this the last attribute it put up
+    // stays up. Nothing is drawn by then, since a reaction runs once and is over, but a theme is
+    // entitled to read these as where the pointer IS and not where it was last seen
+    document.addEventListener('pointerleave', function () {
+      _nearX = -1e4; _nearY = -1e4; nearSchedule();
+    }, { passive: true });
   }
 
   // --- the one figure a list row may carry, on the right of the row.
@@ -3449,6 +3559,9 @@
     // it has to be settled BEFORE the first push: without this a reader on a light editor wearing
     // a dark theme gets an unlifted crab until something else changes
     inkDark();
+    // ...and the same goes for the pointer table: the attribute is already on the body, so a
+    // reader who is wearing a theme has it from the first move rather than from the first push
+    nearInstall();
     switchTab((st0 && st0.tab) || 'usage');
     vscode.postMessage({ type: 'ready' });
   }

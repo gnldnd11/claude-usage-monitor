@@ -280,6 +280,44 @@ one box per phase: forest's bush is three edges x three bands x two depth groups
 corners and two front pieces, with two spare. `themes/forest/meta.js`, section 3b, is the whole of
 why, including why the bands are split into two depth groups and not left as three.
 
+### The other thing the shell hands you: which edge the pointer is at
+
+While a theme is worn, the shell watches the pointer and puts up to four **value-less attributes**
+on each `.th-l`, measured against **that layer's own rect** (`webview.js`, `nearInstall`):
+
+```
+data-near-top  data-near-right  data-near-bottom  data-near-left
+```
+
+```
+36px    how close the pointer has to be to an edge. At a 250px panel the middle 178px is quiet
+1500ms  the least time an attribute stays up once it is there
+6px     after that, still at the edge and moved this far: it drops for ONE frame and comes back,
+        which is how a one-shot reaction runs again with nothing to reset
+```
+
+**Your reaction has to be back at the identity inside 1400ms.** That is the whole contract: the
+attribute may leave at any moment once the hold is up, and a reaction still mid-travel would snap.
+Write both `0%` and `100%` as the identity.
+
+**Do not read it with `~=`.** One `data-near="top left"` is the tempting shape and the selector
+`[data-near~="top"]` is refused: the register splits a selector on `/[\s>+~]+/` to work out what
+each compound is about, and that attribute selector comes apart at the tilde. Four booleans cannot
+be split.
+
+Two more things hold:
+
+- the layer is `pointer-events:none` and **stays that way.** Turning it off hands the frame the
+  header row, which is 40px of full-width click target over a button. That is why the shell reads
+  the pointer and a theme reads an attribute
+- **nothing is installed under `prefers-reduced-motion`**, nor on the free theme. A reader who
+  asked for stopped motion is not asking for a pointer to start any
+
+`themes/forest/meta.js` section 3c is the worked example, including why the reaction goes on a
+`::before` rather than on the piece: a second entry on the piece's own `animation` list wins the
+transform while it runs and hands it back when it ends, so the art snaps twice, once in and once
+out.
+
 **Three of the four layers are drawn on every tab** while a theme is worn, and the landscape is
 drawn on the Usage tab only (`styles.js`). The frame is masked to the card's padding ring, the scene
 sits behind the card's content and the specks are masked to that same ring, so none of the three can
