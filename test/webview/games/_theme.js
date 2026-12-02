@@ -86,7 +86,9 @@ module.exports = {
     // Empty is the property that matters and it is still the same one: not one of these boxes
     // carries a byte of content, so a reader on no theme renders nothing for any of them. The
     // COUNTS are pinned because the markup is the shell's and a theme cannot add a piece it needs
-    const PIECES = { 'th-scene': 2, 'th-frame': 10, 'th-floor': 6, 'th-motes': 8 };
+    // (the frame went 10 -> 24 on 2026-12-02: a piece is one animation clock, so an edge that
+    // carries a wave along itself needs one box per phase. themes/forest/meta.js, 3b)
+    const PIECES = { 'th-scene': 2, 'th-frame': 24, 'th-floor': 6, 'th-motes': 8 };
     ok('and each one holds its own fixed number of empty pieces, with nothing in them',
       layers.every((e) => {
         const want = PIECES[e.getAttribute('class').split(/\s+/)[1]];

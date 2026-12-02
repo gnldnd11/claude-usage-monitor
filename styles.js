@@ -123,7 +123,7 @@ module.exports = `
   body.tab-usage .th-l{display:block;}
   /* ...and three of the four are on every other tab as well while a theme is worn. The switch is
      under the layer boxes, below, so that each box is declared before anything turns it on */
-  /* ...AND A FIXED NUMBER OF EMPTY CHILDREN IN EACH BOX (html.js: scene 2, frame 10, floor 6,
+  /* ...AND A FIXED NUMBER OF EMPTY CHILDREN IN EACH BOX (html.js: scene 2, frame 24, floor 6,
      motes 8). This one line is the whole of what the shell gives them: a theme that writes no rule
      for a child leaves it 0x0 and paints nothing, exactly as an unused layer does.
      WHY A CHILD AND NOT ONE MORE BACKGROUND LAYER. Two reasons, both measured on the first theme

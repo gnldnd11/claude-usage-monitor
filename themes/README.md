@@ -263,8 +263,9 @@ cannot rise past a frame at all.
 ### Each layer holds a fixed number of empty children
 
 `html.js` puts them there and `styles.js` gives them one line (`.th-l > i{position:absolute}`):
-**scene 2, frame 10, floor 6, motes 8.** A child a theme writes no rule for is 0x0 and paints
-nothing, so a theme that uses three of the frame's ten costs nothing for the other seven.
+**scene 2, frame 24, floor 6, motes 8.** A child a theme writes no rule for is 0x0 and paints
+nothing, so a theme that uses three of the frame's twenty-four costs nothing for the other
+twenty-one. Forest, which is the one that needed the higher count, uses twenty-two of them.
 
 Two reasons a piece is an element rather than one more background layer, both measured:
 
@@ -272,6 +273,12 @@ Two reasons a piece is an element rather than one more background layer, both me
   different speeds cannot live in the same element
 - a frame is nine-slice, and each piece needs its own tiling. A background layer can carry that,
   but the **position** of tiles of mixed sizes cannot be anchored to opposite edges at once
+
+**The frame went from 10 to 24 on 2026-12-02**, and the reason is the first of those two. Nine-slice
+is nine pieces, but a clock is per element, so an edge that has to carry a wave *along itself* needs
+one box per phase: forest's bush is three edges x three bands x two depth groups (eighteen), two
+corners and two front pieces, with two spare. `themes/forest/meta.js`, section 3b, is the whole of
+why, including why the bands are split into two depth groups and not left as three.
 
 **Three of the four layers are drawn on every tab** while a theme is worn, and the landscape is
 drawn on the Usage tab only (`styles.js`). The frame is masked to the card's padding ring, the scene

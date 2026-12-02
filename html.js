@@ -211,16 +211,19 @@ function renderHtml(vars) {
   <!-- THE PIECES EACH LAYER IS MADE OF, and the count is fixed here rather than per theme: the
        markup cannot be written by a theme (themes/README.md, section 1), so what the shell gives is
        a fixed number of empty boxes that paint nothing until a theme writes a rule for one
-       (styles.js, .th-l > i). The frame gets ten because nine-slice is nine pieces and one spare;
-       the scene, the floor and the motes got the counts the first two themes needed. A theme that
-       uses fewer leaves the rest 0x0.
+       (styles.js, .th-l > i). The frame gets twenty-four: nine-slice is nine pieces, but a piece is
+       also one animation clock, so an edge that has to carry a wave along itself needs one box per
+       phase. Forest's bush is three edges x three bands x two depth groups, which is eighteen, plus
+       two corners and two front pieces, which is twenty-two, and two spare (themes/forest/meta.js,
+       3b). The scene, the floor and the motes got the counts the first two themes needed. A theme
+       that uses fewer leaves the rest 0x0.
        THE THEME'S FRAME, and it is a child of the WRAP rather than of the card: it runs the full
        height of the panel and its two outer strips are wider than the card's own padding, so a
        frame boxed to the card could not reach the edge it is drawing. It sits OVER the card
        (styles.js, z-index 5) and what keeps it off the text is the mask, not the stacking order.
        Empty, like every layer here: what goes in it is a theme's CSS, and a theme that is not
        worn paints nothing at all. -->
-  <div class="th-l th-frame" aria-hidden="true">${pieces(10)}</div>
+  <div class="th-l th-frame" aria-hidden="true">${pieces(24)}</div>
   <div class="card">
   <!-- ...and the three that belong to the card. aria-hidden because there is nothing here to
        read: a theme adds no information to this panel, which is the property that lets it be sold
