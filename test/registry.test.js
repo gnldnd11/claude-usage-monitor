@@ -183,6 +183,34 @@ test('every sprite category the roster uses is one the appearance picker lists',
   }
 });
 
+// AND WHAT A ROSTER NOBODY HAS CHOSEN FOR IS DEALT FROM, which is a list in webview.js
+// (NPC_ORDER) and has to agree with two things in two other files. The fault it is here to stop is
+// the one that arrives the moment an appearance gets a price: the deal is NOT STORED anywhere -- an
+// agent is dealt a sprite afresh every time the roster draws -- so a priced drawing in this list is
+// a drawing worn, for free, by somebody with no record saying they bought it. The shop's refusal
+// (whyNotNpc) does not catch it either, because nothing was ever chosen and no message was sent.
+// 1.49.0 moved this list from eight human sheets to seven crabs and the spacewalk set it draws from
+// has two priced members, so the two lists cross for the first time here.
+test('what a fresh roster is dealt is drawings that exist and are not on the shop shelf', () => {
+  const view = fs.readFileSync(path.join(ROOT, 'webview.js'), 'utf8');
+  const shop = require(path.join(ROOT, 'shop.js'));
+  const npcs = require(path.join(ROOT, 'sprites.js')).buildNpcCatalog((n) => n, null);
+  const ord = view.match(/NPC_ORDER\s*=\s*\[([^\]]*)\]/);
+  assert.ok(ord, 'webview.js no longer builds NPC_ORDER as one array literal');
+  const dealt = [...ord[1].matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]);
+  assert.ok(dealt.length >= 4, 'found almost nothing in NPC_ORDER: this test stopped testing anything');
+  const priced = shop.CREW.map((c) => c.key);
+  assert.ok(priced.length >= 1, 'the shop sells no appearances: this test stopped testing anything');
+  for (const k of dealt) {
+    assert.ok(npcs[k], 'NPC_ORDER deals ' + k + ', which sprites.js does not draw');
+    assert.ok(priced.indexOf(k) < 0,
+      'NPC_ORDER deals ' + k + ' for nothing and the shop sells it: ' + priced.join());
+  }
+  // ...and no agent may be dealt the same sprite twice over, which is what buildSheetMap's
+  // collision-free walk is for and what a duplicate in this list would quietly undo
+  assert.equal(new Set(dealt).size, dealt.length, 'NPC_ORDER names one drawing twice: ' + dealt.join());
+});
+
 test('every panel the register names is a file that is published', () => {
   const ignore = fs.readFileSync(path.join(ROOT, '.vscodeignore'), 'utf8').split('\n').map((s) => s.trim());
   assert.ok(ignore.indexOf('games/**') < 0, 'games/** is excluded from the .vsix: the panels would 404');

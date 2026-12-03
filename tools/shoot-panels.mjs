@@ -446,9 +446,11 @@ export const SHOTS = {
       '.cr-card[data-agent="presenter"] .cr-gear', '.am-tab[data-cat="monster"]']
   },
   // ...and the third tab, which is a MEASURING shot because the listing has no file for it. It is
-  // here because it is the only screen on which a locked cell can be seen at all: both of the ones
-  // that are sold are crabs (shop.js, lockedNpcs -> crab_machete, crab_snowboard), and the two
-  // pictures above are of the other two categories. Whether the listing should carry it is a
+  // here because it is the only screen on which a locked cell can be seen at all: every appearance
+  // that is sold is a crab (shop.js, lockedNpcs), and the two
+  // pictures above are of the other two categories. It is also the tab the picker now OPENS on,
+  // since 1.49.0 deals a fresh roster crabs (webview.js, NPC_ORDER and CAT_ORDER), which is why
+  // the two above press their tab rather than trusting the default. Whether the listing should carry it is a
   // decision about the listing, so this writes to tools/.measure and waits for one.
   'measure-appearance-crab': {
     file: 'measure-appearance-crab', tab: 'agents', live: true, measure: true, still: true, tall: true,

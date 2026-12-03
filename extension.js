@@ -1713,8 +1713,8 @@ class UsageViewProvider {
       // WHICH APPEARANCE AN AGENT WEARS. A preference again, beside the nicknames, and the same two
       // rules the three above keep: the HOST refuses, so an appearance nobody bought cannot be worn
       // however the press was made, and the data push is what says what is locked (shop.js,
-      // whyNotNpc and npcLocked). Forty-eight of the fifty are free and `whyNotNpc` says yes to every
-      // one of them, so this is in the way of exactly two keys
+      // whyNotNpc and npcLocked). Forty-six of the fifty are free and `whyNotNpc` says yes to every
+      // one of them, so this is in the way of exactly four keys
       else if (m.type === 'setAppearance' && m.name) {
         const why = m.appearance ? shop.whyNotNpc(shopHandler.owned(), m.appearance) : null;
         if (why) logLine('[crew] ' + m.name + ' <- ' + m.appearance + ': ' + why);
@@ -2143,14 +2143,14 @@ function activate(context) {
     onError: (e) => logLine('credits: ledger write failed: ' + (e && e.message))
   });
   startCreditSweep(); // full backfill on first run, catch-up otherwise
-  // ...AND WHAT WAS FREE YESTERDAY IS HANDED OVER RATHER THAN TAKEN BACK. Two of the agents'
-  // appearances went on the shop's price list in 1.48.0 and were free before it, so anybody already
+  // ...AND WHAT WAS FREE YESTERDAY IS HANDED OVER RATHER THAN TAKEN BACK. Four of the agents'
+  // appearances are on the shop's price list and each was free before it, so anybody already
   // wearing one is given it for nothing: no credit is minted and none is charged (shop.js, `grant`).
   //
   // HERE AND NOT EARLIER because it writes through the ledger store, which is the line above. It is
   // safe to run at every activation and usually writes nothing at all: a key already in the record
   // is not granted again, so the write happens on one activation per machine (shop.js, `adopt`).
-  // What it is handed is whatever the reader is wearing, which is mostly the forty free ones, and
+  // What it is handed is whatever the reader is wearing, which is mostly the free ones, and
   // `grant` keeps only the keys the catalog has a priced row for
   try { shopHandler.adopt(Object.keys(agentAppearance).map((n) => agentAppearance[n])); }
   catch (e) { logLine('shop: the free appearances could not be handed over: ' + (e && e.message)); }

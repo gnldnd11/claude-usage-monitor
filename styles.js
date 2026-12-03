@@ -982,7 +982,7 @@ module.exports = `
   .am-npc:hover{border-color:var(--muted);}
   .am-npc.on{border-color:#e8895a;background:rgba(232,137,90,.18);}
   .am-npc .cr-sprite{image-rendering:pixelated;}
-  /* AN APPEARANCE THAT HAS NOT BEEN BOUGHT. Two of the fifty are on the shop's shelf and the
+  /* AN APPEARANCE THAT HAS NOT BEEN BOUGHT. Four of the fifty are on the shop's shelf and the
      rest are free (shop.js), and the cell for one of the two is drawn AT FULL STRENGTH and is not
      hidden. Both halves of that were measured and neither is a taste:
        FADING IT LOSES ONE OF THEM OUTRIGHT. The snowboarding crab is a white bobble hat over a

@@ -94,8 +94,33 @@
     if (walking) { var wf = m.walkFrames || 6; return { row: (m.walkRow != null ? m.walkRow : 1), col: Math.floor(t / (1000 / 7)) % wf }; }
     var iff = m.idleFrames || 1; return { row: m.idleRow || 0, col: (m.idleCol || 0) + (Math.floor(t / (1000 / 3)) % iff) };
   }
-  // distinct-first order so unique agents look as different as possible (near-dupe pairs last)
-  var NPC_ORDER = ['chef', 'farmer', 'fisherman', 'lumberjack', 'miner', 'bartender', 'bartender2', 'farmer2'];
+  // WHAT A ROSTER NOBODY HAS CHOSEN FOR IS DEALT FROM, and it is the crabs now (1.49.0). It used
+  // to be eight of the human sheets, picked for being as unlike one another as possible, and the
+  // reason that was the best answer at the time is that the crabs did not exist yet: the roster
+  // dealt from the only set it had. The set it has now is SIX RECOLOURS OF ONE DRAWING plus the
+  // mascot's own body (sprites.js), which is a better deal for exactly the reason the old one was
+  // picked -- six plain colours of one silhouette are told apart at a glance at 40px, where eight
+  // different silhouettes at 40px are eight small brown people.
+  //
+  // THE ORDER IS THE COLOUR WHEEL and the owner gave it: red, the mascot's own orange-brown body,
+  // yellow, green, blue, navy, purple. `crab_float` is the second of the seven because that is
+  // where its hue falls (measured: float 11 degrees, red 351, yellow 41) and because it is the one
+  // crab in here that is the product's own.
+  //
+  // NEITHER PATTERNED ONE IS IN THE DEAL. The nebula and the gradient are on the shop's third
+  // shelf (shop.js, CREW), and a drawing with a price on it may not be dealt out for nothing: the
+  // deal is not stored anywhere, so an agent wearing one by default would be wearing it without
+  // the record that says it was bought. test/registry.test.js holds this list to that.
+  //
+  // THE HUMANS AND THE MONSTERS ARE NOT GONE, which is the other half of this change: all 50
+  // appearances are still in the picker and any of them can still be put on any agent. What
+  // changed is only what a reader who has chosen nothing is handed.
+  //
+  // AND A READER'S OWN CHOICE IS NOT TOUCHED BY THIS. buildSheetMap pins the stored overrides
+  // first (extension.js, agentAppearanceV1) and deals only to the agents left over, so an agent
+  // somebody picked a sprite for keeps it across this change. An agent nobody picked for was
+  // never promised a particular sprite: it is dealt from this list every time the panel draws.
+  var NPC_ORDER = ['crab_astro_red', 'crab_float', 'crab_astro_yellow', 'crab_astro_green', 'crab_astro_blue', 'crab_astro_navy', 'crab_astro_purple'];
   var SHEET_MAP = {};                // agentName -> npc key (built from the full roster, collision-free)
   function buildSheetMap(agents) {
     if (!NPC_KEYS.length) return;
@@ -129,6 +154,27 @@
   // The slots that hold it keep their line open from the stylesheet rather than from a filler
   // string, so a crew with some roles set and some not still lines up (styles.js).
   function displayRole(name) { var rr = (lastData && lastData.roles) || {}; return rr[name] || ''; }
+  // ...AND WHAT THE LINE UNDER THE TITLE SAYS, which is not the same question and was answered as
+  // though it were. Emptying it on a nicknamed agent took away the only place its REAL NAME was
+  // written: a card reading `Quea` with nothing under it no longer says which subagent that is,
+  // and the owner said so the day it shipped.
+  //
+  // THE RULE IS THAT THE LINE NEVER REPEATS THE TITLE, which is the one fault the empty string was
+  // there to fix, and it holds in all three cases rather than in one of them:
+  //
+  //   no nickname, no role   the title IS the name, so there is nothing left to add: empty
+  //   a nickname, no role    the title is the nickname, so the line is the agent's own name
+  //   a role                 the role, whatever the title is. It is what the reader wrote
+  //
+  // `displayName` is the title in every place that draws this, so comparing against it is the
+  // whole test and no caller has to know which of the three it is looking at.
+  // THE CREW CARD DOES NOT CALL THIS, and that is not an oversight: it prints the original name on
+  // a line of its own already (`pf-orig`), so the name here would be the card's second copy of it.
+  function roleLine(name) {
+    var role = displayRole(name);
+    if (role) return role;
+    return displayName(name) !== name ? name : '';
+  }
 
   function firstSentence(d) {
     if (!d) return '';
@@ -162,8 +208,10 @@
       var a = vis[i];
       var sheet = agentSheet(a.name);
       var inner = sheet ? '<span class="cr-sprite" style="' + cropStyle(sheet.meta, sheet.meta.idleRow || 0, sheet.meta.idleCol || 0, ROSTER_T) + '"></span>' : '';
-      var nick = displayName(a.name), role = displayRole(a.name);
-      // built-ins have no custom role to set, so the slot names what they are instead
+      var nick = displayName(a.name), role = roleLine(a.name);
+      // built-ins have no custom role to set, so the slot names what they are instead. AFTER
+      // roleLine and not before it: a built-in with a nickname on it has the same problem every
+      // other nicknamed agent has, and `built-in` does not say which one it is
       if (!role && a.builtin) role = 'built-in';
       // TWO BUTTONS IN A WRAPPER, the same shape as a games list row (.gm-row / .gm-open /
       // .gm-fav): the card picks the agent and the gear opens its settings, and a button cannot be
@@ -479,7 +527,7 @@
     var root = document.createElement('div'); root.className = 'walker'; root.style.opacity = '0';
     var sp = document.createElement('div'); sp.className = 'wk-sprite';
     var m = sheet.meta; sp.style.cssText = cropStyle(m, m.idleRow || 0, m.idleCol || 0, ROOM_T);
-    var roleTag = document.createElement('div'); roleTag.className = 'wk-role'; roleTag.textContent = shortName(displayRole(name)); // job above
+    var roleTag = document.createElement('div'); roleTag.className = 'wk-role'; roleTag.textContent = shortName(roleLine(name)); // job above, or the agent's own name under a nickname
     var nameTag = document.createElement('div'); nameTag.className = 'wk-name'; nameTag.textContent = shortName(displayName(name)); // name below
     var dots = document.createElement('div'); dots.className = 'wk-dots'; dots.innerHTML = '<i></i><i></i><i></i>'; // working "typing" bubble
     root.appendChild(roleTag); root.appendChild(sp); root.appendChild(nameTag); root.appendChild(dots); stage.appendChild(root);
@@ -527,7 +575,7 @@
     for (var j = 0; j < present.length; j++) {
       var st = present[j], name = st.agent;
       var wk = ensureWalker(st.key, name, stage); if (!wk || wk.leaving) continue;
-      if (wk.roleTag) wk.roleTag.textContent = shortName(displayRole(name)); // reflect live edits
+      if (wk.roleTag) wk.roleTag.textContent = shortName(roleLine(name)); // reflect live edits
       if (wk.nameTag) wk.nameTag.textContent = shortName(displayName(name));
       wk.root.classList.toggle('stuck', st.state === 'stuck');
       wk.root.classList.toggle('done', st.state === 'done'); // stops the typing bob + dots
@@ -2124,7 +2172,7 @@
       + pic + '<span class="sh-tag">own</span></span>';
   }
   // The row: the same heading the scenes have, and no empty cells, for the second shelf's reason.
-  // This shelf is as long as the price list, and the forty free appearances are not on it
+  // This shelf is as long as the price list, and the free appearances are not on it
   function shopCrewHtml() {
     var c = sh.st && sh.st.crew;
     if (!c || !c.opts || !c.opts.length) return '';
@@ -3341,8 +3389,13 @@
   // the package that no reader could put on an agent, with no error anywhere to say so. The filter
   // below already drops a category that holds nothing, so a name listed here before its drawings
   // exist costs nothing, and a drawing added without its name here is invisible.
+  //
+  // CRAB IS FIRST AS OF 1.49.0 and the order is what decides which tab OPENS: the picker opens on
+  // the category the agent is already wearing, and falls back to the first one listed. A roster
+  // nobody has chosen for is dealt crabs now (NPC_ORDER above), so for most readers both of those
+  // answers are the same tab; putting crab first is what makes the fallback agree with the deal.
   var CAT_LABEL = { human: 'Human', monster: 'Monster', animal: 'Animal', crab: 'Crab' };
-  var CAT_ORDER = ['human', 'monster', 'animal', 'crab'];
+  var CAT_ORDER = ['crab', 'human', 'monster', 'animal'];
   var amCat = null; // active appearance-picker tab
   function buildAppearancePicker(name) {
     var wrap = el('amAppear'); if (!wrap) return;
@@ -3353,7 +3406,7 @@
     var curCat = null; for (var cc = 0; cc < present.length; cc++) { if (byCat[present[cc]].indexOf(cur) >= 0) curCat = present[cc]; }
     if (present.indexOf(amCat) < 0) amCat = curCat || present[0];
     var tabs = present.map(function (c) { return '<button class="am-tab' + (c === amCat ? ' on' : '') + '" data-cat="' + c + '">' + CAT_LABEL[c] + ' ' + byCat[c].length + '</button>'; }).join('');
-    // TWO OF THE FIFTY ARE SOLD, and which two is the HOST's answer (shop.js, lockedNpcs): this
+    // FOUR OF THE FIFTY ARE SOLD, and which four is the HOST's answer (shop.js, lockedNpcs): this
     // asks whether a key is on that list and works nothing out.
     //
     // A LOCKED CELL IS DRAWN AT FULL STRENGTH AND IS NOT HIDDEN, and both halves were measured
@@ -3378,7 +3431,16 @@
     amAgent = name;
     var t = el('amTitle'); if (t) t.textContent = name;
     var nn = (lastData && lastData.nicknames || {})[name] || ''; if (el('amNick')) el('amNick').value = nn;
-    var rr = (lastData && lastData.roles || {})[name] || ''; if (el('amRole')) el('amRole').value = rr;
+    var rr = (lastData && lastData.roles || {})[name] || '';
+    if (el('amRole')) {
+      el('amRole').value = rr;
+      // THE PLACEHOLDER IS THE AGENT'S OWN NAME and not the word `Role`, because a placeholder's
+      // job is to say what the field falls back to and `Role` said what the field is, which the
+      // label beside it already says. Emptying this box puts the agent's name back on the line
+      // under its nickname (roleLine), so the box shows that name while it is empty. It is set
+      // here rather than in the markup for the obvious reason: it is a different word per agent
+      el('amRole').setAttribute('placeholder', name);
+    }
     var agDef = ((lastData && lastData.agents) || []).filter(function (a) { return a.name === name; })[0];
     var isBuiltin = !!(agDef && agDef.builtin);
     if (el('amModel')) {

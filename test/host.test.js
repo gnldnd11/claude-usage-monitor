@@ -1312,9 +1312,9 @@ test('shop: a purchase that loses the merge is neither taken nor paid for', () =
   assert.equal(stored.spent, other.spent + priceOf('float'), 'the second purchase was not charged for');
 });
 
-// WHAT WAS FREE YESTERDAY IS HANDED OVER, NOT TAKEN BACK. The two appearances on the third shelf
-// shipped free in 1.45.0, so a reader already wearing one is given it for nothing when the price
-// arrives. The handler on its own again, because what is being checked is the WRITE: that it goes
+// WHAT WAS FREE YESTERDAY IS HANDED OVER, NOT TAKEN BACK. Every appearance on the third shelf
+// shipped free at least one release before it was priced, so a reader already wearing one is given
+// it for nothing when the price arrives. The handler on its own again, because what is being checked is the WRITE: that it goes
 // in once, that running it again does nothing at all, and that it mints no credit in either
 // direction.
 test('shop: an appearance that was free is handed over once, for nothing, however often it is run', () => {
@@ -1325,7 +1325,7 @@ test('shop: an appearance that was free is handed over once, for nothing, howeve
     record: (net, extra) => { writes++; nets.push(net); stored = shop.merge(stored, extra.shop); return { shop: stored }; },
     storedShop: () => stored, push() {}, log() {}
   });
-  // what the reader is wearing: one of the two that are now sold, and two of the forty that are not
+  // what the reader is wearing: one of the ones that are now sold, and two that are not
   assert.equal(h.adopt([sold[0], 'miner', 'witch']), true, 'nothing was handed over');
   assert.equal(writes, 1, 'the handover was not one write');
   assert.deepEqual(nets, [0], 'the bank was handed something by a handover');
@@ -1342,8 +1342,9 @@ test('shop: an appearance that was free is handed over once, for nothing, howeve
   // ...and it is the record that answers afterwards, so the thing handed over can be used
   assert.equal(shop.whyNotNpc(h.owned(), sold[0]), null, 'what was handed over cannot be worn');
   assert.equal(shop.whyNotNpc(h.owned(), sold[1]), 'that has not been bought',
-    'the one they were NOT wearing was handed over too');
-  assert.deepEqual(shop.lockedNpcs(h.owned()), [sold[1]]);
+    'one they were NOT wearing was handed over too');
+  // ...and everything else on the shelf is still locked, however long that shelf is
+  assert.deepEqual(shop.lockedNpcs(h.owned()), sold.slice(1));
   // A HANDOVER IS NOT A PURCHASE, which is what keeps the one-direction promise honest: the balance
   // is exactly what it was
   // (=== rather than assert.equal, which is strict here and tells -0 from 0: netOf is -spent)

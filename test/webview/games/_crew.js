@@ -15,13 +15,16 @@ const { makeEvent } = require('../minidom.js');
 
 module.exports = {
   id: 'crew',
-  // `crew-locked` is the appearance picker and only about the two drawings the shop sells (1.48.0):
+  // `crew-locked` is the appearance picker and only about the drawings the shop sells (1.48.0):
   // that the cell for an unbought one is drawn, is drawn at full strength, carries a mark, and
   // cannot be chosen. Its own mode because it needs a push that says what is locked
-  // `crew-roles` is the empty role slot (1.48.1). A role nobody set used to fall back to the
-  // agent's own name, so every card on a fresh install printed the same word twice, once as the
-  // name and again under it in the role colour. Its own mode because it needs a roster where some
-  // roles are set and some are not, which is the state the grid has to stay square in
+  // `crew-roles` is THE LINE UNDER THE TITLE, in all three of its states (1.49.0). It began as the
+  // empty role slot: a role nobody set used to fall back to the agent's own name, so every card on
+  // a fresh install printed the same word twice. Emptying it then took the agent's name off every
+  // NICKNAMED card, which is the opposite fault and was reported the day it shipped, so the rule
+  // under test is now "this line never repeats the title" and the three cases are pinned together.
+  // Its own mode because it needs a roster where some roles are set and some are not, which is the
+  // state the grid has to stay square in
   modes: ['crew-keys', 'crew-locked', 'crew-roles'],
   state: { 'crew-keys': { tab: 'agents' }, 'crew-locked': { tab: 'agents' }, 'crew-roles': { tab: 'agents' } },
 
@@ -198,6 +201,52 @@ module.exports = {
       ok('every slot is still on the page, so the row cannot go ragged',
         cards().every((c) => !!c.querySelector('.cr-role')));
 
+      // 3b. A NICKNAME WITH NO ROLE, which is the case emptying the slot broke on the day it
+      //     shipped. The card's TITLE is then the nickname, so the agent's own name is written
+      //     nowhere on it and the reader cannot tell which subagent they are looking at. The rule
+      //     is that this line never REPEATS the title, which is what the empty string was for, and
+      //     saying the name under a nickname does not repeat anything.
+      roles = { 'code-reviewer': 'Review' };
+      nicks = { 'test-runner': 'Quea' };
+      pushRoster();
+      ok('a nicknamed agent is titled by its nickname',
+        card('test-runner').querySelector('.cr-name').textContent === 'Quea',
+        card('test-runner').querySelector('.cr-name').textContent);
+      ok('and the line under it is the agent’s own name, so which one it is still reads',
+        roleEl('test-runner').textContent === 'test-runner', '"' + roleEl('test-runner').textContent + '"');
+      ok('the two are not the same word, which is the fault that emptied this line',
+        countIn(card('test-runner').textContent, 'test-runner') === 1
+        && countIn(card('test-runner').textContent, 'Quea') === 1,
+        card('test-runner').textContent);
+      ok('an agent with neither is still silent, so a fresh install is unchanged',
+        roleEl('designer').textContent === '', '"' + roleEl('designer').textContent + '"');
+      ok('and a role still wins over the name wherever one is set',
+        roleEl('code-reviewer').textContent === 'Review', roleEl('code-reviewer').textContent);
+      // ...and with BOTH, the role is what was written and the name gives way to it. There is one
+      // line and the reader's own word has it
+      roles = { 'code-reviewer': 'Review', 'test-runner': 'QA' };
+      pushRoster();
+      ok('a nickname and a role together print the role and not the name',
+        roleEl('test-runner').textContent === 'QA'
+        && countIn(card('test-runner').textContent, 'test-runner') === 0,
+        card('test-runner').textContent);
+
+      // 3c. AND THE BOX THAT CLEARS IT SAYS WHAT CLEARING IT GIVES BACK. The placeholder used to
+      //     read `Role`, which is what the label beside it already says; a placeholder's job is to
+      //     show the value the field falls back to, and here that is the agent's own name
+      press(pick('test-runner'));
+      press(gear('test-runner'));
+      ok('the settings sheet opened, or the rest of this proves nothing', !$('agentModal').hidden);
+      ok('the role box holds the role that was set', $('amRole').value === 'QA', $('amRole').value);
+      ok('and its placeholder is the agent’s own name rather than the word Role',
+        attr($('amRole'), 'placeholder') === 'test-runner', attr($('amRole'), 'placeholder'));
+      $('amClose').click(); advance(10);
+      ok('the sheet closed again', $('agentModal').hidden);
+      // back to one role set and one not, which is what the two steps below are written against
+      roles = { 'code-reviewer': 'Review', 'test-runner': 'QA' };
+      nicks = {};
+      pushRoster();
+
       // 4. the hover card, which is the same two strings on a bigger plate
       hover(card('designer'));
       ok('the crew card opened, or the rest of this proves nothing', !!prof());
@@ -226,6 +275,26 @@ module.exports = {
       advance(30);
       const tags = doc.querySelectorAll('#wsStage .walker .wk-role').map((t) => t.textContent);
       ok('a walker that does have a role still wears it', tags.indexOf('Review') >= 0, tags.join('|'));
+
+      // 6. THE SAME THREE CASES ON THE OTHER TWO SURFACES, and the crew card is the one that
+      //    differs on purpose: it prints the original name on a line of its OWN (`pf-orig`), so
+      //    putting the name in its role line too would be the card's second copy of it. That is
+      //    why the hover card reads displayRole and the other two read roleLine.
+      roles = {};
+      nicks = { designer: 'Quea' };
+      activity = { instances: [{ key: 'toolu_r3', agent: 'designer', state: 'active', since: Date.now() - 5000, desc: 'draw it' }], stats: {} };
+      pushRoster();
+      advance(30);
+      hover(card('designer'));
+      ok('the crew card of a nicknamed agent leaves its role line empty',
+        !!prof() && prof().querySelector('.pf-role').textContent === '',
+        prof() && '"' + prof().querySelector('.pf-role').textContent + '"');
+      ok('because the name is already on the line under it, exactly once',
+        countIn(prof().textContent, 'designer') === 1 && /designer/.test(prof().querySelector('.pf-orig').textContent),
+        prof().textContent);
+      const rtags = doc.querySelectorAll('#wsStage .walker .wk-role').map((t) => t.textContent);
+      ok('and the room’s overhead tag carries the agent’s own name, since the one below it is the nickname',
+        rtags.indexOf('designer') >= 0, rtags.join('|'));
 
       ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
       return;

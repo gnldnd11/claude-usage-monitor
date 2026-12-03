@@ -119,6 +119,14 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   //
   // No walk cycle of their own, so the walk row IS the idle row, like the four above: a crab that
   // drifts keeps drifting while it crosses the room. (2026-12-03)
+  //
+  // SIX OF THE EIGHT ARE WHAT A FRESH ROSTER IS DEALT, and the order below is the order they are
+  // dealt in (webview.js, NPC_ORDER, which reads red, float, yellow, green, blue, navy, purple:
+  // the mascot's own brown body sits second because that is where its hue falls). The NEBULA and
+  // the GRADIENT are not in the deal and are on the shop's third shelf instead (shop.js, CREW),
+  // which is why they are LAST here: the list is read as six plain colours and then the two that
+  // are not. Nothing in this file knows about the price -- that is shop.js's -- and the two lists
+  // are compared by test/registry.test.js so a priced drawing cannot be dealt out for nothing.
   ['red', 'yellow', 'green', 'blue', 'navy', 'purple', 'cosmic', 'rainbow'].forEach((c) => {
     npcs['crab_astro_' + c] = D({ u: su('npc-crab-astro-' + c + '.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
   });

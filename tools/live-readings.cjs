@@ -211,11 +211,38 @@ const REQUIRED = [
   }
 ];
 
+// THE PRIVACY LINE, CHECKED RATHER THAN TRUSTED, and it belongs to the AGENTS TAB rather than to
+// the room: it is declared here, on its own, because both of the lists below carry it.
+//
+// Of the strings on that tab only three are written by the reader. The nickname and the role are
+// never read (READING_KEYS), and the third is the task description typed at a subagent, which the
+// panel prints in exactly two places: the collapsed crew strip and the Waiting block. The strip is
+// not drawn while the crew is expanded, which every shot here leaves it; the Waiting block is not
+// foldable by design (html.js) and sits at the bottom of the tab.
+//
+// IT WAS ON THE ROOM'S LIST ALONE UNTIL 2026-12-04 and the reasoning for that was that the Waiting
+// block would print over the room. It would, and it also prints UNDER THE APPEARANCE SHEET, which
+// is a modal over the tab and not a page of its own: the sheet is as tall as its own catalog, so a
+// short tab leaves the block showing below it. A reshoot of the monster tab taken with a run
+// waiting came out with a subagent's name and the Korean sentence it had been given legible under
+// the sheet, and that picture is the market listing. It was caught by eye and not by this file,
+// which is the whole argument for moving the check up here.
+//
+// So: a stuck run is not a thinner picture, it is a picture with someone's work in it.
+const NO_TASK_TEXT = {
+  key: 'agentActivity.stuck', what: 'a tab with nobody\'s task text in it',
+  from: 'the transcript (extension.js, computeAgentActivity -> state "stuck")',
+  ok: (d) => !((d.agentActivity || {}).instances || []).some((s) => s && s.state === 'stuck'),
+  why: 'a run is waiting on a result, and the Waiting block prints the task text that was typed'
+    + ' at it. It is drawn under the appearance sheet as well as beside the room.'
+    + ' Clear the row in the panel, or shoot once it has dropped off.'
+};
+
 // ...AND WHAT THE AGENTS TAB NEEDS, which is a different list and not a longer one. The appearance
 // picker shows no percentage, no token count and no balance: it is a sheet over the roster, and
 // requiring the usage endpoint for a picture of a sprite grid would mean a reader whose endpoint is
 // quiet could not reshoot a picture that has nothing to do with it. What it does need is the two
-// things that WOULD go silently missing.
+// things that WOULD go silently missing, and the line above.
 const REQUIRED_AGENTS = [
   {
     key: 'agents', what: 'the agent this sheet is for',
@@ -228,14 +255,15 @@ const REQUIRED_AGENTS = [
   {
     key: 'shop.npcLocked', what: 'which appearances are sold rather than free',
     from: 'the push the host composes (shop.js, push -> lockedNpcs)',
-    // THE READING THAT WOULD HAVE BEEN LOST IN SILENCE. Two of the forty-two are on the shop's
-    // shelf and the picker marks them with a price tag; the webview asks the HOST which two and
+    // THE READING THAT WOULD HAVE BEEN LOST IN SILENCE. Four of the fifty are on the shop's
+    // shelf and the picker marks them with a price tag; the webview asks the HOST which ones and
     // works nothing out (webview.js, npcLocked). A push with no such list locks nothing and looks
     // exactly like a push that says nothing is locked, so a picture taken from one would quietly
-    // advertise two drawings as free. It was missing from this harness's own push until 2026-12-03.
+    // advertise the sold drawings as free. It was missing from this harness's own push until 2026-12-03.
     ok: (d) => !!(d.shop && Array.isArray(d.shop.npcLocked)),
     why: 'the push carried no locked list, so every cell would draw as free whether it is or not.'
-  }
+  },
+  NO_TASK_TEXT
 ];
 
 // ...AND WHAT THE ROOM NEEDS. The room and the crew grid are a picture of the open folder's
@@ -252,19 +280,8 @@ const REQUIRED_ROOM = [
     why: 'fewer than four agents are visible, so the crew grid would not fill a row.'
       + ' Open a folder that has .claude/agents (--folder).'
   },
-  {
-    key: 'agentActivity.stuck', what: 'a room with nobody\'s task text in it',
-    from: 'the transcript (extension.js, computeAgentActivity -> state "stuck")',
-    // THE PRIVACY LINE, CHECKED RATHER THAN TRUSTED. Only two strings on this tab are written by
-    // the user: the nicknames, which are never read (READING_KEYS), and the task description typed
-    // at a subagent, which the panel prints in the Waiting block beside a stuck run and in the
-    // collapsed crew strip. The room shot keeps the crew expanded, so the strip is not drawn; the
-    // Waiting block is not foldable by design (html.js) and would print the text over the room.
-    // So: a stuck run is not a thinner picture, it is a picture with someone's work in it.
-    ok: (d) => !((d.agentActivity || {}).instances || []).some((s) => s && s.state === 'stuck'),
-    why: 'a run is waiting on a result, and the Waiting block prints the task text that was typed'
-      + ' at it. Clear the row in the panel, or shoot once it has dropped off.'
-  }
+  // ...and the privacy line, which is the same object the agents list carries (NO_TASK_TEXT above)
+  NO_TASK_TEXT
 ];
 
 const BY_SCREEN = { usage: REQUIRED, agents: REQUIRED_AGENTS, room: REQUIRED_ROOM };

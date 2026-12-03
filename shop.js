@@ -7,7 +7,7 @@
 // anything: it belongs to no scene and turns up on its own. It costs ten times as much because it
 // is twice the drawing, eight frames against four, and the ladder is read off frames (PRICES).
 //
-// Nothing that was free has a price put on it, and that rule has held through every addition: 48 of
+// Nothing that was free has a price put on it, and that rule has held through every addition: 46 of
 // the agents' 50 appearances stay free, the rooms stay free, every scene keeps the free drawing it
 // opened with, and the drawing shown WHILE the account is being used (mascot-coding.png) is free
 // and is a scene's fallback rather than a catalog row anybody has to buy.
@@ -19,10 +19,10 @@
 //            const b={};Object.keys(c).forEach(k=>b[c[k].cat]=(b[c[k].cat]||0)+1);
 //            console.log(Object.keys(c).length,b)"
 //
-// 50 today, 23 human, 15 monster and 12 crab (1.48.0 added eight recoloured spacewalk crabs, which
-// are free; sprites.js). Two of the crabs are the THIRD SHELF below and are the only appearances
-// with a price on them; they were
-// free for one release (1.45.0 to 1.47.0) and the readers who are already wearing one keep it for
+// 50 today, 23 human, 15 monster and 12 crab (1.48.0 added eight recoloured spacewalk crabs;
+// sprites.js). Four of the crabs are the THIRD SHELF below and are the only appearances
+// with a price on them; each of them was
+// free for at least one release and the readers who are already wearing one keep it for
 // nothing, which is the same promise the first sentence of this paragraph makes (see `grant`).
 //
 // The shelf has room for more and the rest of it is empty on purpose. What goes there has not been
@@ -254,18 +254,27 @@ const THEME_ID = 'theme';
 const THEME_NAME = 'Panel';
 const THEME_WHEN = 'Behind everything';
 
-// --- THE THIRD SHELF: two of the agents' appearances --------------------------------------------
+// --- THE THIRD SHELF: four of the agents' appearances -------------------------------------------
 //
 // Catalog rows of exactly the shape the first two shelves have, so the screen draws them with the
 // code it already has. What is written here is WHICH appearances are sold and what they are
 // CALLED; the price is counted off the sprite sheet (rungOf, above) and the drawing itself is
 // sprites.js's.
 //
-// ONLY THE TWO. There are 50 appearances and 48 of them are free and stay free, which is the rule
-// the header states: nothing that was free has a price put on it. These two are the exception and
-// the exception is paid for in `grant` rather than taken from anybody -- they shipped free in
-// 1.45.0, were unreachable in the picker until 1.47.0, and every reader already wearing one is
-// handed it for nothing.
+// ONLY THE FOUR. There are 50 appearances and 46 of them are free and stay free, which is the rule
+// the header states: nothing that was free has a price put on it. These four are the exception and
+// the exception is paid for in `grant` rather than taken from anybody -- the first two shipped free
+// in 1.45.0 and were unreachable in the picker until 1.47.0, the other two shipped free in 1.48.0,
+// and every reader already wearing one of the four is handed it for nothing.
+//
+// WHY THE SPACEWALKERS SPLIT TWO OFF FROM SIX. The eight recolours arrived together and the first
+// six are what a fresh roster is dealt from (webview.js, NPC_ORDER): six bodies in six plain
+// colours, which is a set a reader can tell their agents apart by at a glance. The NEBULA and the
+// GRADIENT are not plain colours and were never going to be dealt: next to the six they read as
+// the two somebody picked rather than the two that were handed out. So what makes them rare is
+// that they are not in the deal, and the price is what the shelf is for -- they are the bottom
+// rung (four frames, 1K) and the cheapest thing in this file, because the ladder is read off how
+// much was drawn and nothing else. Rarity is not a price here. It is "you have to go and get it".
 //
 // WHY A LIST HERE AND NOT A DISCOVERY like the themes'. A theme is a directory that exists in
 // order to be sold; an appearance is one of 50 drawings that exist in order to be worn, and which
@@ -277,7 +286,9 @@ const NPC_SLOT = 'npc';
 const NPC_PREFIX = NPC_SLOT + ':';
 const CREW = Object.freeze([
   { key: 'crab_machete', name: 'Machete crab' },
-  { key: 'crab_snowboard', name: 'Snowboard crab' }
+  { key: 'crab_snowboard', name: 'Snowboard crab' },
+  { key: 'crab_astro_rainbow', name: 'Rainbow crab' },
+  { key: 'crab_astro_cosmic', name: 'Cosmic crab' }
 ].map((c) => Object.freeze(Object.assign({}, c, {
   slot: NPC_PREFIX + c.key,
   price: rungOf((npcSheets[c.key] || {}).idleFrames)
@@ -890,15 +901,15 @@ function whyNotTheme(ownedSlots, id) {
 // --- AND WHETHER AN AGENT MAY WEAR AN APPEARANCE ------------------------------------------------
 //
 // The same discipline, and the shape of the answer is the one difference worth stating: there are
-// 50 appearances and only the two on the third shelf have a price, so the DEFAULT IS YES. A key
-// this file has no row for is one of the 48 free ones (or a key the roster does not have either,
+// 50 appearances and only the four on the third shelf have a price, so the DEFAULT IS YES. A key
+// this file has no row for is one of the 46 free ones (or a key the roster does not have either,
 // which the host refuses on its own grounds), and the only thing this function stands in the way of
 // is an unbought row of the shelf above.
 //
 // WHAT IS WORN IS NOT STORED HERE. This is asked by the host on the message that sets an agent's
 // appearance and again when the push is composed (`npcLocked`), so the screen is not what stops it
 function whyNotNpc(ownedSlots, key) {
-  if (kindOf(key) !== NPC_SLOT) return null;          // not on the price list: free, like 48 of them
+  if (kindOf(key) !== NPC_SLOT) return null;          // not on the price list: free, like 46 of them
   if (!heldIn(ownedSlots, key)) return 'that has not been bought';
   return null;
 }
@@ -954,8 +965,8 @@ function act(rec, op) {
 
 // --- WHAT WAS FREE YESTERDAY IS NOT TAKEN AWAY TODAY --------------------------------------------
 //
-// The two appearances on the third shelf shipped FREE in 1.45.0 and anybody could be wearing one
-// when this build arrives. The header's rule is that nothing free has a price put on it, and the
+// Every appearance on the third shelf shipped FREE at least one release before it was priced (two
+// in 1.45.0, two in 1.48.0) and anybody could be wearing one when this build arrives. The header's rule is that nothing free has a price put on it, and the
 // only way to put a price on these and still keep that rule is to hand them, for nothing, to the
 // readers who already have them.
 //
@@ -970,7 +981,7 @@ function act(rec, op) {
 //                         together and dropped together, as every other move here does
 //   IT GRANTS ONLY ROWS   a key with no catalog row is ignored rather than stored, the same rule
 //                         `clean` keeps. The caller hands it whatever the reader happens to be
-//                         wearing, which is mostly the 40 free appearances
+//                         wearing, which is mostly the 46 free appearances
 //
 // It returns the SAME OBJECT when there is nothing to grant, so the caller tests identity and does
 // not write (act()'s convention, and the forge's before it).
@@ -1063,7 +1074,7 @@ function view(rec) {
     // wears what is not this screen's question. So an owned cell has nothing to press and says so
     // by not being a button, exactly as a settled scene's cell does.
     // AND NO EMPTY CELLS, for the second shelf's reason: this shelf is as long as the list of
-    // things on the price list, and the 40 free appearances are not on it
+    // things on the price list, and the 46 free appearances are not on it
     crew: {
       name: CREW_NAME, when: CREW_WHEN,
       opts: CREW.map((c) => ({ key: c.key, name: c.name, price: c.price, owned: owns(st, c.key) }))
@@ -1081,7 +1092,7 @@ function view(rec) {
 // ...and `npcLocked`, which is the third shelf's one answer: the appearances the reader may NOT put
 // on an agent. It rides the push and not the shop's reply for the reason `slots` does -- the screen
 // that draws a lock is the Crew roster, on the Agents tab, and most readers never open the shop at
-// all. It is a list of what is REFUSED rather than of what is held, because the default is yes: 48
+// all. It is a list of what is REFUSED rather than of what is held, because the default is yes: 46
 // of the 50 are free and a picker that had to be told about each of those would be a push carrying
 // the whole roster
 function push(rec, pref) {
@@ -1168,8 +1179,8 @@ function createHandler(deps) {
   }
 
   // ONE WRITE THAT IS NOT A PURCHASE, and the only one in this file. It hands over, for nothing,
-  // the third shelf's rows the reader is ALREADY WEARING, because those two appearances were free
-  // until this build and the shop does not take back what it gave (see `grant`).
+  // the third shelf's rows the reader is ALREADY WEARING, because every one of them was free until
+  // the build that priced it and the shop does not take back what it gave (see `grant`).
   //
   // IT IS SAFE TO CALL AT EVERY ACTIVATION. `grant` returns the same object when there is nothing
   // to hand over, so the usual case writes nothing at all, and on the one activation that does

@@ -311,6 +311,35 @@ function run(mod) {
     assert.ok(err && err.refusal === true);
   });
 
+  test('and so is an appearance sheet with it showing under the sheet', () => {
+    // THE SAME LINE ON THE SAME TAB. This was on the room's list alone until 2026-12-04, on the
+    // reasoning that the Waiting block would print over the ROOM. It also prints under the
+    // appearance sheet, which is a modal over the Agents tab rather than a page of its own: the
+    // sheet is as tall as its own catalog, so the shorter tabs leave the block showing below it.
+    // A reshoot of the monster picker taken while a run was waiting came out with a subagent's
+    // name and the sentence it had been given legible under the sheet, and that picture is the
+    // market listing. Caught by eye and not by this file, which is why the check moved up a level.
+    const base = {
+      agents: [{ name: 'presenter' }],
+      shop: { npcLocked: [] }
+    };
+    const ctx = { agent: 'presenter' };
+    assert.deepEqual(live.missingReadings(base, 'agents', ctx).map((m) => m.key), []);
+    const stuck = Object.assign({ agentActivity: { instances: [
+      { agent: 'presenter', state: 'stuck', desc: 'a task somebody typed' }] } }, base);
+    assert.deepEqual(live.missingReadings(stuck, 'agents', ctx).map((m) => m.key), ['agentActivity.stuck']);
+    // ...and a run that is merely RUNNING draws none of that text on this tab either, so it is
+    // not refused: the crew strip that would print it is not drawn while the crew is expanded
+    const running = Object.assign({ agentActivity: { instances: [
+      { agent: 'presenter', state: 'active', desc: 'a task somebody typed' }] } }, base);
+    assert.deepEqual(live.missingReadings(running, 'agents', ctx).map((m) => m.key), []);
+    // THE TWO LISTS CARRY ONE OBJECT and not two copies of it: a rule stated twice is a rule that
+    // can be edited once
+    assert.ok(live.REQUIRED_AGENTS.indexOf(live.REQUIRED_ROOM.filter(
+      (r) => r.key === 'agentActivity.stuck')[0]) >= 0,
+    'the agents tab and the room check the task text with two different rules');
+  });
+
   // --- the storage boundary: readings travel, preferences do not -------------------------------
   test('only readings are restored from the editor\'s storage', () => {
     // A listing picture must not wear this machine's taste. The crabs chosen for each scene
