@@ -129,7 +129,7 @@ module.exports = {
       const asked = h.sent('setAppearance').slice(sent0);
       ok('and a press on the one they own asks for it, so the lock is not a dead picker',
         asked.length === 1 && asked[0].appearance === SOLD[0], JSON.stringify(asked));
-      // ...AND A FREE ONE IS UNTOUCHED BY ANY OF IT. Forty of the forty-two are free and the lock
+      // ...AND A FREE ONE IS UNTOUCHED BY ANY OF IT. Forty-eight of the fifty are free and the lock
       // list is a list of REFUSALS, so a shelf that grows must not reach them
       ok('none of the free appearances is marked, whichever tab they are on',
         doc.querySelectorAll('#amAppear .am-npc.locked').every((c) => locked.indexOf(attr(c, 'data-npc')) >= 0),

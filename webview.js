@@ -3353,7 +3353,7 @@
     var curCat = null; for (var cc = 0; cc < present.length; cc++) { if (byCat[present[cc]].indexOf(cur) >= 0) curCat = present[cc]; }
     if (present.indexOf(amCat) < 0) amCat = curCat || present[0];
     var tabs = present.map(function (c) { return '<button class="am-tab' + (c === amCat ? ' on' : '') + '" data-cat="' + c + '">' + CAT_LABEL[c] + ' ' + byCat[c].length + '</button>'; }).join('');
-    // TWO OF THE FORTY-TWO ARE SOLD, and which two is the HOST's answer (shop.js, lockedNpcs): this
+    // TWO OF THE FIFTY ARE SOLD, and which two is the HOST's answer (shop.js, lockedNpcs): this
     // asks whether a key is on that list and works nothing out.
     //
     // A LOCKED CELL IS DRAWN AT FULL STRENGTH AND IS NOT HIDDEN, and both halves were measured

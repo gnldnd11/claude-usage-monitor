@@ -36,7 +36,7 @@ A background subagent is a black box. You fire one off and then wonder whether i
   &nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-appearance-monster.png" width="250" alt="The same settings sheet showing the monster character picker" />
 </p>
-<p align="center"><sub>Give an agent a nickname and a role, pick its character from 38 sprites, or change its model. The model change is written straight to the agent's <code>.claude/agents/*.md</code>. Agents you never want to see can be hidden, and brought back from the Hidden row.</sub></p>
+<p align="center"><sub>Give an agent a nickname and a role, pick its character from 50 sprites, or change its model. The model change is written straight to the agent's <code>.claude/agents/*.md</code>. Agents you never want to see can be hidden, and brought back from the Hidden row.</sub></p>
 
 Detection is **transcript-based and read-only**. It never blocks or changes how your agents run, and it needs no hooks or setup. Claude Code's own built-in agents (Explore, Plan, general-purpose) show up too, labelled as such, so a character you never created is never a surprise.
 

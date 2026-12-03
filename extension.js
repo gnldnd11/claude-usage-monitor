@@ -1713,7 +1713,7 @@ class UsageViewProvider {
       // WHICH APPEARANCE AN AGENT WEARS. A preference again, beside the nicknames, and the same two
       // rules the three above keep: the HOST refuses, so an appearance nobody bought cannot be worn
       // however the press was made, and the data push is what says what is locked (shop.js,
-      // whyNotNpc and npcLocked). Forty of the forty-two are free and `whyNotNpc` says yes to every
+      // whyNotNpc and npcLocked). Forty-eight of the fifty are free and `whyNotNpc` says yes to every
       // one of them, so this is in the way of exactly two keys
       else if (m.type === 'setAppearance' && m.name) {
         const why = m.appearance ? shop.whyNotNpc(shopHandler.owned(), m.appearance) : null;

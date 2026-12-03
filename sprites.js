@@ -77,6 +77,51 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   // The brush and the snow spray travel with them, because they are in the drawing. (2026-12-02)
   npcs.crab_machete = D({ u: su('npc-crab-machete.png'), w: 1024, h: 64, cell: 64, cols: 16, idleFrames: 16, walkRow: 0, walkFrames: 16, cat: 'crab' });
   npcs.crab_snowboard = D({ u: su('npc-crab-snowboard.png'), w: 512, h: 64, cell: 64, cols: 8, idleFrames: 8, walkRow: 0, walkFrames: 8, cat: 'crab' });
+  // ...AND EIGHT RECOLOURS OF THE FIRST ONE, from GIFs the user drew: the same spacewalk as
+  // crab_float, four frames, in eight bodies. It is literally the same animation -- the drawing
+  // measures 345x320 in both, which is how this was confirmed rather than assumed (mascot-float.png
+  // is 493x457 and holds it at +74+137; these GIFs are 543x724 and hold it at +74+211). Nothing is
+  // duplicated by shipping them, because crab_float's body is BROWN, the mascot's own, and none of
+  // these eight is: the set is red, yellow, green, blue, navy, purple, a nebula and a gradient.
+  //
+  // ONE TRIM BOX FOR ALL EIGHT, which is this file's "one box per animation" rule read over a set
+  // that is one animation eight times. The union of every alpha box in all 32 frames is
+  // 345x320+74+211 and seven of the eight hit it exactly; rainbow's own union stops short of it
+  // (328x309), and what is missing there is the BUBBLES trailing below the crab rather than any
+  // part of the crab. A box cut to rainbow's own frames would therefore have scaled its BODY up by
+  // 3.4% against the other seven -- the one thing a set of recolours must not do -- so the shared
+  // box is what keeps them the same size, and the cost is that rainbow's sheet is 39 rows tall
+  // where the others are 40.
+  //
+  // -filter Box, NOT Point, same as the machete and the snowboard and for the same reason: this is
+  // a 0.125x reduction (345x320 -> 43x40), which sits between those two (0.16x and 0.11x). Measured
+  // both ways rather than taken on trust, and with a test that does not favour either filter: each
+  // candidate was block-expanded back to 345x320 and compared with the source crop. Box 10.2-10.8%
+  // RMSE, Lanczos 10.4-11.0%, Point 12.3-13.3%, over six frames that included the nebula and the
+  // gradient -- Box best on every one of them. At 8x the Point frames lose the helmet rim to stray
+  // pixels and stair-step the legs; Box keeps both solid.
+  //
+  // 43x40 BECAUSE OF THE 40, which is the rule the two above wrote down: the webview scales bb[3]
+  // to the render target and the two largest targets (ROSTER_T, PICKER_T) are 40, so a 40-tall box
+  // draws 1:1 there. It still holds, and it is worth more here than it was there, because
+  // crab_float was baked at 48 and loses nine rows unevenly on the way down to 40. These eight do
+  // not. Laid into ordinary 64px cells at +10+24 ((64-43)/2 floored, bottom on the bottom), then
+  // +append and -colors 128, which is 70% off each sheet for 0.60-1.09% RMSE. The two patterned
+  // ones are the worst of that range and were the ones looked at: the nebula's speckle and the
+  // gradient's green-to-purple ramp both survive 128 colours.
+  //
+  // THE WHOLE RECIPE, per colour, so the next person does not have to guess:
+  //   ffmpeg -vsync 0 -i <c>.gif f_%d.png            (GIF frames are delta-coded; this coalesces)
+  //   magick f_N.png -crop 345x320+74+211 +repage -filter Box -resize 43x40! +repage r_N.png
+  //   magick r_1 r_2 r_3 r_4 -background none -gravity south -extent 64x64 +append +repage \
+  //          -colors 128 npc-crab-astro-<c>.png
+  // The GIFs are kept in docs/sprite-sources/, the way the machete's and the snowboard's are.
+  //
+  // No walk cycle of their own, so the walk row IS the idle row, like the four above: a crab that
+  // drifts keeps drifting while it crosses the room. (2026-12-03)
+  ['red', 'yellow', 'green', 'blue', 'navy', 'purple', 'cosmic', 'rainbow'].forEach((c) => {
+    npcs['crab_astro_' + c] = D({ u: su('npc-crab-astro-' + c + '.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
+  });
 
   // attach measured character bounding boxes ([x,y,w,h] in cell px) so the webview can crop to the character
   try {

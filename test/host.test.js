@@ -1137,8 +1137,8 @@ test('shop: the shelf carries the agents\' appearances, priced off the sheet rat
   assert.equal(shopRec(), null, 'reading the shelf wrote a record');
 });
 
-// AND THE REFUSAL IS THE HOST'S. 40 of the 42 appearances are free and this stands in the way of
-// exactly two, which is why the default is YES: a key with no row on the shelf is one of the forty.
+// AND THE REFUSAL IS THE HOST'S. 48 of the 50 appearances are free and this stands in the way of
+// exactly two, which is why the default is YES: a key with no row on the shelf is one of the 48.
 test('shop: an appearance nobody bought cannot be put on an agent, and the free ones are untouched', () => {
   const put = (name, appearance) => onMessage({ type: 'setAppearance', name, appearance });
   const worn = () => lastPush().appearance || {};

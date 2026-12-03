@@ -636,8 +636,8 @@ function shopPush(owned, pref) {
   const shop = require(path.join(ROOT, 'shop.js'));
   // THE WHOLE BLOCK, BUILT BY THE MODULE THAT BUILDS IT IN THE HOST (shop.js, push). It used to be
   // assembled field by field here -- the worn scenes, the pool, the theme -- and that is exactly
-  // how it came to be missing one: the third shelf added `npcLocked` (which two of the forty-two
-  // appearances are sold) and this harness went on sending a push without it, so every cell in the
+  // how it came to be missing one: the third shelf added `npcLocked` (which of the appearances are
+  // sold) and this harness went on sending a push without it, so every cell in the
   // picker drew as free. A list of refusals that is absent looks identical to a list that refuses
   // nothing, so nothing on screen could say it had gone. Asking the module is the fix and the
   // guard: a field added there arrives here the day it lands.

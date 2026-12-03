@@ -7,14 +7,21 @@
 // anything: it belongs to no scene and turns up on its own. It costs ten times as much because it
 // is twice the drawing, eight frames against four, and the ladder is read off frames (PRICES).
 //
-// Nothing that was free has a price put on it, and that rule has held through every addition: 40 of
-// the agents' 42 appearances stay free, the rooms stay free, every scene keeps the free drawing it
+// Nothing that was free has a price put on it, and that rule has held through every addition: 48 of
+// the agents' 50 appearances stay free, the rooms stay free, every scene keeps the free drawing it
 // opened with, and the drawing shown WHILE the account is being used (mascot-coding.png) is free
 // and is a scene's fallback rather than a catalog row anybody has to buy.
 //
-// THE COUNT WAS WRONG IN THIS HEADER FOR A YEAR (it said 34) and the figure is now counted rather
-// than written: 42 is what sprites.js builds, 23 human, 15 monster and 4 crab. Two of the four
-// crabs are the THIRD SHELF below and are the only appearances with a price on them; they were
+// THE COUNT WAS WRONG IN THIS HEADER FOR A YEAR (it said 34) and then again by a release (it said
+// 42), so HOW TO COUNT IT is written down here rather than the habit of retyping a number:
+//
+//   node -e "const c=require('./sprites').buildNpcCatalog((n)=>n,null);
+//            const b={};Object.keys(c).forEach(k=>b[c[k].cat]=(b[c[k].cat]||0)+1);
+//            console.log(Object.keys(c).length,b)"
+//
+// 50 today, 23 human, 15 monster and 12 crab (1.48.0 added eight recoloured spacewalk crabs, which
+// are free; sprites.js). Two of the crabs are the THIRD SHELF below and are the only appearances
+// with a price on them; they were
 // free for one release (1.45.0 to 1.47.0) and the readers who are already wearing one keep it for
 // nothing, which is the same promise the first sentence of this paragraph makes (see `grant`).
 //
@@ -254,14 +261,14 @@ const THEME_WHEN = 'Behind everything';
 // CALLED; the price is counted off the sprite sheet (rungOf, above) and the drawing itself is
 // sprites.js's.
 //
-// ONLY THE TWO. There are 42 appearances and 40 of them are free and stay free, which is the rule
+// ONLY THE TWO. There are 50 appearances and 48 of them are free and stay free, which is the rule
 // the header states: nothing that was free has a price put on it. These two are the exception and
 // the exception is paid for in `grant` rather than taken from anybody -- they shipped free in
 // 1.45.0, were unreachable in the picker until 1.47.0, and every reader already wearing one is
 // handed it for nothing.
 //
 // WHY A LIST HERE AND NOT A DISCOVERY like the themes'. A theme is a directory that exists in
-// order to be sold; an appearance is one of 42 drawings that exist in order to be worn, and which
+// order to be sold; an appearance is one of 50 drawings that exist in order to be worn, and which
 // of them is on the price list is a DECISION. There is nothing in a sprite sheet to read it off,
 // and a `price: true` in sprites.js would put the shop inside the roster's own catalog.
 //
@@ -883,15 +890,15 @@ function whyNotTheme(ownedSlots, id) {
 // --- AND WHETHER AN AGENT MAY WEAR AN APPEARANCE ------------------------------------------------
 //
 // The same discipline, and the shape of the answer is the one difference worth stating: there are
-// 42 appearances and only the two on the third shelf have a price, so the DEFAULT IS YES. A key
-// this file has no row for is one of the 40 free ones (or a key the roster does not have either,
+// 50 appearances and only the two on the third shelf have a price, so the DEFAULT IS YES. A key
+// this file has no row for is one of the 48 free ones (or a key the roster does not have either,
 // which the host refuses on its own grounds), and the only thing this function stands in the way of
 // is an unbought row of the shelf above.
 //
 // WHAT IS WORN IS NOT STORED HERE. This is asked by the host on the message that sets an agent's
 // appearance and again when the push is composed (`npcLocked`), so the screen is not what stops it
 function whyNotNpc(ownedSlots, key) {
-  if (kindOf(key) !== NPC_SLOT) return null;          // not on the price list: free, like 40 of them
+  if (kindOf(key) !== NPC_SLOT) return null;          // not on the price list: free, like 48 of them
   if (!heldIn(ownedSlots, key)) return 'that has not been bought';
   return null;
 }
@@ -1074,8 +1081,8 @@ function view(rec) {
 // ...and `npcLocked`, which is the third shelf's one answer: the appearances the reader may NOT put
 // on an agent. It rides the push and not the shop's reply for the reason `slots` does -- the screen
 // that draws a lock is the Crew roster, on the Agents tab, and most readers never open the shop at
-// all. It is a list of what is REFUSED rather than of what is held, because the default is yes: 40
-// of the 42 are free and a picker that had to be told about each of those would be a push carrying
+// all. It is a list of what is REFUSED rather than of what is held, because the default is yes: 48
+// of the 50 are free and a picker that had to be told about each of those would be a push carrying
 // the whole roster
 function push(rec, pref) {
   const owned = ownedList(rec || fresh(''));
