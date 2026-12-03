@@ -523,7 +523,7 @@ function shopPush(owned, pref) {
     theme: shop.wornTheme(owned || [], pref || {})
   };
 }
-function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop }) {
+function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow }) {
   const now = Date.now(), sec = Math.floor(now / 1000);
   const agents = [
     { name: 'code-reviewer', model: 'opus', description: 'Reviews a change.' },
@@ -574,7 +574,10 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     shop: shop || shopPush((bought ? ['mascot:float'] : []).concat(PANEL_THEME ? ['theme:' + PANEL_THEME] : []),
       Object.assign(bought ? { burn: 'float' } : {}, PANEL_THEME ? { theme: PANEL_THEME } : {}, worn || {})),
     credits: { balance: 1240, today: 86, frac: 3, perCredit: 10000, counting: false },
-    cfg: { statusBar: 'session+weekly', panelHidden: [], burnRate: true }
+    // the weather as the host sends it, and only when it is asked for: a push with no `snow` on it
+    // leaves the panel exactly as a push from an older host does (webview.js, applySnow)
+    snow: snow ? { on: true } : undefined,
+    cfg: { statusBar: 'session+weekly', panelHidden: hide || [], burnRate: true }
   };
 }
 
@@ -731,6 +734,7 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
     // leaving one out here measures a box with a broken image in it
     mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
     mascotSleepUri: 'mascot-sleep.png', mascotBlackholeUri: 'mascot-blackhole.png',
+    mascotDiggingUri: 'mascot-digging.png',
     // the crossroads' doors, the register's own list of them: leaving one out measures a box with
     // a broken image in it, and the register is where a door's picture is named
     doors: registry.doors(uri), heroShopUri: 'hero-shop.png',
@@ -969,10 +973,19 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
 // ---------------------------------------------------------------------------------------------
 // chrome
 // ---------------------------------------------------------------------------------------------
+// WHY ONE FLAG IS ALLOWED TO TAKE THE REDUCED-MOTION FORCE AWAY. Every run of this harness is
+// launched with the browser's reduced-motion preference forced on, which is what makes a still
+// deterministic (the note under this function). December is now movement and nothing else -- the
+// settled snow was taken out on 2026-12-03 -- and under that preference the panel draws no snow
+// at all, on purpose. So a run that asks for snow and keeps the force is asking for a picture of
+// nothing, and --snow hands the motion back for that run only. Every listing shot keeps the force,
+// because none of them passes it.
+let MOTION = false;
 function chrome(args) {
   return execFileSync(CHROME, [
     '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
-    '--no-default-browser-check', '--disable-extensions', '--force-prefers-reduced-motion',
+    '--no-default-browser-check', '--disable-extensions',
+    ...(MOTION ? [] : ['--force-prefers-reduced-motion']),
     '--lang=en-US',
     '--run-all-compositor-stages-before-draw', ...args
   ], {
@@ -1024,7 +1037,7 @@ function shoot(pagePath, outPath, { width, dpr, profile, probe }) {
 // ---------------------------------------------------------------------------------------------
 // A flag that takes no value has to be LISTED here, or it swallows the next argument as its value
 // and whatever that was is lost. Every switch belongs in the first line.
-const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'help', 'plain', 'still'];
+const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'help', 'plain', 'still', 'snow'];
 function flags(argv) {
   const f = {};
   for (let i = 0; i < argv.length; i++) {
@@ -1041,7 +1054,7 @@ function flags(argv) {
 // the run fell through to its default (every listing shot, into media/) and overwrote the six
 // PNGs the marketplace README serves off raw.githubusercontent. A subtree push would have shipped
 // them. The default run is the destructive one, so it may not be what a typo lands on.
-const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme']);
+const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme', 'hide']);
 const USAGE = [
   'node tools/shoot-panels.mjs [--only <shot,shot>] [--theme light|dark|both] [--probe <sel,sel>]',
   '',
@@ -1061,6 +1074,12 @@ const USAGE = [
   '                   light or dark. The card itself is repainted; nothing it says moves',
   '  --worn <s=k,..>  which drawing is in which scene, as a stored choice (quiet=sleep). The only',
   '                   way to reach the second FREE drawing in a scene, since the fallback wins',
+  '  --hide <keys>    the reader\'s own hidden list (weekly,fable,context,session,tiles,mascot,',
+  '                   credits). A box switched off is a screen no other flag can draw',
+  '  --snow           December forced on, so the flakes are falling, and the one flag that lets',
+  '                   the page MOVE: snow is movement and the harness otherwise forces the',
+  '                   reduced-motion preference, under which the panel draws none. Without it the',
+  '                   push carries no weather, which is what the panel sees for eleven months',
   '  --click <sel>    press something once the replies have been drawn, then measure',
   '  --out <dir>      write the PNGs somewhere other than media/',
   '  --still          every CSS transition at its end state. A shot whose tab is not Usage\n'
@@ -1090,8 +1109,11 @@ async function main() {
   // are pictures of a state, and neither is the product's own front page. Without this line
   // `node tools/shoot-panels.mjs --plain` overwrites the whole of media/ with panels that have no
   // text on them, which is the same rule this file already keeps about invented figures.
+  // `--snow` is in that list for the same reason and one more: it is the one flag that lets the
+  // page move (chrome, above), so its shots are not byte for byte repeatable and the listing's
+  // PNGs are. A December panel is a picture of a month, not the product's front page.
   const measuring = only.some((id) => SHOTS[id] && SHOTS[id].measure)
-    || !!f.plain || !!f['panel-theme'];
+    || !!f.plain || !!f['panel-theme'] || !!f.snow;
   const outDir = f.out ? path.resolve(ROOT, f.out) : (measuring ? path.join(HERE, '.measure') : path.join(ROOT, 'media'));
   // ...and the belt to that brace: whatever was asked for, a measuring shot does not land in the
   // listing's folder. `--out media` is the way this would be got round by accident
@@ -1117,6 +1139,8 @@ async function main() {
     PANEL_THEME = String(f['panel-theme']);
   }
   const probeSel = f.probe ? String(f.probe).split(',').map((x) => x.trim()) : null;
+  // ...and the snow is the one thing that needs the page to be allowed to move (chrome, above)
+  if (f.snow) MOTION = true;
 
   fs.mkdirSync(work, { recursive: true });
   fs.mkdirSync(outDir, { recursive: true });
@@ -1147,12 +1171,22 @@ async function main() {
         if (k && v) o[k.trim()] = v.trim();
         return o;
       }, {});
-      const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
+      // --hide weekly,tiles: THE READER'S OWN HIDDEN LIST, which no other flag can reach. Every
+      // one of these switches takes a BOX off the Usage tab, and a box that is gone is the one
+      // thing a stylesheet written against the boxes that are there cannot be checked against.
+      // 1.47.0 shipped a defect on exactly such a screen (2026-12-03, reported off a real install)
+      // and this harness had no way to draw it.
+      // --snow: DECEMBER FORCED ON. The host only ever sends the weather in December, so eleven
+      // months of the year the falling snow is unreachable here and cannot be shot at all.
+      const hide = String(f.hide || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
       messages = [{ type: 'data', data: usageData(want) }];
       note = (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
         + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
         + (want.stale ? ', usage 18m old' : '') + (want.quiet ? ', last reply 10m ago' : '')
         + (want.bought ? ', the floating crab bought and worn' : '')
+        + (hide.length ? ', hidden: ' + hide.join('+') : '')
+        + (want.snow ? ', December, snow falling' : '')
         + ' (invented readings)';
     } else if (shot.market) {
       const m = playMarket(Object.assign({ purse }, shot.market));

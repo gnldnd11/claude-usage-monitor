@@ -766,12 +766,31 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   assert.deepEqual(shopMod.wornSlots([], { burn: 'coding', typing: 'float', quiet: 'nothing', bogus: 'idle' }), FREE_SET);
   assert.deepEqual(shopMod.wornSlots([], { typing: 'working' }),
     Object.assign({}, FREE_SET, { typing: 'working' }), 'a free alternative needs no purchase');
-  // ...and the same move in the scene that was added for it: the laptop crab goes into the working
-  // step's busy cell, which is the thing a reader asked for twice and could not do (3-1b). One
-  // press moves ONE cell: choosing it here leaves the typing scene exactly where it was
-  assert.deepEqual(shopMod.wornSlots([], { work: 'coding' }),
-    Object.assign({}, FREE_SET, { work: 'coding' }), 'the laptop crab could not be put in the work scene');
-  assert.equal(shopMod.whyNotWear([], 'work', 'coding'), null, 'a free alternative was refused');
+  // ...AND THE SCENE THAT WAS ADDED FOR IT NOW SELLS ITS OWN DRAWING. Its second cell was `coding`
+  // borrowed from the typing scene until 1.48.0, when `digging` replaced it (shop.js, SLOTS), so
+  // choosing that cell is a purchase and not a free alternative any more. Both halves:
+  //   unbought, nothing stored can reach it, which is the rule every priced drawing keeps
+  //   bought, it is worn without a second press and an explicit choice of the free one still holds
+  assert.deepEqual(shopMod.wornSlots([], { work: 'digging' }), FREE_SET, 'a drawing nobody bought is worn');
+  assert.equal(shopMod.whyNotWear([], 'work', 'digging'), 'that has not been bought');
+  assert.equal(shopMod.whyNotWear([], 'work', 'coding'), 'that does not go there',
+    'the borrowed cell is still being shared');
+  const dug = [shopMod.slotOf('digging')];
+  assert.deepEqual(shopMod.wornSlots(dug, null), Object.assign({}, FREE_SET, { work: 'digging' }));
+  assert.deepEqual(shopMod.wornSlots(dug, { work: 'working' }), FREE_SET, 'a choice of the free one was overruled');
+  assert.equal(shopMod.whyNotWear(dug, 'work', 'digging'), null);
+  // ...and ONE PRESS STILL MOVES ONE CELL, which is worth keeping because the two scenes still
+  // share a drawing (`working` is typing's alternative and work's fallback): the two cells that
+  // both mean "a reply is landing" answer separately, and this is the pair that says so
+  assert.deepEqual(shopMod.wornSlots(dug, { typing: 'working' }),
+    Object.assign({}, FREE_SET, { typing: 'working', work: 'digging' }),
+    'one scene\'s choice reached another scene');
+  // and the condition that shared cell arrived under is still true: a PRICED drawing stands in one
+  // scene only, or the shop's one aiming bar would land on two cells at once (shop.js asserts it at
+  // load, and this is the same statement read off the data)
+  const priced = shopMod.SLOTS.reduce((a, s) => a.concat(s.opts.filter((k) => shopMod.itemOf(k).price)), []);
+  assert.deepEqual(priced.filter((k, i) => priced.indexOf(k) !== i), [],
+    'a priced drawing stands in two scenes');
   // ...and what WAS bought is worn without a second press, because a purchase that showed nothing
   // would read as nothing having happened. An explicit choice of the free drawing still holds
   const paid = [shopMod.slotOf('float')];

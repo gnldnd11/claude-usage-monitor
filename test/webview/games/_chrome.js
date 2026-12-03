@@ -294,61 +294,46 @@ module.exports = {
     ok('no player sprite: a hand still deals and shows', allCards().length === 4 && lineText(0) && !$('bjPlay').hidden, 'cards ' + allCards().length);
     ok('no player sprite: still no hero after the deal', doc.querySelectorAll('#bjHands .bj-hero').length === 0);
     } else if (MODE === 'snow' || MODE === 'snow-reduce') {
-    // DECEMBER, AND THE WEBVIEW'S WHOLE SHARE OF IT. The host decides whether it is snowing and how
-    // deep it lies (extension.js, snowNow); everything on this side is three writes, and this is
-    // the test that the three go to the right places and come back off again.
+    // DECEMBER, AND THE WEBVIEW'S WHOLE SHARE OF IT. The host decides whether it is snowing
+    // (extension.js, snowNow); everything on this side is one class, and this is the test that it
+    // goes on and comes back off again.
     //
-    // WHY THE TWO HALVES ARE TWO CLASSES. They come apart twice: on the first of January, when the
-    // flakes stop but the shelves are still melting, and for a reader who asked for less motion,
-    // who gets the settled snow and never the falling kind. One class could not say both.
+    // THERE IS NO SETTLED SNOW TO TEST. It shipped in 1.47.0 and was taken out on 2026-12-03
+    // because the user judged it ugly on a real install, so the depth, the shelves and the second
+    // class are all gone and the one thing left is whether flakes are in the air.
     const R = MODE === 'snow-reduce';
     const base = { agents: [], agentActivity: { instances: [], stats: {} }, xp: {}, today: {}, count: 0, cfg: { panelHidden: [] } };
     const snow = (s) => { toWebview({ type: 'data', data: Object.assign({}, base, s ? { snow: s } : {}) }); advance(20); };
     const cls = (n) => doc.body.classList.contains(n);
-    const sn = () => doc.body.style.getPropertyValue('--sn');
     // A HOST OLDER THAN THIS BUILD SAYS NOTHING ABOUT THE WEATHER, and the answer to that is to
     // CHANGE NOTHING rather than to clear: a panel that reset on a silent push would be answering a
-    // question the host did not ask, and a panel that invented a depth would be worse. Within one
-    // session the field is either always there or never there, because it is one binary deciding.
+    // question the host did not ask. Within one session the field is either always there or never
+    // there, because it is one binary deciding.
     // THE STATE IS SET FIRST ON PURPOSE. This harness runs the real host, so by the time this mode
     // starts a genuine push has already arrived and it carries whatever month it really is today.
     // Asserting "bare at the start" would be a test that passes in July and fails in December, so
     // the known state is established here instead of assumed.
-    snow({ on: false, depth: 0 });
-    ok('a bare panel has no weather on it at all',
-      !cls('snow') && !cls('snow-fall'), 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
+    snow({ on: false });
+    ok('a bare panel has no weather on it at all', !cls('snow-fall'), 'fall=' + cls('snow-fall'));
     snow(null);
     ok('and a push that says nothing about the weather changes nothing',
-      !cls('snow') && !cls('snow-fall'), 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
-    snow({ on: true, depth: 0.5 });
-    ok('December, half deep: both classes on and the depth is a custom property',
-      cls('snow') && cls('snow-fall') === !R && parseFloat(sn()) === 0.5,
-      'snow=' + cls('snow') + ' fall=' + cls('snow-fall') + ' --sn=' + sn());
+      !cls('snow-fall'), 'fall=' + cls('snow-fall'));
+    snow({ on: true });
+    ok('December: the flakes are in the air', cls('snow-fall') === !R, 'fall=' + cls('snow-fall'));
     if (R) {
       // the stylesheet also hides the layer under this preference, so this is one of two locks on
       // the same door; what is being checked here is that the webview does not even ask for it
       ok('and a reader who asked for less motion is never sent the falling kind', !cls('snow-fall'));
     }
-    // THE DEADBAND IS WHY THIS IS NOT A STYLE RECALCULATION EVERY TEN SECONDS. At a dead stop the
-    // depth moves 0.0139 a push, and a move under 0.005 is under a thousandth of a pixel of cap
-    snow({ on: true, depth: 0.502 });
-    ok('a move too small to see does not touch the page', sn() === '0.500', '--sn=' + sn());
-    snow({ on: true, depth: 0.51 });
-    ok('...and one big enough does', sn() === '0.510', '--sn=' + sn());
-    // THE FIRST OF JANUARY: the flakes stop at once and the shelves are still there, which is the
-    // whole reason there are two classes rather than one
-    snow({ on: false, depth: 0.51 });
-    ok('January with snow still on the shelves: the falling stops, the settled stays',
-      cls('snow') && !cls('snow-fall') && parseFloat(sn()) === 0.51,
-      'snow=' + cls('snow') + ' fall=' + cls('snow-fall') + ' --sn=' + sn());
-    snow({ on: false, depth: 0 });
-    ok('and once it has melted there is no weather on the page at all',
-      !cls('snow') && !cls('snow-fall'), 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
+    // THE FIRST OF JANUARY: the flakes stop at once, and nothing is left behind to melt
+    snow({ on: false });
+    ok('January: the falling stops and there is no weather on the page at all',
+      !cls('snow-fall'), 'fall=' + cls('snow-fall'));
     // ...AND IT COMES BACK. A panel left open across midnight on the 30th of November gets the
     // first snow without a reload, because the push loop is already running
-    snow({ on: true, depth: 0.014 });
+    snow({ on: true });
     ok('the first snow of December arrives on a push, with no reload',
-      cls('snow') && cls('snow-fall') === !R, 'snow=' + cls('snow') + ' fall=' + cls('snow-fall'));
+      cls('snow-fall') === !R, 'fall=' + cls('snow-fall'));
     // THE LAYER IS NOT A THEME'S LAYER, which is the distinction the whole bundle rests on: it must
     // not pick up the class that hands a box to whatever theme is worn
     const layer = doc.querySelector('.sn-l');
@@ -359,6 +344,20 @@ module.exports = {
       layer ? layer.querySelectorAll('i').length + ' piece(s)' : '(missing)');
     // and it is hidden from a screen reader, because weather is not a reading
     ok('the snow is hidden from assistive technology', layer && layer.getAttribute('aria-hidden') === 'true');
+    // AND THE READER'S OWN SWITCHES DO NOT REACH IT. The falling snow is masked away from every
+    // reading rather than gated on which boxes are on screen (styles.js), so a hidden box takes
+    // nothing of the weather with it. The settled snow was the half that cared which boxes were
+    // there, and it is gone.
+    const hide = (list) => {
+      toWebview({ type: 'data', data: Object.assign({}, base, { cfg: { panelHidden: list }, snow: { on: true } }) });
+      advance(20);
+    };
+    hide(['tiles']);
+    ok('the stat row switched off leaves the snow falling', cls('snow-fall') === !R,
+      'fall=' + cls('snow-fall'));
+    hide(['weekly', 'fable', 'context', 'session', 'mascot', 'credits']);
+    ok('and so does every other switch', cls('snow-fall') === !R, 'fall=' + cls('snow-fall'));
+    hide([]);
     } else if (MODE === 'resp') {
     // THE PANEL'S LAYOUT MAY NOT BE DECIDED BY THE PANEL'S OWN HEIGHT.
     //

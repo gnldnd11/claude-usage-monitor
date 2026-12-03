@@ -76,6 +76,12 @@ const symbols = require('./games/symbols');
 //   sleep      5.79:1 at its dimmest mark, 15.62:1 over the bed and the crab. It clears the floor
 //              and so it is left alone, full stop, by the rule above.
 //   blackhole  1.49:1 at its dimmest, and 5.4% of its ink is under 3:1. Declined, below.
+//
+// 2026-12-03, a ninth drawing (`digging`, the working scene's second cell on the shop's shelf),
+// measured the same way and needing no decision at all: 3.72:1 at its dimmest of 49 marks, and the
+// crab, the rock face and the swing arc read at 10.1 to 13.4:1. It clears the 3:1 floor, so by the
+// rule above it is LEFT ALONE, full stop, and it is in neither list below. Nothing in it is dim
+// enough to be dropped by silence.
 const INK_LIFT = ['coding'];
 // ...and the ones that measure under 3:1 and are deliberately left alone, with the reason, so that
 // test/panel-css.test.js can tell a decision from an oversight. A drawing under 3:1 that is in
@@ -130,7 +136,7 @@ function renderHtml(vars) {
   const {
     csp, scriptUri, crabUri,
     mascotIdleUri, mascotWorkingUri, mascotDespairUri, mascotStunnedUri,
-    mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri,
+    mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri, mascotDiggingUri,
     doors, heroShopUri,
     roomMinecraftUri, assetsJson, gameList, gameScripts,
     // WHICH THEME THE PANEL OPENS WEARING, resolved by the host out of what was bought and what
@@ -391,7 +397,7 @@ function renderHtml(vars) {
          crab's own geometry and nothing outside it knows that -->
     <div class="th-badge" aria-hidden="true"></div>
     <div class="mwarn" id="mwarn" hidden>${IC.warn}</div>
-    <img id="mascot" class="sparkle" src="${mascotIdleUri}" data-idle="${mascotIdleUri}" data-working="${mascotWorkingUri}" data-despair="${mascotDespairUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
+    <img id="mascot" class="sparkle" src="${mascotIdleUri}" data-idle="${mascotIdleUri}" data-working="${mascotWorkingUri}" data-despair="${mascotDespairUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-digging="${mascotDiggingUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
   </div>
   <div class="inner agents" id="panelAgents" style="display:none">
     <div class="ws-head">

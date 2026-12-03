@@ -642,11 +642,9 @@ test('an id that could write markup never reaches the page', () => {
     assert.ok(themes.whyNotCss('forest', 'body[data-theme="forest"] ' + sel + '{background:red}'),
       'a theme is allowed to write ' + sel);
   }
-  for (const sel of ['.tabs::after', '.inner::after', '.body::after', '.tabs:after']) {
-    assert.ok(themes.whyNotCss('forest', 'body.tab-usage[data-theme="forest"] ' + sel + '{content:""}'),
-      'a theme is allowed to write ' + sel + ', which the settled snow is drawn in');
-  }
-  // ...and ::before on the same boxes is still a theme's, which is how the forest draws its surfaces
+  // ...and ::before on these boxes is a theme's, which is how the forest draws its surfaces. Their
+  // ::after was refused too while the settled snow was drawn in it; that went on 2026-12-03 and the
+  // three boxes came back to the themes with it (themes/registry.js)
   for (const sel of ['.tabs::before', '.inner::before']) {
     assert.equal(themes.whyNotCss('forest', 'body.tab-usage[data-theme="forest"] ' + sel + '{content:""}'), null,
       'a theme can no longer write ' + sel + ', which is how it is supposed to draw a surface');

@@ -196,7 +196,7 @@ module.exports = `
   /* ============================ DECEMBER. THE SNOW THAT FALLS ===================================
      THE SHELL'S OWN WEATHER AND NOT A THEME'S LAYER, which is why it is here rather than in the
      block above and why the register refuses a theme any rule on it. The host decides whether it
-     is December and how deep it lies; this file only draws what it is told (webview.js, applySnow).
+     is December at all; this file only draws what it is told (webview.js, applySnow).
      IT IS OVER THE CONTENT, AND THAT IS MEASURED. The reading box and the tab strip cover 65.6% of
      the card opaquely, so a layer under the content would be invisible over two thirds of the
      panel. Under the theme's frame is automatic: the card isolates, and the frame is outside it.
@@ -312,70 +312,18 @@ module.exports = `
   body.sn-busy .sn-l > i:nth-child(n+10){display:none}
   body.sn-busy:not(.wrapcols) .sn-l > i:nth-child(n+15){display:none}
   body.sn-busy.narrow .sn-l > i:nth-child(n+7){display:none}
-  /* ============================ AND THE SNOW THAT SETTLES =======================================
-     THREE SHELVES, AND EVERY ONE OF THEM GROWS UPWARD OUT OF A BOX'S TOP EDGE. That is the whole
-     of how this keeps the one sentence: a cap's pixels never enter the box, so it cannot eat a
-     padding or cover a figure, and the only thing it can run out of is the empty space ABOVE the
-     box. Probed at a 294px sidebar, dpr 1, and the three y values are identical on the Usage tab,
-     the Agents tab and the crossroads: the tab strip's top edge at y98 with 13px of air over it,
-     the reading box at y144 with 11px, and the stat row at y351 with 13px. Five pixels is the cap
-     and six is the smallest margin left, which is the thinner of the two reasons for the cap.
-     THE OTHER REASON IS CONTRAST. White at .8 over the dark card composites to rgb(211), which is
-     10.5:1 -- DARKER than the body text at 13.31:1. Snow is not allowed to out-shout a number, and
-     five pixels is where it stops doing so.
-     ON LIGHT IT IS READ AS A SHADOW AND NOT AS WHITE. The card is the brightest surface in the
-     product, so a white cap on it has nothing to be lighter than; what makes it a thing on a ledge
-     is the drop shadow under it, which is the speech bubble's and the burn warning's own idiom.
-     THE STAT ROW'S CAP HANGS OFF ITS SIBLING AND NOT OFF ITSELF. The row is overflow:hidden (the
-     fold's collapse needs it) so its own pseudo-element cannot grow upward out of it at all. Its
-     previous sibling can: the 12px offset is the row's 13px top margin less the 1px of overlap,
-     and the two boxes share their left and right edges (both measured x39..193 at a 232px sidebar).
-     NO DROPS OF MELTWATER. Each would need an element per shelf, a drop falling off the reading
-     box's top edge crosses the numbers underneath it, and there is no surface below to catch it.
-     AND NOTHING SETTLES ON THE CRAB. The eight drawings start their ink at eight different heights
-     -- the burn warning needed eight separate offsets for exactly that reason -- so a cap on the
-     mascot is eight measurements that break on the next redraw. True whether the crab is in the
-     reading box or standing on a theme's grass. */
-  .tabs,.body{position:relative;}
-  .tabs::after,.inner::after,.body::after{
-    content:"";position:absolute;pointer-events:none;
-    height:calc(var(--sn,0) * 5px);
-    opacity:clamp(0,calc(var(--sn,0) * 4),1);
-    transition:height .8s linear,left .8s linear,right .8s linear;}
-  /* THE ENDS RETREAT AS IT MELTS, which is what makes thawing read as thawing rather than as a
-     white bar being turned down: the inset is the box's own corner radius plus 18px of however
-     much is gone, so a full shelf reaches the straight part of the top edge and a thin one has
-     pulled back 22.6px from each end. The radius is where each one starts (10, 13 and 11), which
-     is what keeps a cap off the curve, where it would read as a bite out of the corner. */
-  .tabs::after{bottom:100%;margin-bottom:-1px;
-    left:calc(10px + (1 - var(--sn,0)) * 18px);right:calc(10px + (1 - var(--sn,0)) * 18px);
-    -webkit-mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
-    -webkit-mask-size:18px 100%;-webkit-mask-repeat:repeat-x;-webkit-mask-position:center bottom;
-    mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
-    mask-size:18px 100%;mask-repeat:repeat-x;mask-position:center bottom;}
-  .inner::after{bottom:100%;margin-bottom:-1px;
-    left:calc(13px + (1 - var(--sn,0)) * 18px);right:calc(13px + (1 - var(--sn,0)) * 18px);
-    -webkit-mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
-    -webkit-mask-size:23px 100%;-webkit-mask-repeat:repeat-x;-webkit-mask-position:center bottom;
-    mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
-    mask-size:23px 100%;mask-repeat:repeat-x;mask-position:center bottom;}
-  .body::after{bottom:-12px;
-    left:calc(11px + (1 - var(--sn,0)) * 18px);right:calc(11px + (1 - var(--sn,0)) * 18px);
-    -webkit-mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
-    -webkit-mask-size:16px 100%;-webkit-mask-repeat:repeat-x;-webkit-mask-position:center bottom;
-    mask:radial-gradient(ellipse 9.5px 7px at 50% 100%,#000 0 68%,transparent 70%);
-    mask-size:16px 100%;mask-repeat:repeat-x;mask-position:center bottom;}
-  /* THE TOP IS NOT A STRAIGHT LINE, and it is not allowed to be: a 9.5px half-ellipse repeated
-     every 18px leaves 7 x sqrt(1 - (9/9.5)^2) = 2.25px standing at the seam, so 2.75px of the five
-     is relief. The three pitches are deliberately different, 18 then 23 then 16, because one pitch
-     on three shelves reads as the same rubber stamp pressed three times. */
-  body.ink-dark :is(.tabs,.inner,.body)::after{background:var(--bubble);opacity:.8}
-  body:not(.ink-dark) :is(.tabs,.inner,.body)::after{
-    background:var(--bubble);filter:drop-shadow(0 1px 2px rgba(0,0,0,.22))}
-  /* two shelves are not there to be snowed on in two states, and both are about a box that is gone
-     rather than about the snow: the stat row is display:none at the narrow width and collapsed by
-     the fold, and the fold also takes the reading box's border and padding to nothing */
-  body.narrow .body::after,.compact .body::after,.compact .inner::after{display:none}
+  /* ============================ AND NOTHING SETTLES =============================================
+     IT ONLY FALLS, AND THAT IS A DECISION RATHER THAN AN OMISSION. A second half of this shipped
+     in 1.47.0: snow lying along the top edge of the tab strip, the reading box and the stat row,
+     grown out of a depth the host integrated against the clock. The user looked at it on a real
+     install and said to take it out (2026-12-03). So it is deleted and not switched off -- the
+     three pseudo-elements it was drawn in, the depth custom property, the per-shelf gates and the
+     host's depth are all gone, and the register has handed those three boxes back to the themes.
+     WHAT WAS WRONG WITH IT WAS NOT THE GEOMETRY. Every figure in it had been measured and the
+     ridge was continuous; it still looked bad on the panel it was drawn on. So DO NOT BUILD IT
+     AGAIN off a reading of the code: there is nothing left here to fix, and the reason it went is
+     a judgement that only the user can reverse.
+     December still has weather in it. It just does not pile up anywhere. */
   /* THE CRAB TAKES THE SLACK, WHICH IS THE WHOLE OF BUNDLE A3 (2026-12-03). The card is stretched
      to the sidebar (min-height above) and nothing inside it stretches, so a tall sidebar left a
      flat painted strip under the readings. --mascot-drop:auto hands that strip to this one box,
@@ -570,16 +518,11 @@ module.exports = `
     .th-orbit *,.th-orbit *::before,.th-orbit *::after{animation:none !important;}}
   /* ...AND THE SNOW IS A SEPARATE RULE BECAUSE THE SNOW LAYER IS NOT ONE OF THOSE LAYERS. Written
      at the same specificity as the rule that shows it, so it wins on order rather than by accident.
-     THE FALLING STOPS AND THE SETTLED SNOW STAYS, which is a judgement and worth the sentence.
-     What this preference is about is movement, and the caps are a surface: they change by 0.007px
-     a second, which no one can see happening. Turning them off as well would mean December looks
-     like November for a reader who asked for less motion, and nothing about a still white ledge is
-     what they asked to be rid of. The transition is dropped so a depth that arrives while they are
-     not looking snaps instead of sliding. The webview also keeps the falling class off entirely in
-     this state, so this is the second of two locks on the same door. */
+     Now that nothing settles, December is movement and nothing else, so a reader who asked for
+     less motion gets no snow at all rather than part of it. The webview also keeps the falling
+     class off entirely in this state, so this is the second of two locks on the same door. */
   @media (prefers-reduced-motion:reduce){
-    body.snow-fall .sn-l{display:none;}
-    .tabs::after,.inner::after,.body::after{transition:none;}}
+    body.snow-fall .sn-l{display:none;}}
   /* A THEME WITH A LANDSCAPE NEEDS THE BOARD TO SHOW IT, and the shell writes that once rather than
      every theme writing the same line (docs/panel-themes/reach-and-preview.md, 2-3). The surface a
      theme puts on the board is then its own (an ::before, a gradient, nothing at all).
@@ -669,6 +612,14 @@ module.exports = `
   .mascot-wrap[data-state="float"] .mwarn{top:7.2px;}
   .mascot-wrap[data-state="sleep"] .mwarn{top:-15px;}
   .mascot-wrap[data-state="blackhole"] .mwarn{top:-8.4px;}
+  /* ...and the ninth drawing (shop.js, the working scene's second cell). It lands on the same
+     figure the base rule carries, and that is a measurement rather than a coincidence: its canvas
+     is 152x136, so it is the tallest of the nine against the 88x74 box, the height binds first and
+     the canvas is drawn with no slack above it at all. Its ink starts at row 0, so there is no
+     padding inside the canvas either and the bubble sits at the box's own top edge. Written out
+     anyway, as the eight above it are: a rule per state is what makes a redrawn mascot a failing
+     check instead of a bubble pointing at air (test/panel-css.test.js, section 2a) */
+  .mascot-wrap[data-state="digging"] .mwarn{top:-15px;}
   .mwarn.calm{animation:none;cursor:default;}
   .mwarn.mid{animation:pulse 1.9s ease-in-out infinite;}
   .mwarn.high{animation:pulse 1.2s ease-in-out infinite;}
@@ -1027,6 +978,22 @@ module.exports = `
   .am-npc:hover{border-color:var(--muted);}
   .am-npc.on{border-color:#e8895a;background:rgba(232,137,90,.18);}
   .am-npc .cr-sprite{image-rendering:pixelated;}
+  /* AN APPEARANCE THAT HAS NOT BEEN BOUGHT. Two of the forty-two are on the shop's shelf and the
+     rest are free (shop.js), and the cell for one of the two is drawn AT FULL STRENGTH and is not
+     hidden. Both halves of that were measured and neither is a taste:
+       FADING IT LOSES ONE OF THEM OUTRIGHT. The snowboarding crab is a white bobble hat over a
+       cream body, and at reduced opacity on the plate these cells use it goes into the plate.
+       HIDING IT IS THE 1.45.0 FAULT AGAIN, which was four drawings shipped in the package that no
+       reader could reach, with nothing anywhere to say so.
+     So what says it has a price is a MARK, the same price-tag glyph the shop's own heading wears,
+     in the corner at the body text colour rather than the muted one: it is the thing the cell is
+     saying, not a footnote to it. The cursor stops being a pointer, because pressing it does
+     nothing (the script refuses, and so does the host). */
+  .am-npc.locked{position:relative;cursor:default;}
+  .am-npc.locked:hover{border-color:transparent;}
+  .am-lock{position:absolute;top:2px;right:2px;display:block;color:var(--text);
+    line-height:0;pointer-events:none;}
+  .am-lock svg{width:14px;height:14px;display:block;}
   .cr-modelsel.m-opus{background:rgba(232,137,90,.95);}
   .cr-modelsel.m-sonnet{background:rgba(90,154,232,.95);}
   .cr-modelsel.m-haiku{background:rgba(95,184,122,.95);}
@@ -1348,6 +1315,24 @@ module.exports = `
   /* ...and the same chip at the size the drawing would be, in the block beside the Buy button, so
      that block is the same shape whichever shelf the aimed row came off */
   .sh-try .th-chip{width:88px;height:74px;border-radius:10px;flex:none;}
+  /* --- THE THIRD SHELF: two of the agents' appearances, under the third prefix (shop.js).
+     Drawn exactly as the two rows above it are, behind the same hairline and on the same 64px
+     cell, because the reason is the same one twice over: the grid above is a rectangle sized to
+     the widest scene, and what is sold here is not one of five moments either. It is what one of
+     the subagents in the Crew roster is wearing. */
+  .sh-crew{margin-top:11px;padding-top:11px;border-top:1px solid var(--iborder);}
+  .sh-crew .sh-opts{grid-template-columns:repeat(auto-fit,minmax(60px,64px));}
+  /* WHAT ITS CELL SHOWS IS A SPRITE AND NOT A PICTURE FILE. These two are sheets of 64px cells in
+     one row, so the whole file in an image box is sixteen crabs side by side; the script crops one
+     cell of it to the measured character and this draws that crop the way the roster draws one.
+     The nearest-neighbour scaling is the roster's rule and not a new one: this is pixel art. */
+  .sh-cell .cr-sprite{image-rendering:pixelated;cursor:inherit;}
+  /* ...and the same sprite at the size the drawing would be, in the block beside the Buy button,
+     inside a box the shape of the mascot's own, so that block is one shape whichever shelf the
+     aimed row came off. The sprite stands on the bottom edge, as every other preview here does */
+  .sh-sprite{width:88px;height:74px;flex:none;display:flex;align-items:flex-end;
+    justify-content:center;}
+  .sh-sprite[hidden]{display:none;}
   /* A THEME THAT IS NO LONGER SOLD AND WAS NEVER BOUGHT HAS NO CELL AT ALL, so it has no style
      either (2026-11-28, webview.js, shopThemeCellHtml). There was a greyed-out plate with the word
      "Gone" on it here, and it was the right answer to the wrong question: a shelf of eight cells

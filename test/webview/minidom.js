@@ -43,9 +43,9 @@ class Element {
     // assignment (style.display = 'none') and reads back off the object, which is what it has
     // always done here. A CUSTOM property goes through setProperty, and these three used to be
     // no-ops, so a script that wrote one had nowhere to write it and no test could see it: the
-    // panel's snow depth is a custom property and its whole output was invisible. Kept in a map of
-    // its own rather than on the object, because a custom property's name is not a JS identifier
-    // and mixing the two would let "--sn" collide with a named property one day.
+    // credits counter's scale is a custom property and its whole output was invisible. Kept in a
+    // map of its own rather than on the object, because a custom property's name is not a JS
+    // identifier and mixing the two would let a property with dashes collide with a named one.
     this.style = {
       _p: {},
       setProperty(k, v) { this._p[k] = String(v); },

@@ -1051,10 +1051,13 @@ test('shop: open answers with the catalog, nothing owned and nothing held', () =
   const row = (slot, key) => r.state.slots.filter((s) => s.id === slot)[0].opts.filter((o) => o.key === key)[0];
   assert.equal(row('quiet', 'idle').owned, true);
   assert.equal(row('typing', 'working').owned, true);
-  assert.equal(row('work', 'coding').owned, true, 'the shared free drawing is not had in both scenes');
   assert.equal(row('burn', 'despair').owned, true);
   assert.equal(row('burn', 'float').owned, false);
   assert.equal(row('quiet', 'sleep').owned, false, 'a priced drawing was had for nothing');
+  // the working scene's second cell was `coding` borrowed from the scene above it until 1.48.0, and
+  // is now a drawing of its own with a price on it (shop.js, SLOTS and the stopgap it names)
+  assert.equal(row('work', 'digging').owned, false, 'a priced drawing was had for nothing');
+  assert.equal(row('work', 'working').owned, true);
   // EVERY SCENE FALLS BACK TO SOMETHING FREE, which is what stops a fresh install having a scene
   // it cannot fill. Read off the catalog rather than listed here, so a drawing moving rung cannot
   // leave a scene unfillable without this failing
@@ -1067,7 +1070,9 @@ test('shop: open answers with the catalog, nothing owned and nothing held', () =
   // is why quiet is settled here and not after the purchase a few tests down
   assert.deepEqual(r.state.slots.map((s) => s.pick),
     shop.SLOTS.map((s) => s.opts.filter((k) => !shop.itemOf(k).price).length > 1));
-  assert.deepEqual(r.state.slots.map((s) => s.pick), [false, true, true, false, false]);
+  // typing alone, since 1.48.0: the working scene's second drawing is priced, so that scene is
+  // settled for a fresh install exactly as quiet and burn are
+  assert.deepEqual(r.state.slots.map((s) => s.pick), [false, true, false, false, false]);
   assert.equal(r.free, r.balance, 'nothing is riding, so the whole balance may be spent');
   assert.equal(shopRec(), null, 'opening the shop wrote a record');
 });
@@ -1096,6 +1101,67 @@ test('shop: the shelf carries the row that has no scene, and it is sold like the
   assert.deepEqual(r.state.pool.opts.map((o) => o.owned), shop.POOL.map((k) => !shop.itemOf(k).price));
   assert.equal('on' in r.state.pool.opts[0], false, 'which ones are in play is not in the reply');
   assert.equal(shopRec(), null, 'reading the shelf wrote a record');
+});
+
+// THE THIRD SHELF (1.48.0): two of the agents' appearances, under a third prefix. What makes it a
+// shelf of its own rather than a third kind of mascot is that NOTHING ON IT IS WORN HERE -- an
+// appearance goes on an agent, in the Crew roster -- so the block carries no `free` and no `pick`,
+// and the question it answers is only whether the reader has it.
+test('shop: the shelf carries the agents\' appearances, priced off the sheet rather than declared', () => {
+  const r = send({ type: 'shop', op: 'open', n: 14 });
+  assert.deepEqual(r.state.crew.opts.map((o) => o.key), shop.CREW.map((c) => c.key));
+  assert.equal(r.state.crew.name, shop.CREW_NAME);
+  assert.equal(r.state.crew.when, shop.CREW_WHEN);
+  assert.equal('free' in r.state.crew, false, 'a shelf where nothing is worn named a fallback');
+  assert.equal('pick' in r.state.crew, false, 'a shelf where nothing is worn said a press could choose');
+  // THE PRICE IS COUNTED AND NOT DECLARED: the rung is the sprite sheet's own frame count, read off
+  // the roster's catalog, so a sheet rebuilt with twice the frames moves its price with it
+  const sheets = require(path.join(ROOT, 'sprites.js')).buildNpcCatalog((n) => n, null);
+  for (const o of r.state.crew.opts) {
+    assert.ok(sheets[o.key], o.key + ' is sold and is not an appearance');
+    assert.equal(o.price, shop.rungOf(sheets[o.key].idleFrames), o.key + ' is not priced off its frames');
+    assert.ok(shop.PRICES.indexOf(o.price) >= 0, o.key + ' is priced off the ladder');
+    assert.equal(o.owned, false, 'a priced appearance was had for nothing');
+  }
+  // AND THE RECORD KEY IS THE THIRD PREFIX, which is the whole of what this shelf cost: not one
+  // mascot key and not one theme key moved for it
+  assert.deepEqual(shop.CREW.map((c) => shop.slotOf(c.key)),
+    shop.CREW.map((c) => shop.NPC_PREFIX + c.key));
+  assert.deepEqual(shop.CREW.map((c) => shop.kindOf(c.key)), shop.CREW.map(() => shop.NPC_SLOT));
+  // ...and it is NOT a theme, which is the one place the old `it.slot` test would have got this
+  // wrong: both shelves' rows carry a `slot`, so an appearance would have been worn by the panel
+  for (const c of shop.CREW) {
+    assert.equal(shop.isTheme(c.key), false, c.key + ' reads as a theme');
+    assert.equal(shop.whyNotTheme([shop.slotOf(c.key)], c.key), 'that is not a theme');
+  }
+  assert.equal(shopRec(), null, 'reading the shelf wrote a record');
+});
+
+// AND THE REFUSAL IS THE HOST'S. 40 of the 42 appearances are free and this stands in the way of
+// exactly two, which is why the default is YES: a key with no row on the shelf is one of the forty.
+test('shop: an appearance nobody bought cannot be put on an agent, and the free ones are untouched', () => {
+  const put = (name, appearance) => onMessage({ type: 'setAppearance', name, appearance });
+  const worn = () => lastPush().appearance || {};
+  const sold = shop.CREW[0].key;
+  put('code-reviewer', sold);
+  assert.equal(worn()['code-reviewer'], undefined, 'an appearance nobody bought was put on an agent');
+  assert.equal((gs.data.agentAppearanceV1 || {})['code-reviewer'], undefined, 'it was stored anyway');
+  assert.equal(shop.whyNotNpc([], sold), 'that has not been bought');
+  assert.equal(shop.whyNotNpc([shop.slotOf(sold)], sold), null);
+  // ...and a free one goes on without anything in the way, including a key the roster has that this
+  // module has never heard of: the shop refuses what it SELLS and nothing else
+  put('code-reviewer', 'miner');
+  assert.equal((gs.data.agentAppearanceV1 || {})['code-reviewer'], 'miner', 'a free appearance was refused');
+  assert.equal(shop.whyNotNpc([], 'miner'), null);
+  assert.equal(shop.whyNotNpc([], 'nothing-at-all'), null);
+  // and clearing it is never refused, whatever was on it
+  put('code-reviewer', '');
+  assert.equal((gs.data.agentAppearanceV1 || {})['code-reviewer'], undefined, 'it could not be cleared');
+  // THE PUSH CARRIES THE REFUSALS AND NOT THE PERMISSIONS, because almost everything is free
+  assert.deepEqual(lastPush().shop.npcLocked, shop.CREW.map((c) => c.key));
+  assert.deepEqual(lastPush().shop.npcLocked, shop.lockedNpcs(lastPush().shop.owned),
+    'the push worked the locks out differently from shop.js');
+  assert.equal(shopRec(), null, 'a refused choice wrote a money record');
 });
 
 test('shop: credits riding on a live round cannot be spent, and a refusal writes nothing', () => {
@@ -1246,6 +1312,55 @@ test('shop: a purchase that loses the merge is neither taken nor paid for', () =
   assert.equal(stored.spent, other.spent + priceOf('float'), 'the second purchase was not charged for');
 });
 
+// WHAT WAS FREE YESTERDAY IS HANDED OVER, NOT TAKEN BACK. The two appearances on the third shelf
+// shipped free in 1.45.0, so a reader already wearing one is given it for nothing when the price
+// arrives. The handler on its own again, because what is being checked is the WRITE: that it goes
+// in once, that running it again does nothing at all, and that it mints no credit in either
+// direction.
+test('shop: an appearance that was free is handed over once, for nothing, however often it is run', () => {
+  const sold = shop.CREW.map((c) => c.key);
+  let stored = null, writes = 0, nets = [];
+  const h = shop.createHandler({
+    reply() {}, budget: () => 1e9, replica: () => 'bbbbbbbbbbbbbbbb', ensureReplica() {},
+    record: (net, extra) => { writes++; nets.push(net); stored = shop.merge(stored, extra.shop); return { shop: stored }; },
+    storedShop: () => stored, push() {}, log() {}
+  });
+  // what the reader is wearing: one of the two that are now sold, and two of the forty that are not
+  assert.equal(h.adopt([sold[0], 'miner', 'witch']), true, 'nothing was handed over');
+  assert.equal(writes, 1, 'the handover was not one write');
+  assert.deepEqual(nets, [0], 'the bank was handed something by a handover');
+  assert.deepEqual(Object.keys(stored.owned), [shop.slotOf(sold[0])],
+    'a free appearance was stored, or the sold one was not');
+  assert.equal(stored.spent, 0, 'a handover charged credits');
+  assert.equal(stored.moves, 1);
+  // IDEMPOTENT: the second run finds the key already there, so there is no write and no move. This
+  // runs at every activation for the rest of this product's life, so "no write" is the whole point
+  assert.equal(h.adopt([sold[0], 'miner', 'witch']), false, 'the handover ran twice');
+  assert.equal(writes, 1, 'the second run wrote to the ledger');
+  assert.equal(stored.moves, 1, 'the second run moved the record\'s clock');
+  assert.equal(stored.spent, 0);
+  // ...and it is the record that answers afterwards, so the thing handed over can be used
+  assert.equal(shop.whyNotNpc(h.owned(), sold[0]), null, 'what was handed over cannot be worn');
+  assert.equal(shop.whyNotNpc(h.owned(), sold[1]), 'that has not been bought',
+    'the one they were NOT wearing was handed over too');
+  assert.deepEqual(shop.lockedNpcs(h.owned()), [sold[1]]);
+  // A HANDOVER IS NOT A PURCHASE, which is what keeps the one-direction promise honest: the balance
+  // is exactly what it was
+  // (=== rather than assert.equal, which is strict here and tells -0 from 0: netOf is -spent)
+  assert.ok(shop.netOf(stored) === 0, 'a handover moved the balance');
+  // and nothing at all happens for a reader wearing none of them
+  let other = null;
+  const h2 = shop.createHandler({
+    reply() {}, budget: () => 1e9, replica: () => 'cccccccccccccccc', ensureReplica() {},
+    record: (net, extra) => { other = extra.shop; return { shop: other }; },
+    storedShop: () => other, push() {}, log() {}
+  });
+  assert.equal(h2.adopt(['miner', 'nothing-at-all']), false);
+  assert.equal(other, null, 'a reader wearing none of them was written to storage');
+  assert.equal(h2.adopt([]), false);
+  assert.equal(h2.adopt(null), false, 'a missing list was treated as a handover');
+});
+
 test('shop: what every push carries is what was bought and what is worn', () => {
   const d = lastPush();
   assert.ok(d.shop, 'nothing about the shop on the push');
@@ -1276,15 +1391,13 @@ test('shop: a scene takes only a drawing that goes in it and has been bought', (
   wear('typing', 'working');
   assert.equal(worn().typing, 'working');
   assert.equal(gs.data.mascotSlotsV1.typing, 'working', 'the choice is not in globalState');
-  // ...and the same in the scene that governs the working step's busy cell, which is the press the
-  // reader did not have (docs/shop-spec.md, 3-1b). ONE PRESS MOVES ONE CELL: the typing scene keeps
-  // what it was just given, so the two cells that both mean "a reply is landing" answer separately
-  wear('work', 'coding');
-  assert.equal(worn().work, 'coding');
-  assert.equal(worn().typing, 'working', 'one scene\'s choice reached another scene');
-  assert.equal(gs.data.mascotSlotsV1.work, 'coding');
-  wear('work', 'working');
-  assert.equal(worn().work, 'working', 'the drawing that cell always had could not be put back');
+  // ...AND THE SCENE BESIDE IT DID NOT MOVE WITH IT, which used to be checked by putting the shared
+  // drawing into both scenes in turn. NO TWO SCENES SHARE A DRAWING SINCE 1.48.0: the working
+  // scene's second cell was `coding` borrowed from typing and is a drawing of its own now, so what
+  // is left to say is that one press wrote one key, which is the same property read off the store
+  assert.deepEqual(Object.keys(gs.data.mascotSlotsV1), ['typing'],
+    'one press wrote more than one scene');
+  assert.equal(worn().work, 'working', 'a press on one scene moved another');
   // and back again, by name, which is what keeps an explicit choice of the free drawing
   wear('burn', 'despair');
   assert.equal(worn().burn, 'despair', 'the bought drawing could not be taken back out');
@@ -1293,8 +1406,11 @@ test('shop: a scene takes only a drawing that goes in it and has been bought', (
   assert.equal(worn().burn, 'float');
   // REFUSED BY THE HOST, every one of them, and nothing moves
   const before = JSON.stringify(worn());
+  // ...`work` <- `digging` among them: that cell is priced from 1.48.0 and this record holds only
+  // the floating crab, so the scene it stands in is refused like every other unbought drawing
   for (const [slot, key] of [['quiet', 'float'], ['typing', 'float'], ['burn', 'coding'],
-    ['spent', 'float'], ['nope', 'idle'], ['burn', 'nothing'], ['burn', ''], ['quiet', 'mascot:idle']]) {
+    ['spent', 'float'], ['nope', 'idle'], ['burn', 'nothing'], ['burn', ''], ['quiet', 'mascot:idle'],
+    ['work', 'digging'], ['work', 'coding']]) {
     wear(slot, key);
     assert.equal(JSON.stringify(worn()), before, slot + ' <- ' + key + ' was allowed');
   }

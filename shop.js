@@ -7,10 +7,16 @@
 // anything: it belongs to no scene and turns up on its own. It costs ten times as much because it
 // is twice the drawing, eight frames against four, and the ladder is read off frames (PRICES).
 //
-// Nothing that was free has a price put on it, and that rule has held through every addition: the
-// agents' 34 appearances stay free, the rooms stay free, every scene keeps the free drawing it
+// Nothing that was free has a price put on it, and that rule has held through every addition: 40 of
+// the agents' 42 appearances stay free, the rooms stay free, every scene keeps the free drawing it
 // opened with, and the drawing shown WHILE the account is being used (mascot-coding.png) is free
 // and is a scene's fallback rather than a catalog row anybody has to buy.
+//
+// THE COUNT WAS WRONG IN THIS HEADER FOR A YEAR (it said 34) and the figure is now counted rather
+// than written: 42 is what sprites.js builds, 23 human, 15 monster and 4 crab. Two of the four
+// crabs are the THIRD SHELF below and are the only appearances with a price on them; they were
+// free for one release (1.45.0 to 1.47.0) and the readers who are already wearing one keep it for
+// nothing, which is the same promise the first sentence of this paragraph makes (see `grant`).
 //
 // The shelf has room for more and the rest of it is empty on purpose. What goes there has not been
 // decided, so the screen draws the empty slots as slots and this file does not invent names for
@@ -85,6 +91,41 @@
 // catalog row, which is the same shape the first shelf's rows have.
 const themes = require('./themes/registry');
 
+// --- THE THIRD PREFIX ---------------------------------------------------------------------------
+//
+// 2026-12-03, and it is the SECOND time the paragraph above has come true rather than a new idea:
+// the shop sells two of the agents' APPEARANCES, which are the sprites a reader puts on a
+// subagent in the Crew roster (sprites.js). Again not one stored key moved. A drawing is still
+// `mascot:float`, a theme is still `theme:forest`, and an appearance is `npc:crab_machete`.
+//
+// WHY THEY COULD NOT GO ON THE FIRST SHELF, since that is the question a reader of this file will
+// ask and the answer is structural rather than a preference. Two reasons and either is enough:
+//
+//   they are not drawn the way a mascot is   the eight mascot drawings are APNGs and the screen
+//                                           puts them in an <img>. These are SPRITE SHEETS: one
+//                                           row of 64px cells, 1024x64 for the machete. In an
+//                                           <img> that is sixteen crabs side by side
+//   the first shelf has no room for a row    shop.js asserts at load that every drawing in ITEMS
+//                                           stands in a scene or in the pool. A scene makes it a
+//                                           mascot and the pool makes it turn up on the panel,
+//                                           and this is neither: it is worn by an AGENT
+//
+// WHAT IS WORN IS NOT STORED HERE, exactly as it is not for the first two shelves. Which agent
+// wears which appearance is a preference and lives in globalState beside the nicknames
+// (extension.js, agentAppearanceV1). This shelf answers one question, "may they", and `whyNotNpc`
+// is the one place that answers it.
+//
+// THE PRICE IS COUNTED AND NOT DECLARED, which is the second shelf's discipline applied to the
+// first shelf's ladder: a drawing's rung is its FRAME COUNT (PRICES below), and a sprite sheet
+// states its frame count in the catalog sprites.js builds. So the price of one of these is read
+// off the sheet, the load check below holds it to a rung, and nobody writes a number down.
+//
+// IT ASKS sprites.js FOR THE CATALOG and hands it a uri function that returns the name it was
+// given: the urls are the webview's business and this module wants the frame counts. The bbox path
+// is left out, which sprites.js already treats as "no measurements" (it catches and falls back),
+// so this reads no file of its own.
+const npcSheets = require('./sprites').buildNpcCatalog((n) => n, null);
+
 // extension.js makes these (16 hex characters). Anything else, "__proto__" included, is dropped
 const REPLICA_RE = /^[0-9a-f]{16}$/;
 
@@ -103,8 +144,8 @@ const REPLICA_RE = /^[0-9a-f]{16}$/;
 // also means the ladder cannot drift, because nobody has to argue about how good a drawing is.
 //
 //     1K      4 frames    floating crab, sleeping crab
-//     10K     8 frames    black hole crab
-//     100K   16 frames    unclaimed
+//     10K     8 frames    black hole crab, snowboarding crab
+//     100K   16 frames    digging crab, machete crab
 //     1000K  32 frames    unclaimed
 //
 // Frames double while the price goes up tenfold, which is on purpose: drawing twice as many
@@ -112,14 +153,25 @@ const REPLICA_RE = /^[0-9a-f]{16}$/;
 // saved for rather than something they passed on the way.
 //
 // For scale, against this reader's own earning of 4,807 credits a day over 30 days: 1K is a
-// quarter of a day, 10K is two days, 100K is three weeks, 1000K is seven months. The top two
-// rungs are deliberately empty and may stay that way. A ladder with only its bottom rungs used is
-// still a ladder; a rung invented to fit one item is a number pulled out of the air.
+// quarter of a day, 10K is two days, 100K is three weeks, 1000K is seven months. The top rung is
+// deliberately empty and may stay that way. A ladder with only its lower rungs used is still a
+// ladder; a rung invented to fit one item is a number pulled out of the air.
 //
 // NOT RETUNED when CREDIT_UNIT moves. The ledger stores raw tokens and prices them on every read,
 // so a changed rate re-prices the past and leaves this where it is, which is the same promise the
 // casino's MIN_BET makes.
 const PRICES = Object.freeze([1000, 10000, 100000, 1000000]);
+
+// WHICH RUNG A FRAME COUNT STANDS ON, as a function rather than as a comment, because the third
+// shelf prices itself off it (see CREW below) and themes/registry.js prices itself off its own
+// count of pictures. Four frames is the bottom rung and every doubling is one step up, which is
+// exactly the table above read as arithmetic. A count that is not one of the four returns null and
+// the load check refuses the row, so a sixteen-and-a-half frame drawing cannot invent a rung.
+function rungOf(frames) {
+  if (!Number.isSafeInteger(frames) || frames < 4) return null;
+  const step = Math.log2(frames / 4);
+  return Number.isInteger(step) && step < PRICES.length ? PRICES[step] : null;
+}
 
 // The prefix every record key carries (`mascot:float`). It names the KIND of thing bought, not the
 // scene it is worn in, so the scenes below did not move a single stored key when they arrived:
@@ -145,7 +197,14 @@ const ITEMS = Object.freeze([
   { key: 'despair', name: 'Sinking crab', price: 0 },
   { key: 'stunned', name: 'Flat crab', price: 0 },
   { key: 'float', name: 'Floating crab', price: 1000 },
-  { key: 'blackhole', name: 'Black hole crab', price: 10000 }
+  { key: 'blackhole', name: 'Black hole crab', price: 10000 },
+  // 2026-12-03. Sixteen frames, so 100K by the ladder above, and it is the first thing on the
+  // first shelf to stand on that rung. It goes into the WORK scene's second cell, over the laptop
+  // crab that was standing there (see SLOTS): that cell was a stopgap and said so.
+  // IT CARRIES NO PICKAXE OF ITS OWN and must not be given one. The swing arc and the sparks are
+  // in the drawing, so the crab is not swinging at air; and the mine's pickaxe is a ten-rung
+  // ladder of its own (mine.js), so a mascot holding one would be holding tier 1 for ever
+  { key: 'digging', name: 'Digging crab', price: 100000 }
 ].map((s) => Object.freeze(s)));
 
 // --- THE SECOND SHELF: the panel themes ---------------------------------------------------------
@@ -187,6 +246,39 @@ const THEME_ID = 'theme';
 // aria-label rather than printed, because this product does not grow text for a decoration
 const THEME_NAME = 'Panel';
 const THEME_WHEN = 'Behind everything';
+
+// --- THE THIRD SHELF: two of the agents' appearances --------------------------------------------
+//
+// Catalog rows of exactly the shape the first two shelves have, so the screen draws them with the
+// code it already has. What is written here is WHICH appearances are sold and what they are
+// CALLED; the price is counted off the sprite sheet (rungOf, above) and the drawing itself is
+// sprites.js's.
+//
+// ONLY THE TWO. There are 42 appearances and 40 of them are free and stay free, which is the rule
+// the header states: nothing that was free has a price put on it. These two are the exception and
+// the exception is paid for in `grant` rather than taken from anybody -- they shipped free in
+// 1.45.0, were unreachable in the picker until 1.47.0, and every reader already wearing one is
+// handed it for nothing.
+//
+// WHY A LIST HERE AND NOT A DISCOVERY like the themes'. A theme is a directory that exists in
+// order to be sold; an appearance is one of 42 drawings that exist in order to be worn, and which
+// of them is on the price list is a DECISION. There is nothing in a sprite sheet to read it off,
+// and a `price: true` in sprites.js would put the shop inside the roster's own catalog.
+//
+// The third prefix, for the places that have to tell one shelf's key from another's (`kindOf`)
+const NPC_SLOT = 'npc';
+const NPC_PREFIX = NPC_SLOT + ':';
+const CREW = Object.freeze([
+  { key: 'crab_machete', name: 'Machete crab' },
+  { key: 'crab_snowboard', name: 'Snowboard crab' }
+].map((c) => Object.freeze(Object.assign({}, c, {
+  slot: NPC_PREFIX + c.key,
+  price: rungOf((npcSheets[c.key] || {}).idleFrames)
+}))));
+// The heading over the shelf's own block. Three words, as the second shelf's is: a cell carries a
+// tag and its name is in the aria-label rather than printed
+const CREW_NAME = 'Crew';
+const CREW_WHEN = 'Worn by an agent';
 
 // SOLD ONCE AND NO LONGER OFFERED. Empty today, and it is here rather than waiting to be invented:
 // `clean` below believes only keys it knows, so an item simply deleted from ITEMS would be cleaned
@@ -292,18 +384,27 @@ const RETIRED = Object.freeze([]);
 // the one scene that could not be chosen in (`pick` was false with a single drawing) into a row
 // with something to press. Making the sleeping crab the default is one word here if that is wanted.
 //
-// THE WORK SCENE SELLS NOTHING, and its second cell is a drawing another scene also holds. Both of
-// those are conditions rather than conveniences. Every drawing in the catalog already belongs to a
-// scene or to the pool, so a new cell can only hold a key some other scene has, and `shopForSale`
-// walks the whole shelf without de-duplicating: a PRICED key standing in two scenes would put the
-// one aiming bar on two cells at once. Only the free drawings may be shared, and `coding` is the one
-// which says the thing this cell shares with typing, that a reply is landing. Its id is `work` and
-// not `working`, because `working` is already a step's name and a drawing's key and a third meaning
-// would make a typo in the rung table invisible (webview.js, MASCOT_ART).
+// THE WORK SCENE SOLD NOTHING UNTIL 1.48.0 and its second cell was `coding`, a drawing the typing
+// scene also holds. That was a STOPGAP and was written down as one when the scene arrived: there
+// was no new drawing for it, so it borrowed the one next door, and the note said reversing it
+// would be one word (docs/shop-spec.md, 3-1b). The word is `digging`.
+//
+// REPLACED AND NOT ADDED, which is the measurement rather than the taste. A third cell would make
+// the shelf three wide, and the shelf is a rectangle as wide as its widest scene: ten cells at
+// 64px become ten at 41.5 (-35%) and the four empty `Soon` slots become nine. What is bought for
+// that is a cell holding a drawing that is already on the screen one row up.
+//
+// WHAT THE RULES ABOVE STILL REQUIRE, now that this cell is priced: a scene's `free` must be free,
+// and a PRICED key may stand in only one scene (`shopForSale` in webview.js walks the shelf without
+// de-duplicating, and one priced key in two scenes would put the single aiming bar on two cells).
+// `digging` stands only here, so both hold. `coding` is free and may still be shared, and it is
+// not: it stands in typing alone now.
+// The id is `work` and not `working`, because `working` is already a step's name and a drawing's
+// key and a third meaning would make a typo in the rung table invisible (webview.js, MASCOT_ART).
 const SLOTS = Object.freeze([
   { id: 'quiet', name: 'Quiet', when: 'Nothing answered', free: 'idle', opts: ['idle', 'sleep'] },
   { id: 'typing', name: 'Typing', when: 'Light load', free: 'coding', opts: ['coding', 'working'] },
-  { id: 'work', name: 'Working', when: 'Steady load', free: 'working', opts: ['working', 'coding'] },
+  { id: 'work', name: 'Working', when: 'Steady load', free: 'working', opts: ['working', 'digging'] },
   { id: 'burn', name: 'Burning', when: 'Heavy load', free: 'despair', opts: ['despair', 'float'] },
   { id: 'spent', name: 'Spent', when: 'Overloaded', free: 'stunned', opts: ['stunned'] }
 ].map((s) => Object.freeze(Object.assign({}, s, { opts: Object.freeze(s.opts) }))));
@@ -341,19 +442,19 @@ const OPS = Object.freeze(['buy']);
 // EVERYTHING THE SHOP HAS EVER SOLD, both shelves, in the order a record is read in. Every rule
 // below that walks "the catalog" walks this, which is what keeps the two prefixes from being two
 // shops: one `owned`, one `spent`, one merge, one set of refusals.
-// The order is fixed (the first shelf, then what it has retired, then the second), so `ownedList`
-// reads the same whichever window wrote the record
-const CATALOG = Object.freeze(ITEMS.concat(RETIRED).concat(THEMES));
+// The order is fixed (the first shelf, then what it has retired, then the second, then the third),
+// so `ownedList` reads the same whichever window wrote the record
+const CATALOG = Object.freeze(ITEMS.concat(RETIRED).concat(THEMES).concat(CREW));
 
 const BY_KEY = new Map(CATALOG.map((s) => [s.key, s]));
 const BY_SLOT = new Map(SLOTS.map((s) => [s.id, s]));
 function itemOf(key) { return (typeof key === 'string' && BY_KEY.get(key)) || null; }
-// A ROW KNOWS WHICH PREFIX IT BELONGS TO, which is the whole of what the second prefix costs. The
-// first shelf's rows carry none, because they are the ones that were here before there were two and
-// a field added to them would be a field in every record that ever quoted one; the second shelf's
-// rows carry `slot` because the register builds them. A key the catalog has no row for falls back
-// to the first prefix, so a stored `mascot:something` from a build that sold it still reads
-// `retired` is on the second shelf's rows for the same reason and reads as false off the first: a
+// A ROW KNOWS WHICH PREFIX IT BELONGS TO, which is the whole of what a second and a third prefix
+// cost. The first shelf's rows carry none, because they are the ones that were here before there
+// was more than one and a field added to them would be a field in every record that ever quoted
+// one; the other two shelves' rows carry `slot`. A key the catalog has no row for falls back to the
+// first prefix, so a stored `mascot:something` from a build that sold it still reads.
+// `retired` is on the second shelf's rows for the same reason and reads as false off the others: a
 // drawing that leaves the shop moves to RETIRED above and has no row left to carry a flag
 function slotOf(key) {
   const it = itemOf(key);
@@ -361,15 +462,52 @@ function slotOf(key) {
 }
 for (const s of CATALOG) KNOWN_SLOTS[slotOf(s.key)] = 1;
 
+// --- WHICH SHELF A KEY IS OFF, ASKED IN ONE PLACE -----------------------------------------------
+//
+// *** THIS FUNCTION EXISTS BECAUSE `it.slot` WAS THE TEST FOR "IS THIS A THEME". ***
+//
+// With two shelves that was true by accident: only the second shelf's rows carried a `slot`, so
+// `it.slot` meant "not the first shelf" and "the second shelf" at the same time. A THIRD shelf
+// splits those two sentences apart, and every reader of the old one would have gone on believing
+// the second. The worst of them was `settle`, which wears what was just bought if `bought.slot`:
+// buying the machete crab would have written `crab_machete` into the panel's THEME preference, and
+// the panel would then have tried to wear a theme that does not exist.
+//
+// So the test is the PREFIX, stated once, and nothing outside this block reads `slot` to decide
+// what a row is. The prefixes are the three constants above, so a fourth shelf is one line here
+// and a compile error at the three call sites rather than a silent fourth meaning.
+// The three answers are the three prefixes themselves, read from where each one is already
+// declared, so there is no second spelling of any of them in this file
+function kindOf(key) {
+  const it = itemOf(key);
+  if (!it) return null;                                        // nothing is sold under that name
+  if (!it.slot) return SLOT;                                   // the first shelf carries no slot
+  if (it.slot.indexOf(THEME_PREFIX) === 0) return themes.PREFIX;
+  if (it.slot.indexOf(NPC_PREFIX) === 0) return NPC_SLOT;
+  return SLOT;
+}
+// ...and the one question two of the three call sites actually ask
+function isTheme(key) { return kindOf(key) === themes.PREFIX; }
+
 // every price has to be one of the table's or nothing at all, or the rule above is a comment
-// rather than a rule. BOTH SHELVES: the second one counts its own rungs (themes/registry.js) and
-// this is what stops that count from inventing one
+// rather than a rule. ALL THREE SHELVES: the second counts its own rungs (themes/registry.js) and
+// the third counts frames off a sprite sheet (rungOf), and this is what stops either count from
+// inventing one. A row whose price came back null, because the sheet it was counted off is missing
+// or has a frame count no rung matches, fails here rather than being drawn for nothing
 for (const s of CATALOG) {
   if (s.price !== 0 && PRICES.indexOf(s.price) < 0) throw new Error('shop: ' + s.key + ' is priced outside the table');
 }
-// and two rows may not claim one key: `owned` is keyed by it. ACROSS BOTH SHELVES, because the wire
-// carries a bare key and `itemOf` is the only thing that resolves one: a theme called `float` would
-// otherwise be bought by pressing a drawing
+// ...and the third shelf's rows have to be drawings that EXIST, which is the one thing its list
+// above cannot check for itself: a typo in a key would otherwise be a cell with no sprite in it and
+// a price counted off `undefined`. It is also the shelf's whole purpose, since nothing is worn here
+// and the drawing is the thing bought
+for (const c of CREW) {
+  if (!npcSheets[c.key]) throw new Error('shop: ' + c.key + ' is on the crew shelf and is not an appearance');
+  if (!c.price) throw new Error('shop: ' + c.key + ' is on the crew shelf for nothing, which is what free already is');
+}
+// and two rows may not claim one key: `owned` is keyed by it. ACROSS ALL THREE SHELVES, because the
+// wire carries a bare key and `itemOf` is the only thing that resolves one: a theme called `float`
+// would otherwise be bought by pressing a drawing
 (function () {
   const seen = Object.create(null);
   for (const s of CATALOG) {
@@ -408,6 +546,12 @@ for (const s of CATALOG) {
     for (const k of s.opts) {
       const it = itemOf(k);
       if (!it) throw new Error('shop: ' + s.id + ' holds ' + k + ', which is not a row');
+      // ...AND IT HAS TO BE OFF THE FIRST SHELF. A scene is a moment the mascot box is drawn in, so
+      // what goes in it is a mascot drawing: a theme is worn by the whole panel and an appearance is
+      // worn by an agent, and neither has anything the 88x74 box could draw. This was free with two
+      // shelves (a scene's key resolving to a row at all meant the first shelf) and is a statement
+      // now that there are three
+      if (kindOf(k) !== SLOT) throw new Error('shop: ' + s.id + ' holds ' + k + ', which is not a mascot drawing');
       if (k === s.free && it.price) throw new Error('shop: ' + s.id + ' falls back to something priced');
       if (inScenes.has(k) && it.price) {
         throw new Error('shop: ' + k + ' is priced and stands in both ' + inScenes.get(k) + ' and ' + s.id);
@@ -425,6 +569,9 @@ for (const s of CATALOG) {
   for (const k of POOL) {
     const it = itemOf(k);
     if (!it) throw new Error('shop: the pool holds ' + k + ', which is not a row');
+    // and off the first shelf, for the reason a scene's drawings have to be: this one is drawn in
+    // the same box, over whatever is in it
+    if (kindOf(k) !== SLOT) throw new Error('shop: the pool holds ' + k + ', which is not a mascot drawing');
     // A POOL ITEM MAY BE PRICED, and the black hole is (10K, PRICES). It reads oddly at first,
     // since nobody can summon it to look at what they bought, and the answer is that randomPool
     // already filters by ownership: an unbought pool drawing is not in play, so buying it is what
@@ -719,19 +866,39 @@ function whyNotPool(ownedSlots, key) {
 // is the shape decision, and it is why this sits beside wornSlots and not beside randomPool.
 function wornTheme(ownedSlots, pref) {
   const want = (pref && typeof pref[THEME_ID] === 'string') ? pref[THEME_ID] : '';
-  const it = itemOf(want);
-  if (it && it.slot && heldIn(ownedSlots, want)) return want;
+  if (isTheme(want) && heldIn(ownedSlots, want)) return want;
   return THEME_FREE;
 }
 // Why `id` cannot be worn, or null. Asked on the message for the same reason whyNotWear is: a theme
 // nobody bought cannot be worn however the press was made, and the screen is not what stops it.
-// `it.slot` is the test for "is this a theme at all": only the second shelf's rows carry one, so a
-// drawing's key cannot be worn by the panel and a theme's key cannot be put into a scene
+// `isTheme` is the test for "is this a theme at all", and it reads the row's PREFIX rather than
+// merely the presence of a `slot`: with three shelves, having one no longer means being a theme
+// (kindOf, above). So a drawing's key cannot be worn by the panel, an appearance's cannot either,
+// and a theme's key cannot be put into a scene
 function whyNotTheme(ownedSlots, id) {
-  const it = itemOf(id);
-  if (!it || !it.slot) return 'that is not a theme';
+  if (!isTheme(id)) return 'that is not a theme';
   if (!heldIn(ownedSlots, id)) return 'that has not been bought';
   return null;
+}
+// --- AND WHETHER AN AGENT MAY WEAR AN APPEARANCE ------------------------------------------------
+//
+// The same discipline, and the shape of the answer is the one difference worth stating: there are
+// 42 appearances and only the two on the third shelf have a price, so the DEFAULT IS YES. A key
+// this file has no row for is one of the 40 free ones (or a key the roster does not have either,
+// which the host refuses on its own grounds), and the only thing this function stands in the way of
+// is an unbought row of the shelf above.
+//
+// WHAT IS WORN IS NOT STORED HERE. This is asked by the host on the message that sets an agent's
+// appearance and again when the push is composed (`npcLocked`), so the screen is not what stops it
+function whyNotNpc(ownedSlots, key) {
+  if (kindOf(key) !== NPC_SLOT) return null;          // not on the price list: free, like 40 of them
+  if (!heldIn(ownedSlots, key)) return 'that has not been bought';
+  return null;
+}
+// ...and the same answer as a list, for the push: the appearances a reader may NOT use. The screen
+// draws a lock on exactly these and works nothing out for itself
+function lockedNpcs(ownedSlots) {
+  return CREW.filter((c) => !heldIn(ownedSlots, c.key)).map((c) => c.key);
 }
 
 // Why `slot` cannot be given `key`, or null. The host asks this on the message, so the screen is
@@ -776,6 +943,43 @@ function act(rec, op) {
   const owned = Object.assign({}, rec.owned);
   owned[slotOf(it.key)] = 1;
   return Object.assign({}, rec, { owned, spent: rec.spent + it.price, moves: rec.moves + 1 });
+}
+
+// --- WHAT WAS FREE YESTERDAY IS NOT TAKEN AWAY TODAY --------------------------------------------
+//
+// The two appearances on the third shelf shipped FREE in 1.45.0 and anybody could be wearing one
+// when this build arrives. The header's rule is that nothing free has a price put on it, and the
+// only way to put a price on these and still keep that rule is to hand them, for nothing, to the
+// readers who already have them.
+//
+// FOUR PROPERTIES, and each one is a thing this function must not do:
+//
+//   IT IS IDEMPOTENT      a key already in `owned` is not granted again, so nothing is written and
+//                         `moves` does not advance. Run it at every activation for the rest of this
+//                         product's life and the second run onwards is a no-op
+//   IT MINTS NOTHING      `spent` is untouched. A grant is not a purchase and not a refund: the
+//                         balance is exactly what it was, which is what keeps `netOf` honest
+//   IT IS ONE RECORD      what is held and what it cost stay the two fields of one object, adopted
+//                         together and dropped together, as every other move here does
+//   IT GRANTS ONLY ROWS   a key with no catalog row is ignored rather than stored, the same rule
+//                         `clean` keeps. The caller hands it whatever the reader happens to be
+//                         wearing, which is mostly the 40 free appearances
+//
+// It returns the SAME OBJECT when there is nothing to grant, so the caller tests identity and does
+// not write (act()'s convention, and the forge's before it).
+function grant(rec, keys) {
+  if (!rec || !Array.isArray(keys)) return rec;
+  let owned = null;
+  for (const k of keys) {
+    const it = itemOf(k);
+    if (!it || !it.price) continue;                  // free comes with the extension, not a record
+    const s = slotOf(k);
+    if (rec.owned[s]) continue;                      // already theirs: a second grant is not a move
+    if (!owned) owned = Object.assign({}, rec.owned);
+    owned[s] = 1;
+  }
+  if (!owned) return rec;
+  return Object.assign({}, rec, { owned, moves: rec.moves + 1 });
 }
 
 // --- what the webview sees ----------------------------------------------------------------------
@@ -844,6 +1048,18 @@ function view(rec) {
       opts: THEMES.map((t) => ({
         key: t.key, name: t.name, price: t.price, owned: owns(st, t.key), retired: !!t.retired
       }))
+    },
+    // THE THIRD SHELF, in the same shape again: what it is, what it costs, is it mine. There is no
+    // `pick` and no `free` on this block, and both absences say the same thing: NOTHING IS WORN
+    // HERE. A scene holds one drawing and the panel wears one theme, so both of those shelves
+    // answer "which one"; an appearance is put on an AGENT, in the Crew roster, and which agent
+    // wears what is not this screen's question. So an owned cell has nothing to press and says so
+    // by not being a button, exactly as a settled scene's cell does.
+    // AND NO EMPTY CELLS, for the second shelf's reason: this shelf is as long as the list of
+    // things on the price list, and the 40 free appearances are not on it
+    crew: {
+      name: CREW_NAME, when: CREW_WHEN,
+      opts: CREW.map((c) => ({ key: c.key, name: c.name, price: c.price, owned: owns(st, c.key) }))
     }
   };
 }
@@ -855,11 +1071,17 @@ function view(rec) {
 // ...and `theme` for the same reason `slots` is here: the panel it repaints is drawn in a window
 // that may never have opened the shop, and the window that did not make the purchase has to show
 // it too. One field, one answer, resolved here and nowhere else
+// ...and `npcLocked`, which is the third shelf's one answer: the appearances the reader may NOT put
+// on an agent. It rides the push and not the shop's reply for the reason `slots` does -- the screen
+// that draws a lock is the Crew roster, on the Agents tab, and most readers never open the shop at
+// all. It is a list of what is REFUSED rather than of what is held, because the default is yes: 40
+// of the 42 are free and a picker that had to be told about each of those would be a push carrying
+// the whole roster
 function push(rec, pref) {
   const owned = ownedList(rec || fresh(''));
   return {
     owned: owned, slots: wornSlots(owned, pref), pool: randomPool(owned, pref),
-    theme: wornTheme(owned, pref)
+    theme: wornTheme(owned, pref), npcLocked: lockedNpcs(owned)
   };
 }
 
@@ -910,8 +1132,12 @@ function createHandler(deps) {
   // a reader who had paid 10,000 credits and whose panel looked exactly as it had before, with
   // nothing on the screen saying what was left to do.
   //
-  // `it.slot` is the test for "is this a theme at all", the same one whyNotTheme uses: only the
-  // second shelf's rows carry one, so this names no theme and a drawing can never reach it.
+  // `isTheme` is the test for "is this a theme at all", the same one whyNotTheme uses, and it reads
+  // the row's PREFIX. It used to read `bought.slot`, which meant the same thing only while the
+  // second shelf was the last one: the third shelf's rows carry a `slot` too, so on the day they
+  // arrived that test would have written an APPEARANCE's key into the theme preference and left the
+  // panel trying to wear a theme that does not exist (kindOf, above). This names no theme, and a
+  // drawing and an appearance can never reach it.
   //
   // ONLY IF THE PURCHASE SURVIVED THE MERGE. A dropped purchase paid nothing and owns nothing, so
   // wearing it would point the preference at something the record does not hold -- wornTheme would
@@ -926,12 +1152,41 @@ function createHandler(deps) {
     // this window's now. Without it the next sync() would read storage's copy of this very purchase
     // as the later one and adopt it
     else rec = Object.assign({}, rec, { by: landed.by });
-    if (!dropped && bought && bought.slot && deps.wear) {
+    if (!dropped && bought && isTheme(bought.key) && deps.wear) {
       try { deps.wear(bought.key); }
       catch (e) { deps.log('shop: the theme that was bought could not be worn: ' + (e && e.message)); }
     }
     reply(dropped ? 'another window spent these credits first' : null);
     try { deps.push(); } catch (e) { deps.log('shop: push after a purchase failed: ' + (e && e.message)); }
+  }
+
+  // ONE WRITE THAT IS NOT A PURCHASE, and the only one in this file. It hands over, for nothing,
+  // the third shelf's rows the reader is ALREADY WEARING, because those two appearances were free
+  // until this build and the shop does not take back what it gave (see `grant`).
+  //
+  // IT IS SAFE TO CALL AT EVERY ACTIVATION. `grant` returns the same object when there is nothing
+  // to hand over, so the usual case writes nothing at all, and on the one activation that does
+  // write, the next one finds the keys already in `owned` and writes nothing again.
+  //
+  // THE RETRY IS THE ONE THING WORTH READING TWICE. Two windows opening together both compute the
+  // same grant and one of them loses the merge. The loser adopts the winner's record, which already
+  // holds the grant, so the second pass finds nothing to do and stops: the loop can only run twice,
+  // and the second pass exists for the case where the winner is an OLDER build that granted nothing
+  // (its `clean` drops keys it has no row for). Nothing is charged either way, so a grant that is
+  // lost costs the reader a press in the shop and not a credit.
+  function adopt(keys) {
+    for (let pass = 0; pass < 2; pass++) {
+      sync();
+      const next = grant(rec, keys);
+      if (next === rec) return pass > 0;
+      rec = next;
+      const sent = mine();
+      const ledger = deps.record(0, { shop: sent });
+      const landed = ledger && ledger.shop;
+      if (kept(sent, landed)) { rec = Object.assign({}, rec, { by: landed.by }); return true; }
+      rec = load(landed);
+    }
+    return false;
   }
 
   return {
@@ -940,6 +1195,8 @@ function createHandler(deps) {
     // still draws the crab another window bought, and handed the reader's own choice, which is the
     // host's (globalState) rather than this module's
     pushed() { sync(); return push(rec, deps.pref && deps.pref()); },
+    // ...and the handover above, which the host calls once, at activation
+    adopt(keys) { return adopt(keys); },
     // What the reader has bought, for the host's own refusals: the same list the push carries
     owned() { sync(); return ownedList(rec); },
     handle(m) {
@@ -967,10 +1224,13 @@ module.exports = {
   POOL, POOL_ID, POOL_NAME, POOL_WHEN, POOL_CELLS,
   // ...and the second shelf, under the second prefix
   THEMES, THEME_ID, THEME_FREE, THEME_NAME, THEME_WHEN,
+  // ...and the third, under the third. `kindOf` is which shelf a key is off, in one place
+  CREW, CREW_NAME, CREW_WHEN, NPC_SLOT, NPC_PREFIX, kindOf, isTheme, rungOf,
   // what the preference and the record mean together. The host's, and nobody else's
   wornSlots, whyNotWear, randomPool, poolAfter, whyNotPool, wornTheme, whyNotTheme,
+  whyNotNpc, lockedNpcs,
   // storage: the rules credits.js calls rather than copies
   clean, load, save, newer, merge, same, kept, netOf, REC_FIELDS, MAX_FIELDS,
   // the game that is not a game
-  fresh, whyNot, act, view, push, createHandler
+  fresh, whyNot, act, grant, view, push, createHandler
 };

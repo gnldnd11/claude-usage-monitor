@@ -88,7 +88,12 @@ module.exports = {
     // is: a theme is what the whole panel wears rather than what is in one moment of it
     const themes = () => $('shThemes');
     const themeCell = (key) => doc.querySelector('#shThemes .sh-cell[data-theme="' + key + '"]');
-    const anyCell = (key) => cell(key) || poolCell(key) || themeCell(key);
+    // ...and the THIRD SHELF, its own block again (1.48.0): two of the agents' appearances, which
+    // are neither one of five moments nor what the whole panel wears, but what one of the subagents
+    // in the Crew roster is wearing
+    const crew = () => $('shCrew');
+    const crewCell = (key) => doc.querySelector('#shCrew .sh-cell[data-crew="' + key + '"]');
+    const anyCell = (key) => cell(key) || poolCell(key) || themeCell(key) || crewCell(key);
     // EVERYTHING THE SHOP SELLS, both prefixes, so a count written against it covers a row added to
     // either shelf the day it lands (shop.js, CATALOG).
     // A PRICE IS NOT ENOUGH TO BE ON SALE. A theme taken off the price list keeps its row and its
@@ -548,6 +553,60 @@ module.exports = {
     ok('and nothing unbought wears the ring, because nothing unbought is in play',
       priced.every((k) => !poolCell(k).classList.contains('on')),
       priced.map((k) => k + ':' + (poolCell(k).getAttribute('class') || '')).join(' '));
+    // ---------- 4b. the third shelf: two of the agents' appearances (1.48.0) ----------
+    //
+    // A THIRD BLOCK, for the two reasons the last row and the themes are their own blocks: the
+    // scenes above are a rectangle sized to the widest of them, and in meaning this is not one of
+    // five moments. What is pinned here is the one way it DIFFERS from the two shelves above it,
+    // which is that nothing is worn on it: an appearance goes on an agent, in the Crew roster.
+    const CREW = shop.CREW;
+    ok('the third shelf is its own block, behind the same hairline the other two are',
+      !!crew() && CREW.length > 0
+      && !doc.querySelector('#shSlots [data-crew]') && !doc.querySelector('#shRand [data-crew]')
+      && /\.sh-crew\{[^}]*border-top:1px solid var\(--iborder\)/.test(css())
+      && !/\.sh-crew\{[^}]*background/.test(css()),
+      (/\.sh-crew\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+    ok('it names itself and says where what is on it is worn',
+      crew().querySelector('.sh-sn').textContent === shop.CREW_NAME
+      && crew().querySelector('.sh-sw').textContent === shop.CREW_WHEN,
+      crew().querySelector('.sh-sn').textContent + '/' + crew().querySelector('.sh-sw').textContent);
+    // NO EMPTY CELLS, which is the second shelf's rule and not the scenes': this shelf is as long
+    // as the price list, and the forty free appearances are not on it
+    ok('it holds one cell per row on the price list and no empty ones',
+      doc.querySelectorAll('#shCrew .sh-cell').length === CREW.length
+      && doc.querySelectorAll('#shCrew .sh-cell.soon').length === 0,
+      doc.querySelectorAll('#shCrew .sh-cell').length + ' cell(s) for ' + CREW.length + ' row(s)');
+    // THE PICTURE IS A SPRITE AND NOT AN IMAGE FILE. These are sheets of 64px cells in one row, so
+    // the whole file in an img is sixteen crabs side by side: the cell shows ONE cropped cell of it
+    ok('every cell draws a cropped sprite rather than the whole sheet in an image',
+      CREW.every((c) => !!crewCell(c.key) && !crewCell(c.key).querySelector('img')
+        && !!crewCell(c.key).querySelector('.cr-sprite')),
+      CREW.map((c) => c.key + (crewCell(c.key) && crewCell(c.key).querySelector('.cr-sprite') ? ' sprite' : ' NO SPRITE')).join(' '));
+    ok('and it is drawn with the roster’s own nearest-neighbour scaling, because it is pixel art',
+      /\.sh-cell \.cr-sprite\{[^}]*image-rendering:pixelated/.test(css()),
+      (/\.sh-cell \.cr-sprite\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+    // UNBOUGHT IT IS THE SAME PRICED CELL EVERY SHELF HAS: same class, same tag off the same
+    // ladder, same press. A reader who learned the scenes has nothing new to learn here
+    ok('an unbought row wears its price off the same ladder, in the same words',
+      CREW.every((c) => crewCell(c.key).localName === 'button'
+        && crewCell(c.key).classList.contains('buy')
+        && crewCell(c.key).textContent.trim() === (c.price / 1000) + 'K'
+        && shop.PRICES.indexOf(c.price) >= 0),
+      CREW.map((c) => c.key + ':' + JSON.stringify(crewCell(c.key).textContent.trim())).join(' '));
+    ok('and it reads out the price in full rather than the tag',
+      CREW.every((c) => crewCell(c.key).getAttribute('aria-label')
+        === c.name + ', ' + c.price.toLocaleString('en-US') + ' credits'),
+      CREW.map((c) => JSON.stringify(crewCell(c.key).getAttribute('aria-label'))).join(' '));
+    // THE PRICE IS COUNTED AND NOT DECLARED, which is what keeps it from drifting: the rung is the
+    // FRAME COUNT of the sheet, read off the roster's own catalog rather than written down, so a
+    // sheet rebuilt with twice the frames moves its own price (shop.js, rungOf)
+    const SHEETS = require(h.path.join(h.EXT, 'sprites.js')).buildNpcCatalog((n) => n, null);
+    ok('and the price is the rung of the sheet’s own frame count, not a number written down',
+      CREW.every((c) => !!SHEETS[c.key] && c.price === shop.rungOf(SHEETS[c.key].idleFrames)),
+      CREW.map((c) => c.key + ': ' + (SHEETS[c.key] || {}).idleFrames + ' frames @' + c.price).join(' '));
+    // NOTHING ON IT IS WORN, which is the one way this shelf differs from the two above it, and the
+    // owned half of that is checked after the purchases below, where an owned cell exists
+
     // ---------- 5. what is worn, and what is on sale ----------
     // ONE RING PER SCENE AND IT IS ON THE FREE DRAWING, read off the catalog rather than listed
     // here: a scene whose fallback moved would otherwise pass this while redrawing every installed
@@ -734,12 +793,13 @@ module.exports = {
       && inScene('typing', 'working').getAttribute('aria-pressed') === 'true'
       && inScene('typing', 'coding').getAttribute('aria-pressed') === 'false',
       wornKeys().join(' '));
-    // ...AND IT SWAPPED ONE CELL. The other scene holding those same two drawings is untouched,
-    // which is the trade 3-1b made in place of one choice covering both cells
-    ok('and the other scene holding the same two drawings did not move with it',
+    // ...AND IT SWAPPED ONE CELL. The other scene holding the busy crab is untouched, which is the
+    // trade 3-1b made in place of one choice covering both cells. The two scenes no longer hold the
+    // SAME PAIR (1.48.0 put a priced drawing of its own in the second cell of the work scene), so
+    // what is read is the shared drawing's other cell and the fact that one press wrote one key
+    ok('and the other scene holding the busy crab did not move with it',
       inScene('work', 'working').classList.contains('on')
-      && !inScene('work', 'coding').classList.contains('on')
-      && !h.gs.data.mascotSlotsV1.work,
+      && Object.keys(h.gs.data.mascotSlotsV1).join() === 'typing',
       JSON.stringify(h.gs.data.mascotSlotsV1));
     ok('and it is stored where the nicknames are, not in the ledger',
       h.gs.data.mascotSlotsV1 && h.gs.data.mascotSlotsV1.typing === 'working',
@@ -800,6 +860,45 @@ module.exports = {
       /\.sh-try\.ping\{animation:shPing/.test(css())
       && /@media \(prefers-reduced-motion:reduce\)\{\.sh-try\.ping\{animation:none/.test(css()),
       (/\.sh-try\.ping\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+
+    // ---------- 7c. THREE SHELVES, THREE PREVIEWS, ONE ON THE SCREEN ----------
+    // A press on the third shelf aims the one button exactly as a press on a price anywhere else
+    // does, and the block beside that button shows what the row REALLY IS: an appearance is a
+    // sprite sheet, so it is shown the way the roster shows one, where a mascot drawing is an img
+    // in the 88x74 box and a theme is its colour chip. A preview that is not the real geometry is a
+    // promise this product then breaks, so exactly one of the three is on the screen at a time
+    h.mouseClick(crewCell(CREW[0].key)); advance(40);
+    ok('a press on the third shelf aims the one button at itself, like every other price',
+      crewCell(CREW[0].key).classList.contains('aim')
+      && crewCell(CREW[0].key).getAttribute('aria-pressed') === 'true'
+      && $('shName').textContent === CREW[0].name
+      && $('shPrice').textContent.indexOf(CREW[0].price.toLocaleString('en-US')) >= 0
+      && doc.querySelectorAll('#panelShop .sh-cell.aim').length === 1,
+      $('shName').textContent + ' | aim on ' + doc.querySelectorAll('#panelShop .sh-cell.aim')
+        .map((c) => c.getAttribute('data-key') || c.getAttribute('data-pool') || c.getAttribute('data-crew')).join());
+    ok('and the block shows the sprite, with the image box and the chip both hidden',
+      !$('shSprite').hidden && $('shArt').hidden && $('shChip').hidden
+      && !!$('shSpritePic').getAttribute('style') && !srcOf($('shArt')),
+      ($('shSprite').hidden ? 'no sprite' : 'sprite') + ', '
+      + ($('shArt').hidden ? 'no img' : 'IMG') + ', ' + ($('shChip').hidden ? 'no chip' : 'CHIP'));
+    ok('and that box is the shape the other two previews are, so the block is one shape',
+      /\.sh-sprite\{[^}]*width:88px/.test(css()) && /\.sh-sprite\{[^}]*height:74px/.test(css())
+      && /\.sh-sprite\{[^}]*align-items:flex-end/.test(css()),
+      (/\.sh-sprite\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+    // ...AND IT REALLY HIDES, which display:flex would not. The same fault the chip had in 1.36.x:
+    // a block with two pictures in it, one of them an empty image box
+    ok('and the stylesheet really hides the hidden one, which display:flex would not',
+      /\.sh-sprite\[hidden\]\{display:none/.test(css()),
+      (/\.sh-sprite\[hidden\][^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+    ok('and aiming at it spent nothing and changed nothing on any agent',
+      stored() === null && h.sent('setAppearance').length === 0, JSON.stringify(stored()));
+    // the aim goes back to where block 7b left it, so block 8 reads the shelf as it was written for
+    h.mouseClick(cell('float')); advance(40);
+    ok('and the aim goes back to the drawing it was on',
+      cell('float').classList.contains('aim')
+      && doc.querySelectorAll('#panelShop .sh-cell.aim').length === 1
+      && !$('shArt').hidden && $('shSprite').hidden,
+      srcOf($('shArt')));
 
     // ---------- 8. the purchase ----------
     // EVERY PURCHASE IS TWO PRESSES: the cell, then the button. There is no aim until the first
@@ -885,6 +984,41 @@ module.exports = {
     ok('the purse is down by the sum of the shelf and not a credit more',
       stored().spent === spentAll && h.ledgerBalance() === bal0 - spentAll,
       bal0 + ' -> ' + h.ledgerBalance() + ' against ' + spentAll);
+
+    // ---------- 8b. AN OWNED CELL ON THE THIRD SHELF HAS NOTHING TO PRESS ----------
+    // This is the one place the three shelves part company, and it is a property of what is being
+    // sold rather than a style choice. A scene holds one drawing and the panel wears one theme, so
+    // an owned cell on either of those shelves answers "which one"; an appearance is put on an
+    // AGENT, one at a time, in the Crew roster on the Agents tab. There is nothing here for a press
+    // to change, so the cell is NOT A BUTTON and is not in the tab order either, which is exactly
+    // what a settled scene's cell is and for the same stated reason
+    ok('what was bought on the third shelf says it is theirs and stopped being a price',
+      CREW.every((c) => crewCell(c.key).classList.contains('owned')
+        && !crewCell(c.key).classList.contains('buy')
+        && !crewCell(c.key).classList.contains('aim')
+        && crewCell(c.key).textContent.trim() === 'own'),
+      CREW.map((c) => c.key + ':' + (crewCell(c.key).getAttribute('class') || '')
+        + ' ' + JSON.stringify(crewCell(c.key).textContent.trim())).join(' '));
+    ok('and it is not a button and not in the tab order, because nothing is worn on this shelf',
+      CREW.every((c) => crewCell(c.key).localName !== 'button'
+        && !crewCell(c.key).hasAttribute('tabindex')
+        && crewCell(c.key).getAttribute('role') === 'img'),
+      CREW.map((c) => c.key + '=' + crewCell(c.key).localName).join(' '));
+    // ...AND IT SAYS WHERE IT IS CHOSEN, because a reader who has just paid for one has to be able
+    // to find it. The shelf cannot show it worn, so the label is the one place that can say so
+    ok('and its label says where it is put on, rather than leaving a dead end',
+      CREW.every((c) => /Crew/.test(crewCell(c.key).getAttribute('aria-label'))),
+      CREW.map((c) => JSON.stringify(crewCell(c.key).getAttribute('aria-label'))).join(' '));
+    // AND PRESSING IT STILL DOES NOTHING AND COSTS NOTHING. The cell is a span, so this is the
+    // press a pointer can still make on it: no message, no charge, no aim
+    const spentCrew = stored().spent, aimedCrew = doc.querySelectorAll('#panelShop .sh-cell.aim').length;
+    const msgsCrew = h.sent('shop').length;
+    h.mouseClick(crewCell(CREW[0].key)); advance(40);
+    ok('and a press on it sends nothing, charges nothing and aims nothing',
+      stored().spent === spentCrew && h.sent('shop').length === msgsCrew
+      && doc.querySelectorAll('#panelShop .sh-cell.aim').length === aimedCrew
+      && $('shCtl').hidden,
+      JSON.stringify(stored()) + ', ' + ($('shCtl').hidden ? 'no button' : 'BUTTON'));
 
     // ---------- 8a. THE SECOND LIFE OF A POOL CELL ----------
     // A cell on the last row was a price a moment ago and is a switch now. That is the whole

@@ -13,10 +13,13 @@
 
 module.exports = {
   id: 'crew',
-  modes: ['crew-keys'],
-  state: { 'crew-keys': { tab: 'agents' } },
+  // `crew-locked` is the appearance picker and only about the two drawings the shop sells (1.48.0):
+  // that the cell for an unbought one is drawn, is drawn at full strength, carries a mark, and
+  // cannot be chosen. Its own mode because it needs a push that says what is locked
+  modes: ['crew-keys', 'crew-locked'],
+  state: { 'crew-keys': { tab: 'agents' }, 'crew-locked': { tab: 'agents' } },
 
-  run: function (h) {
+  run: function (h, MODE) {
     const { ok, advance, doc, $, toWebview } = h;
     const AGENTS = [
       { name: 'code-reviewer', model: 'opus', description: 'Reviews a change.' },
@@ -27,17 +30,18 @@ module.exports = {
     // The host owns the roster and the hidden set, so a test that wants a hidden agent pushes one
     // and answers the webview's request itself: the harness's own host has no agents on disk and
     // its reply would replace this roster with the three built-ins
-    let hiddenNow = { 'old-helper': true }, activity = null, nicks = {};
+    let hiddenNow = { 'old-helper': true }, activity = null, nicks = {}, shopBlock = null;
     const pushRoster = () => {
-      toWebview({
-        type: 'data',
-        data: {
-          agents: AGENTS, xp: {}, today: {}, count: 0, cfg: { panelHidden: [] },
-          hidden: Object.assign({}, hiddenNow), nicknames: Object.assign({}, nicks), roles: {},
-          agentActivity: activity || { instances: [], stats: {} },
-          credits: { balance: 0, today: 0, frac: 0, perCredit: 10000, counting: false }
-        }
-      });
+      const data = {
+        agents: AGENTS, xp: {}, today: {}, count: 0, cfg: { panelHidden: [] },
+        hidden: Object.assign({}, hiddenNow), nicknames: Object.assign({}, nicks), roles: {},
+        agentActivity: activity || { instances: [], stats: {} },
+        credits: { balance: 0, today: 0, frac: 0, perCredit: 10000, counting: false }
+      };
+      // the shop block rides every real push (shop.js, push). It is left OFF unless a mode asks for
+      // it, which is also the case a host older than 1.48.0 puts the page in: nothing is locked
+      if (shopBlock) data.shop = shopBlock;
+      toWebview({ type: 'data', data: data });
       advance(20);
     };
     h.intercept = function (m) {
@@ -61,6 +65,71 @@ module.exports = {
     };
     const attr = (el, k) => (el ? el.getAttribute(k) : null);
     const has = (el, c) => !!el && el.classList.contains(c);
+
+    // --- THE TWO APPEARANCES THE SHOP SELLS -------------------------------------------------------
+    //
+    // 1.45.0 shipped four crab appearances that no reader could reach, because the picker builds its
+    // tab row out of a list that did not name their category: four drawings in the package and no
+    // error anywhere. Two of them went on the shop's shelf in 1.48.0, and the failure to avoid this
+    // time is the same one wearing a price tag. So what is pinned is that an unbought appearance is
+    // STILL DRAWN, is drawn AT FULL STRENGTH, says it has a price, and cannot be chosen.
+    if (MODE === 'crew-locked') {
+      const shop = require(h.path.join(h.EXT, 'shop.js'));
+      const SOLD = shop.CREW.map((c) => c.key);
+      // one of the two bought, one not, so every check below has both sides in front of it
+      const locked = SOLD.slice(1);
+      shopBlock = { owned: [shop.slotOf(SOLD[0])], slots: {}, pool: [], theme: '', npcLocked: locked };
+      pushRoster();
+      const npcCell = (k) => doc.querySelector('#amAppear .am-npc[data-npc="' + k + '"]');
+      press(pick('designer'));
+      press(gear('designer'));
+      ok('the settings sheet opened, or this mode proves nothing', !$('agentModal').hidden);
+      // the crabs are on a tab of their own and the picker drops a category with nothing in it, so
+      // the tab has to be pressed before any of this is on the page at all
+      const tabs = () => doc.querySelectorAll('#amAppear .am-tab');
+      const crabTab = tabs().filter((t) => attr(t, 'data-cat') === 'crab')[0];
+      ok('the crabs have a tab of their own, which is what 1.45.0 shipped without',
+        !!crabTab, tabs().map((t) => attr(t, 'data-cat')).join());
+      crabTab.click(); advance(10);
+      ok('and pressing it draws every crab, the unbought ones included',
+        SOLD.every((k) => !!npcCell(k)),
+        SOLD.map((k) => k + (npcCell(k) ? ' drawn' : ' MISSING')).join(' '));
+      // AT FULL STRENGTH AND NOT HIDDEN, both measured rather than preferred: one of the two is a
+      // white hat over a cream body and disappears into the plate at reduced opacity, and hiding it
+      // is the 1.45.0 fault again
+      ok('an unbought one is marked rather than faded, so nothing is lost to the plate',
+        locked.every((k) => has(npcCell(k), 'locked'))
+        && !/\.am-npc\.locked\{[^}]*opacity/.test(doc.querySelector('style').textContent)
+        && !/\.am-npc\.locked\{[^}]*display:none/.test(doc.querySelector('style').textContent),
+        (/\.am-npc\.locked\{[^}]*\}/.exec(doc.querySelector('style').textContent) || ['(no rule)'])[0]);
+      // THE MARK IS AN INLINE SVG. There is no other kind of icon in this product: no emoji and no
+      // icon font, which is a rule this repository keeps everywhere
+      ok('and the mark on it is an inline svg at the body text colour',
+        locked.every((k) => !!npcCell(k).querySelector('.am-lock svg'))
+        && /\.am-lock\{[^}]*color:var\(--text\)/.test(doc.querySelector('style').textContent),
+        (/\.am-lock\{[^}]*\}/.exec(doc.querySelector('style').textContent) || ['(no rule)'])[0]);
+      ok('the one that WAS bought carries no mark at all',
+        !has(npcCell(SOLD[0]), 'locked') && !npcCell(SOLD[0]).querySelector('.am-lock'),
+        attr(npcCell(SOLD[0]), 'class'));
+      // AND IT CANNOT BE CHOSEN. The host refuses it too; this is here so the press does not look
+      // as though it worked and then get taken back by the next push
+      const sent0 = h.sent('setAppearance').length;
+      npcCell(locked[0]).click(); advance(10);
+      ok('a press on an unbought one asks the host for nothing',
+        h.sent('setAppearance').length === sent0 && !has(npcCell(locked[0]), 'on'),
+        (h.sent('setAppearance').length - sent0) + ' message(s)');
+      npcCell(SOLD[0]).click(); advance(10);
+      const asked = h.sent('setAppearance').slice(sent0);
+      ok('and a press on the one they own asks for it, so the lock is not a dead picker',
+        asked.length === 1 && asked[0].appearance === SOLD[0], JSON.stringify(asked));
+      // ...AND A FREE ONE IS UNTOUCHED BY ANY OF IT. Forty of the forty-two are free and the lock
+      // list is a list of REFUSALS, so a shelf that grows must not reach them
+      ok('none of the free appearances is marked, whichever tab they are on',
+        doc.querySelectorAll('#amAppear .am-npc.locked').every((c) => locked.indexOf(attr(c, 'data-npc')) >= 0),
+        doc.querySelectorAll('#amAppear .am-npc.locked').map((c) => attr(c, 'data-npc')).join());
+      ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
+      return;
+    }
 
     // 1. the shape. A card is a wrapper, and the thing a reader presses is a button inside it
     ok('the roster drew a card per visible agent', cards().length === 3, 'cards ' + cards().length);

@@ -1469,45 +1469,21 @@ function logScope(wsPaths, calls, scope) {
 }
 
 // ===========================================================================
-// DECEMBER'S SNOW, AND THE HOST OWNS ITS DEPTH.
+// DECEMBER'S SNOW, AND THE HOST OWNS THE MONTH.
 //
 // WHY THE HOST AND NOT THE PANEL. The rule of this product is that the host decides and the webview
 // draws, and a month is a decision: a panel that read `new Date()` for itself would be judging, and
-// two windows open side by side would each judge separately and disagree. Three things fall out of
-// keeping it here and none of them had to be built.
-//   NO NEW TIMER. The push loop already runs every ten seconds, so the turn of the month arrives
-//   within ten seconds of midnight without anything being scheduled.
-//   A CLOSED PANEL KEEPS ACCUMULATING. The depth is integrated against the clock, not against
-//   frames, so folding the sidebar away for an hour and opening it again shows the hour's worth.
-//   Two windows show the same depth because there is only one number.
-//   AND IT IS ONE NUMBER, not a thickness per shelf. The three shelves are one depth drawn at three
-//   pitches, which is what makes this four bytes of state instead of a model.
+// two windows open side by side would each judge separately and disagree. Two things fall out of
+// keeping it here and neither had to be built. NO NEW TIMER: the push loop already runs every ten
+// seconds, so the turn of the month arrives within ten seconds of midnight without anything being
+// scheduled. And two windows agree, because there is one answer rather than two readings.
 //
-// IT IS NOT PERSISTED, on purpose. A restart starts at zero and takes twelve minutes to fill, which
-// is the same thing a cold morning does, and writing it to disk would mean a reader who restarts
-// twice an hour has a panel that remembers weather they never saw.
-//
-// THE MELT IS THE DRIVE, which is the one idea here. 1.0 on that scale is "working at exactly the
-// pace the week allows" (drive.js) and that is the balance point: below it the snow gathers, above
-// it the snow goes. Nobody has to be told that a warm machine melts snow, so the panel says
-// something about how hard it is being worked without spending a single character on saying it.
-// Twelve minutes from bare to full at a dead stop, and the ceiling of 6 is there so one burst of
-// work cannot sweep the whole thing away in a few seconds.
-let snowDepth = 0, snowAt = 0;
-function snowNow(drv) {
-  const now = Date.now();
-  const on = new Date().getMonth() === 11;   // December, in the reader's own timezone
-  if (snowAt) {
-    const dt = now - snowAt;
-    // out of December it retreats on its own clock, three minutes, so the first of January is not
-    // a panel that changes in one frame
-    snowDepth += on
-      ? (dt / 720000) * (1 - Math.min(6, Math.max(0, drv || 0)))
-      : -dt / 180000;
-    snowDepth = Math.min(1, Math.max(0, snowDepth));
-  }
-  snowAt = now;
-  return { on, depth: +snowDepth.toFixed(3) };
+// IT USED TO CARRY A DEPTH AS WELL, integrated against the clock and melted by the drive, and the
+// panel grew snow on three shelves out of it. That was taken out on 2026-12-03: the user saw it on
+// a real install and said the settling looked bad. Only the month is left, which is why this is one
+// line of arithmetic and no state. The falling snow stayed (styles.js).
+function snowNow() {
+  return { on: new Date().getMonth() === 11 };   // December, in the reader's own timezone
 }
 
 function collect() {
@@ -1525,9 +1501,8 @@ function collect() {
   // Context reflects THIS workspace's most recent turn; fall back to the global
   // latest only when no workspace transcript is found (e.g. no folder open).
   const cp = contextPct(tokens.lastProj || tokens.last);
-  // ONE READING, TWO USES. The crab's rung and December's weather are both this number, and it has
-  // to be the SAME number: read twice it would be read at two timestamps, and the snow integrates
-  // against the clock, so a second read would charge the melt to a drive the crab never drew
+  // HOW HARD THIS MACHINE IS BEING WORKED, read once. December's weather used to melt against this
+  // same figure and shared the read for that reason; now the crab is the only thing that reads it
   const dr = drive.of(tokens.recent, Date.now(), planTier());
   return {
     fh: usageCache ? usageCache.five_hour : null,
@@ -1550,9 +1525,8 @@ function collect() {
     // replies, not about a limit: every limit on this panel keeps the place it already had, and the
     // crab is the one reader that stopped being about them
     drive: dr,
-    // ...and the same figure decides the weather, because the one thing the snow has to say is
-    // that a machine being worked hard is a warm one (snowNow above)
-    snow: snowNow(dr),
+    // whether it is December, which is the whole of what the host knows about the weather
+    snow: snowNow(),
     agents: readAgents().map((a) => ({ name: a.name, model: a.model, description: a.description })),
     agentActivity: activity,
     nicknames: agentNicknames,
@@ -1736,10 +1710,19 @@ class UsageViewProvider {
           push();
         }
       }
+      // WHICH APPEARANCE AN AGENT WEARS. A preference again, beside the nicknames, and the same two
+      // rules the three above keep: the HOST refuses, so an appearance nobody bought cannot be worn
+      // however the press was made, and the data push is what says what is locked (shop.js,
+      // whyNotNpc and npcLocked). Forty of the forty-two are free and `whyNotNpc` says yes to every
+      // one of them, so this is in the way of exactly two keys
       else if (m.type === 'setAppearance' && m.name) {
-        if (m.appearance) agentAppearance[m.name] = m.appearance; else delete agentAppearance[m.name];
-        if (extContext) extContext.globalState.update('agentAppearanceV1', agentAppearance);
-        push();
+        const why = m.appearance ? shop.whyNotNpc(shopHandler.owned(), m.appearance) : null;
+        if (why) logLine('[crew] ' + m.name + ' <- ' + m.appearance + ': ' + why);
+        else {
+          if (m.appearance) agentAppearance[m.name] = m.appearance; else delete agentAppearance[m.name];
+          if (extContext) extContext.globalState.update('agentAppearanceV1', agentAppearance);
+          push();
+        }
       }
       // Global, not workspace: the person clicking this has just been told their launch path and
       // their open folder do not line up, and that is a property of how they work, not of one repo.
@@ -1799,6 +1782,9 @@ class UsageViewProvider {
     // the quiet scene's second drawing, and the one that belongs to no scene at all (shop.js, POOL)
     const mascotSleepUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-sleep.png'));
     const mascotBlackholeUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-blackhole.png'));
+    // ...and the working scene's second drawing, which replaced a cell that was borrowing the one
+    // above it (shop.js, SLOTS)
+    const mascotDiggingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-digging.png'));
     // The shop's door of the crossroads (html.js, #panelCross). The other doors' pictures come
     // with the doors themselves, below: the shop is not a game, so its door is the one the register
     // does not own (docs/shop-spec.md, section 4-5)
@@ -1866,7 +1852,7 @@ class UsageViewProvider {
       csp: webview.cspSource,
       scriptUri, crabUri,
       mascotIdleUri, mascotWorkingUri, mascotDespairUri, mascotStunnedUri,
-      mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri,
+      mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri, mascotDiggingUri,
       doors, heroShopUri,
       roomMinecraftUri, assetsJson, gameList, gameScripts,
       theme, themeVars, themeOwned
@@ -2157,6 +2143,17 @@ function activate(context) {
     onError: (e) => logLine('credits: ledger write failed: ' + (e && e.message))
   });
   startCreditSweep(); // full backfill on first run, catch-up otherwise
+  // ...AND WHAT WAS FREE YESTERDAY IS HANDED OVER RATHER THAN TAKEN BACK. Two of the agents'
+  // appearances went on the shop's price list in 1.48.0 and were free before it, so anybody already
+  // wearing one is given it for nothing: no credit is minted and none is charged (shop.js, `grant`).
+  //
+  // HERE AND NOT EARLIER because it writes through the ledger store, which is the line above. It is
+  // safe to run at every activation and usually writes nothing at all: a key already in the record
+  // is not granted again, so the write happens on one activation per machine (shop.js, `adopt`).
+  // What it is handed is whatever the reader is wearing, which is mostly the forty free ones, and
+  // `grant` keeps only the keys the catalog has a priced row for
+  try { shopHandler.adopt(Object.keys(agentAppearance).map((n) => agentAppearance[n])); }
+  catch (e) { logLine('shop: the free appearances could not be handed over: ' + (e && e.message)); }
   weekly.setProjectsDir(claudePaths.projects); // it defaults to the default directory on its own
   // Weekly readings are kept so the share estimate survives reloads. The first scan reads up to
   // a gigabyte, so it waits until startup has settled and then runs in slices

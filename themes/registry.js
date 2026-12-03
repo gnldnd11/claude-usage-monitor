@@ -263,20 +263,12 @@ function whyNotCss(id, css) {
     // CONTRACT rather than a convenience -- it is what keeps a flake off a glyph -- and a theme
     // that set a background here would inherit that mask without knowing it was the point.
     '.sn-l'];
-  // ...AND THE THREE PSEUDO-ELEMENTS THE SETTLED SNOW IS DRAWN IN, refused by name under EVERY
-  // scope rather than by the scope rules. The scope rules cannot catch these two different ways.
-  // Under the shell scope a pseudo-element is deliberately waved through, because that is how a
-  // theme reaches inside its own layers, so .tabs::after would pass on .tabs being in SHELL. And
-  // .inner and .body are not shell boxes at all, so the Usage-tab scope has no class list to check
-  // them against and .inner::after would pass unexamined.
-  // THE REASON IS THAT TWO AUTHORS CANNOT SHARE ONE PSEUDO-ELEMENT. There is only one ::after per
-  // box: whichever of the shell and the theme is written later in the sheet wins outright, and the
-  // loser's declaration block is simply not there. A theme that wanted a ledge of its own would
-  // silently delete the snow, or be deleted by it, depending on concatenation order -- which is
-  // not a conflict anyone would find by reading either file.
-  // The forest already shows the way a theme is meant to do this: it draws its surfaces in
-  // ::before on the same two boxes, and ::before is left entirely to themes.
-  const TAKEN = ['.tabs::after', '.inner::after', '.body::after'];
+  // THREE PSEUDO-ELEMENTS USED TO BE REFUSED HERE TOO, the ones the settled snow was drawn in on
+  // the tab strip, the reading box and the stat row: two authors cannot share one ::after, so a
+  // theme writing a ledge of its own would have deleted the shell's, or been deleted by it,
+  // depending on concatenation order. The settling was taken out on 2026-12-03 (styles.js), so the
+  // shell draws nothing in those three any more and they go back to being a theme's to use. Only
+  // the falling snow's own layer is still refused, in NEVER above.
   const flat = src.replace(/@keyframes\s+[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ' ');
   const re = /([^{}]+)\{([^{}]*)\}/g;
   let m;
@@ -296,15 +288,6 @@ function whyNotCss(id, css) {
       if (!one) continue;
       for (const bad of NEVER) {
         if (one.indexOf(bad) >= 0) return 'its selector "' + one + '" names ' + bad + ', which is another area of this product';
-      }
-      // one colon or two: the old syntax is still what every browser accepts
-      for (const taken of TAKEN) {
-        const box = taken.slice(0, taken.indexOf('::')), pseudo = taken.slice(taken.indexOf('::') + 2);
-        if (new RegExp('\\' + box + '\\s*::?' + pseudo + '(?![-\\w])').test(one)) {
-          return 'its selector "' + one + '" writes ' + taken + ', which the shell draws the settled snow in. '
-            + 'A box has one ::after and the later rule wins outright, so this would delete the snow or be '
-            + 'deleted by it. Use ::before, which is a theme\'s';
-        }
       }
       // ...and the scope has to be the WHOLE of the first compound, or body[data-theme="forest-x"]
       // would pass the check of the theme called forest

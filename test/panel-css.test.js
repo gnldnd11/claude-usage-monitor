@@ -116,6 +116,7 @@ const PAGE = require(path.join(ROOT, 'html.js')).renderHtml({
   mascotDespairUri: 'mascot-despair.png', mascotStunnedUri: 'mascot-stunned.png',
   mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
   mascotSleepUri: 'mascot-sleep.png', mascotBlackholeUri: 'mascot-blackhole.png',
+  mascotDiggingUri: 'mascot-digging.png',
   // the crossroads' doors, as the host hands them over (games/registry.js's `doors`), with the
   // asset names standing in for themselves
   doors: require(path.join(ROOT, 'games/registry.js')).doors((f) => f),
@@ -200,14 +201,16 @@ function pngSize(name) {
 }
 const apng = require('./apng');
 const INK = {};   // per state: the canvas, the frame count, and the ink's union over the frames
-// EIGHT, not four: the activity axis added `coding` and `float` beside the four steps, the quiet
-// scene took a second drawing (`sleep`), and `blackhole` belongs to no step or scene at all and
-// covers whatever is there for four seconds now and then (webview.js, the cameo). It is in here
-// because it goes into the SAME BOX through the same attribute, so every geometry rule below
-// applies to it exactly as it does to a scene's drawing. Eight ratios, 0.84 to 1.78, and every
-// number is computed out of these files' own headers, so a ninth fails here rather than on screen.
+// NINE, not four: the activity axis added `coding` and `float` beside the four steps, the quiet
+// scene took a second drawing (`sleep`), `blackhole` belongs to no step or scene at all and covers
+// whatever is there for four seconds now and then (webview.js, the cameo), and `digging` is the
+// working scene's second cell (shop.js, SLOTS). They are in here because they go into the SAME BOX
+// through the same attribute, so every geometry rule below applies to each of them exactly as it
+// does to a scene's drawing. Nine ratios, 0.84 to 1.78, and every number is computed out of these
+// files' own headers, so a tenth fails here rather than on screen.
 const STATES = ['mascot-idle.png', 'mascot-working.png', 'mascot-despair.png', 'mascot-stunned.png',
-  'mascot-coding.png', 'mascot-float.png', 'mascot-sleep.png', 'mascot-blackhole.png'];
+  'mascot-coding.png', 'mascot-float.png', 'mascot-sleep.png', 'mascot-blackhole.png',
+  'mascot-digging.png'];
 
 const wrap = declOf('.mascot-wrap') || {};
 const img = declOf('.sparkle') || {};
@@ -224,7 +227,7 @@ function renderedHeight(state) {
   return w == null ? null : w / (s.w / s.h);
 }
 const heights = STATES.map(renderedHeight);
-ok('the eight mascot drawings lay out at one height',
+ok('the nine mascot drawings lay out at one height',
   heights.every((v) => v != null) && new Set(heights).size === 1,
   STATES.map((s, i) => s.replace(/^mascot-|\.png$/g, '') + ' ' + heights[i]).join(', '));
 ok('and that height is the box’s, so no state can move what is under it',
@@ -300,7 +303,7 @@ ok('the ink is found inside the canvas, not assumed to fill it', padded.length >
 // handed: a state with no data-* of its own would leave the picture on whatever was there before
 const mascotEl = DOC.getElementById('mascot');
 const named = STATES.map((f) => f.replace(/^mascot-|\.png$/g, ''));
-ok('the page hands the script all eight drawings by name, each pointing at its own file',
+ok('the page hands the script all nine drawings by name, each pointing at its own file',
   named.every((s, i) => mascotEl.getAttribute('data-' + s) === STATES[i]),
   named.map((s) => s + '=' + mascotEl.getAttribute('data-' + s)).join(' '));
 
@@ -854,64 +857,7 @@ ok('every element the script hides is one the stylesheet lets hide',
   cannotHide.length === 0, cannotHide.join('  |  ') || hiddenIds.length + ' element(s) read');
 
 // ---------------------------------------------------------------------------------------------
-// 6. December's snow does not reach a reading
-// ---------------------------------------------------------------------------------------------
-// THE ONE SENTENCE THE SNOW HAS TO KEEP is that it obscures nothing the panel answers, and the way
-// the settled snow keeps it is geometric rather than careful: each cap grows UPWARD out of a box's
-// top edge, so its pixels are never inside the box and it can never eat a padding. What it can run
-// out of is the air above the box, and that air is not a measurement -- it is the MARGIN its
-// previous sibling declares, which is in this stylesheet and is what this check reads.
-//
-// So the gate is: the cap's ceiling plus a margin of six has to fit in the air over every shelf. If
-// someone raises the ceiling, or tightens one of those three margins, this fails and says which.
-const capH = /^calc\(\s*var\(\s*--sn\s*,\s*0\s*\)\s*\*\s*([\d.]+)px\s*\)$/
-  .exec((declOf('.tabs::after,.inner::after,.body::after') || {}).height || '');
-ok('the settled snow has a ceiling, and it is written as a multiple of the depth',
-  !!capH, capH ? capH[1] + 'px at full depth' : 'no height:calc(var(--sn) * Npx) rule found');
-if (capH) {
-  const CAP = parseFloat(capH[1]);
-  // the air over each shelf, read off the sibling that declares it. The tab strip sits under the
-  // header's bottom margin, the reading box under the tab strip's, and the stat row under its own
-  // top margin (which is why its cap hangs off .body, the sibling above it, rather than off itself)
-  const air = [
-    ['the tab strip', parseFloat((declOf('.head') || {})['margin-bottom'])],
-    ['the reading box', parseFloat((declOf('.tabs') || {})['margin-bottom'])],
-    ['the stat row', parseFloat((declOf('.stats') || {})['margin-top'])]
-  ];
-  const tight = air.filter(([, px]) => !(px - CAP >= 6));
-  ok('the snow on every shelf clears the reading above it by six pixels or more',
-    tight.length === 0 && air.every(([, px]) => px > 0),
-    air.map(([n, px]) => n + ' ' + px + ' - ' + CAP + ' = ' + (px - CAP)).join(' | '));
-  // AND A CAP IS NOT ALLOWED TO BE BRIGHTER THAN A NUMBER. White at this alpha over the dark card
-  // composites to rgb(211), which is 10.5:1 against the body text's 13.31:1 -- so the snow is the
-  // darker of the two and cannot win the page. The alpha is the thing that could drift.
-  const darkCap = (declOf('body.ink-dark :is(.tabs,.inner,.body)::after') || {}).opacity;
-  ok('the settled snow is dimmer than the text it sits above',
-    parseFloat(darkCap) > 0 && parseFloat(darkCap) <= 0.8, 'opacity ' + darkCap);
-}
-// THE THREE SHELVES ARE NOT ONE STAMP PRESSED THREE TIMES. A half-ellipse repeated at one pitch on
-// all three would read as a texture rather than as snow, so the pitches differ; and each cap's
-// inset starts at its own box's corner radius, which is what keeps it off the curve where it would
-// look like a bite out of the corner.
-const pitches = ['.tabs::after', '.inner::after', '.body::after'].map((s) => {
-  const d = declOf(s) || {};
-  const m = /([\d.]+)px\s+100%/.exec(d['mask-size'] || '');
-  const i = /calc\(\s*([\d.]+)px/.exec(d.left || '');
-  return { s, pitch: m ? +m[1] : 0, inset: i ? +i[1] : 0 };
-});
-ok('each shelf has its own pitch, so one stamp is not pressed three times',
-  new Set(pitches.map((p) => p.pitch)).size === 3 && pitches.every((p) => p.pitch > 0),
-  pitches.map((p) => p.s + ' ' + p.pitch).join(' | '));
-ok('each cap is inset by its own box corner radius, so it never sits on the curve',
-  pitches.every((p, n) => p.inset === [
-    parseFloat((declOf('.tabs') || {})['border-radius']),
-    parseFloat((declOf('.inner') || {})['border-radius']),
-    parseFloat((declOf('.stats') || {})['border-radius'] || '11')
-  ][n]),
-  pitches.map((p) => p.s + ' inset ' + p.inset).join(' | '));
-
-// ---------------------------------------------------------------------------------------------
-// 7. the empty band under a themed card, and who is allowed to fill it
+// 9. the empty band under a themed card, and who is allowed to fill it
 // ---------------------------------------------------------------------------------------------
 // WHAT THE BAND IS. The card is stretched to the sidebar while a theme is worn and nothing inside
 // it stretches, so the difference is a flat painted strip. It is the viewport less the card's own
