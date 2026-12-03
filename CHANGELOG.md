@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.47.1: An agent with no role stops printing its own name twice
+
+- **Every crew card showed its name in black and then again in orange underneath, and that is what a fresh install looks like.** The orange line is the role, and the code filled an empty role with the name, so a reader who has never opened the card and typed one sees the same word twice on all eleven cards and again on the hover card. The line is drawn empty now instead, and it keeps its height so that a roster where some agents have a role and some do not still lines up: eleven cells measured at 68.25 by 93.98 either way, and the three grid rows start at the same three pixel positions. The one place the line is taken out rather than emptied is the tag above an agent's head in the room, which is a pill with its own background and would otherwise be a dark smudge with nothing in it.
+
 ## 1.47.0: The shop grows a third shelf, and December snow falls without settling
 
 - **Two crabs the reader could already wear are now things the reader can buy, and they sit on a shelf of their own.** The machete crab and the snowboard crab could not go on the appearance shelf, for two reasons that are structural rather than awkward: the eight mascot drawings are animated PNGs painted through an image source, while these two are horizontal strips that such a source would spill out sideways, and the catalog's load check requires every drawing it sells to belong to a mascot scene or to the room pool, which would make them mascots or make them wander into the panel unasked. So they take a third prefix beside themes and appearances, which is what the catalog's own header said would happen the first time something that is not a drawing went up for sale. Prices are read off the ladder nobody is allowed to step outside: sixteen frames is 100,000 and eight is 10,000, and a row priced off the rungs still refuses to load.
