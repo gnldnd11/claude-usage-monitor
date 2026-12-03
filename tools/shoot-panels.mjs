@@ -17,18 +17,30 @@
 // would keep showing last year's game after the next retune, which is exactly how a listing starts
 // lying about the product.
 //
+// AND THE DASHBOARD IS SHOT THE SAME WAY, as of 2026-12-03. It could not be, for one reason: the
+// readings on the Usage tab were invented here, so that shot was fenced off as a measuring shot
+// (the fence is still below, and still says why). What changed is not the fence but the readings:
+// tools/live-readings.cjs hands this file a `data` message in which every figure came off this
+// machine -- the stored limit readings, the real transcripts, the real ledger -- built by the
+// product's own push(). So `usage-live` is a listing shot and `usage` is still not.
+//   The rule that keeps those two apart is one line: media/usage-panel.png is written by a shot
+// that carries NO invented readings, and a shot that carries invented readings may not write into
+// media/ at all. test/shots.test.js pins both.
+//
 // NO DEPENDENCIES ARE ADDED. This file is `tools/`, which .vscodeignore keeps out of the package,
 // and it shells out to the Chrome that is already on the machine. package.json is untouched.
+// (The live reader shells out once more, to the sqlite3 macOS ships, and says so if there is none.)
 //
 //   node tools/shoot-panels.mjs                      every shot, light, into media/
 //   node tools/shoot-panels.mjs --only wheel,slots   just those
+//   node tools/shoot-panels.mjs --only usage-live    the dashboard, with this machine's readings
 //   node tools/shoot-panels.mjs --theme both         light and dark, dark suffixed -dark
 //   node tools/shoot-panels.mjs --keep               leave the built pages in tools/.shoot/
 //
 //   node tools/shoot-panels.mjs --help               every flag, and what --only is for
 //
 // Flags: --only --theme (light|dark|both) --width --dpr --bg --out --keep --list --probe --click
-//        --no-session --stale --pct --warn --purse --still --help
+//        --no-session --stale --pct --warn --purse --still --state-db --help
 
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -40,6 +52,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 const require = createRequire(path.join(ROOT, 'package.json'));
+// THE READINGS THIS MACHINE ALREADY HAS, which is what makes a picture of the dashboard publishable
+// (its own head explains where every one of them comes from and what it refuses to touch). Required
+// here for the list of what a live shot needs; the reading itself is taken in a child process, for
+// the reason written at the call site
+const live = require(path.join(HERE, 'live-readings.cjs'));
 
 // ---------------------------------------------------------------------------------------------
 // the house style of the existing media/*.png, MEASURED off them rather than chosen here.
@@ -294,8 +311,15 @@ function playMine({ purse, tok, step, depth }) {
 // seed gave. It may NOT ask for a jackpot: the rule is that the listing shows a round the engine
 // actually plays, not the best one it can be made to play. Each pick below says what it rejects
 // and why, and the runner prints the outcome it settled on so the report can quote it.
+//
+// THREE KINDS, and which folder a shot may write is decided here and nowhere else:
+//   a listing shot       no flag        media/            what the marketplace README serves
+//   `measure: true`      measuring      tools/.measure/   geometry; its readings are invented
+//   `live: true`         a reading      media/, if strict every figure came off this machine
+// A shot carrying a literal `usage:` block is carrying INVENTED readings, and test/shots.test.js
+// refuses to let such a shot exist without `measure: true`.
 // ---------------------------------------------------------------------------------------------
-const SHOTS = {
+export const SHOTS = {
   blackjack: {
     file: 'blackjack-table',
     tab: 'games', game: 'blackjack',
@@ -363,6 +387,40 @@ const SHOTS = {
     file: 'weekly-details',
     tab: 'usage',
     weekly: true
+  },
+  // --- THE DASHBOARD, WITH THIS MACHINE'S OWN READINGS --------------------------------------
+  // THE ONE SHOT THAT IS NOT THE SAME PICTURE TWICE, and the only one allowed to write
+  // media/usage-panel.png. Every figure in it was read off this disk by tools/live-readings.cjs
+  // (the stored limit readings, today's transcripts, the credit ledger) and assembled by the
+  // product's own push(), so there is nothing here for this file to make up and nothing for it to
+  // hard-code. That is the whole of what used to keep the dashboard off the listing.
+  //
+  // IT IS NOT IN THE DEFAULT RUN, on purpose. The twelve listing shots are byte for byte the same
+  // picture on every machine and after every reshoot; this one is a reading of a particular
+  // machine at a particular minute, and a default run that quietly depended on whose laptop it was
+  // on would be a worse thing than a picture that has to be asked for. It is asked for by name:
+  //
+  //   node tools/shoot-panels.mjs --only usage-live
+  //
+  // IT REFUSES rather than draws when a reading is missing (tools/live-readings.cjs, REQUIRED).
+  // A dashboard with a limit switched off is a picture of a screen the product does not have.
+  // `still` IS NOT OPTIONAL HERE, and the first run of this into media/ is why. Every bar on this
+  // tab reaches its width through a CSS transition, and under the virtual clock a transition may
+  // make no progress at all (the note beside the injection, in renderPage). The picture that came
+  // out said "Weekly (7d) 38%" over a bar with nothing in it: the figure was real and the drawing
+  // of it was a frame nobody ever sees. The probe path had been pinning the page's own `notrans`
+  // for exactly this reason since 1.32.0, and the shot path had no equivalent until it was asked
+  // to publish a screen made of bars.
+  'usage-live': {
+    file: 'usage-panel', tab: 'usage', live: true, still: true
+  },
+  // ...and the same reading with nothing required of it, which is a MEASURING shot: this is the
+  // panel as this machine's own account really draws it, gaps and all, and it is the only way to
+  // look at a screen the strict shot above refuses to publish (an account with no five-hour
+  // window draws a layout of its own: webview.js, noSessionWindow). It writes to tools/.measure
+  // like every other measuring shot, and `measure` is what puts it there.
+  'measure-live': {
+    file: 'measure-live', tab: 'usage', live: true, measure: true, still: true
   },
   // --- MEASURING SHOTS ---------------------------------------------------------------------
   // These two exist to be probed, not published: a picture of the dashboard with invented
@@ -686,6 +744,48 @@ async function buildWeekly() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// this machine's own readings
+// ---------------------------------------------------------------------------------------------
+// The reader runs on its own (see the call site for why it is a child process and not a call), and
+// what comes back is the `data` message the product's own push() built.
+//
+// THE ONE THING IT SAYS OUT LOUD. The panel used to print how old its limit reading was and does
+// not any more: the reader asked for "Usage 9m ago" to go, twice, and it went (webview.js,
+// renderFreshness). So an old reading now draws exactly like a current one, which is fine in use --
+// a push arrives every ten seconds -- and is not fine in a picture that will sit on a listing for
+// months. There is nothing on screen to say the figure is stale, so the only place it can be said
+// is here. It is a warning and not a refusal: an old reading is still a reading, and five minutes
+// is the extension's own word for "too old to sit on" (its two opportunistic refreshes throttle on
+// exactly that number).
+const STALE_READING_MS = 5 * 60 * 1000;
+// ONE RUN, ONE READING. Both live shots in one command would otherwise boot the reader twice and
+// come back with two readings taken seconds apart, so the strict picture and the measuring one
+// would disagree about the same machine at what is supposed to be the same moment.
+let LIVE_CACHE = null;
+function liveReading(stateDb) {
+  if (LIVE_CACHE) return LIVE_CACHE;
+  const args = [path.join(HERE, 'live-readings.cjs'), '--json'];
+  if (stateDb) args.push('--state-db', String(stateDb));
+  let out;
+  try {
+    // stderr straight to the console: when the reader refuses, its sentence is the whole point
+    out = execFileSync(process.execPath, args,
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+  } catch (e) {
+    throw new Error('the readings could not be taken, so nothing was shot (see above)');
+  }
+  const r = JSON.parse(out);
+  if (r.meta && r.meta.ageMs > STALE_READING_MS) {
+    const mins = Math.round(r.meta.ageMs / 60000);
+    console.log('NOTE: the stored limit reading is ' + mins + ' minutes old, and the panel no longer');
+    console.log('      prints how old a reading is, so this picture will show it as if it were now.');
+    console.log('      Focus the VS Code window with the panel open, wait for it to refresh, reshoot.');
+  }
+  LIVE_CACHE = r.data;
+  return LIVE_CACHE;
+}
+
+// ---------------------------------------------------------------------------------------------
 // the page
 // ---------------------------------------------------------------------------------------------
 
@@ -920,7 +1020,36 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
         if (PROBE) probe();
         var w = document.querySelector('#shot-vp');
         var m = document.querySelector('.wk-sheet:not([hidden]) .wk-card');
-        var h = Math.ceil((m ? m.getBoundingClientRect().bottom + 20 : w.getBoundingClientRect().height) + 2);
+        var h = m ? m.getBoundingClientRect().bottom + 20 : w.getBoundingClientRect().height;
+        // THE USAGE TAB'S CARD FILLS THE SIDEBAR, and that is a rule of the product rather than an
+        // accident: styles.js gives a themed card min-height:calc(100vh - 21px) on body.tab-usage,
+        // so in a sidebar the panel reaches the bottom instead of floating in a gap. In a CAPTURE
+        // it makes the picture as tall as the window the capture happens to use, and the window is
+        // sized from the picture: the first pass runs at 1400 and the card measures 1292, of which
+        // 830 is nothing at all. The listing's own dashboard shot would have been a panel with a
+        // page of white under it.
+        // So on that tab the height is taken from the card's CONTENT: the lowest bottom edge among
+        // its laid-out, in-flow children, plus what the card and the wrap put below it. Positioned
+        // children are skipped because that is what the theme's layers and the sheets are, and a
+        // sheet that is on screen has already been answered by the branch above.
+        // NO OTHER SHOT CHANGES. The rule this undoes only exists under body.tab-usage, and so
+        // does this: the twelve listing pictures are shot on other tabs and come out byte for byte
+        // what they were.
+        var card = document.querySelector('body.tab-usage .card');
+        if (!m && card) {
+          var cs = getComputedStyle(card), cb = card.getBoundingClientRect(), low = 0;
+          [].slice.call(card.children).forEach(function (k) {
+            if (!k.getClientRects().length) return;
+            var ks = getComputedStyle(k);
+            if (ks.position === 'absolute' || ks.position === 'fixed') return;
+            low = Math.max(low, k.getBoundingClientRect().bottom);
+          });
+          if (low) {
+            var below = parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth) + (h - cb.bottom);
+            h = Math.min(h, low + below);
+          }
+        }
+        h = Math.ceil(h + 2);
         document.title = 'CUCH:' + h;
         document.documentElement.setAttribute('data-shot-height', String(h));
         // 700, not 400. A --click lands at 180ms (the 60 below plus the 120 above) and the panel's
@@ -1054,12 +1183,60 @@ function flags(argv) {
 // the run fell through to its default (every listing shot, into media/) and overwrote the six
 // PNGs the marketplace README serves off raw.githubusercontent. A subtree push would have shipped
 // them. The default run is the destructive one, so it may not be what a typo lands on.
-const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme', 'hide']);
+export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme', 'hide', 'state-db']);
+
+// EVERY FLAG THAT PUTS A FIGURE ON THE SCREEN THAT NOBODY READ OFF THIS MACHINE. A live shot is a
+// reading, and a reading with a thumb on it is an invention wearing a reading's name: `--pct 95`
+// over a real push would produce media/usage-panel.png with a session percentage chosen by whoever
+// typed the command. So the two may not be combined, and the run stops rather than quietly
+// ignoring the flag -- a flag that is silently dropped is a flag somebody will keep typing.
+// `--purse` is in the list because the credit balance is one of the readings; `--state-db` is NOT,
+// because it says which editor's storage to read and invents nothing.
+export const INVENTION_FLAGS = ['pct', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'worn',
+  'hide', 'purse', 'snow', 'plain', 'panel-theme'];
+export function inventionsAskedFor(f) {
+  return INVENTION_FLAGS.filter((k) => f[k] != null && f[k] !== false);
+}
+
+// WHICH FOLDER A RUN WRITES, as one function, because it is the rule that decides what a reader
+// can end up looking at. It is here rather than inside main() so that test/shots.test.js can ask
+// it the question directly: a guard nothing can interrogate is a guard nobody checks.
+//
+// media/ is the listing's folder, so only the shots the listing uses default into it. A measuring
+// shot writes beside the harness instead: nothing it draws should be able to reach a reader.
+// ...AND A FLAG CAN MAKE A LISTING SHOT A MEASURING ONE. `--plain` renders the panel with every
+// reading hidden and `--panel-theme` renders it wearing something the reader has to buy: both are
+// pictures of a state, and neither is the product's own front page. Without this line
+// `node tools/shoot-panels.mjs --plain` overwrites the whole of media/ with panels that have no
+// text on them, which is the same rule this file already keeps about invented figures.
+// `--snow` is in that list for the same reason and one more: it is the one flag that lets the page
+// move (chrome, above), so its shots are not repeatable and the listing's PNGs want to be.
+// A LIVE SHOT IS NOT A MEASURING SHOT, which is the whole point of it: its figures are real, so
+// media/ is where it belongs. `measure-live` carries `measure` as well and lands with the rest.
+export function destination(only, f) {
+  const measuring = only.some((id) => SHOTS[id] && SHOTS[id].measure)
+    || !!f.plain || !!f['panel-theme'] || !!f.snow;
+  const outDir = f.out ? path.resolve(ROOT, f.out) : (measuring ? path.join(HERE, '.measure') : path.join(ROOT, 'media'));
+  // ...and the belt to that brace: whatever was asked for, a measuring shot does not land in the
+  // listing's folder. `--out media` is the way this would be got round by accident
+  const media = path.join(ROOT, 'media');
+  const inside = outDir === media || outDir.indexOf(media + path.sep) === 0;
+  return { outDir, measuring, intoMedia: { inside, allowed: !(measuring && inside) } };
+}
 const USAGE = [
   'node tools/shoot-panels.mjs [--only <shot,shot>] [--theme light|dark|both] [--probe <sel,sel>]',
   '',
   '  --only <ids>     just these shots (--list names them). WITHOUT it every listing shot is',
-  '                   reshot into media/, which is what the marketplace README serves',
+  '                   reshot into media/, which is what the marketplace README serves. The two',
+  '                   live shots are NOT in that default: they read this machine, so they are',
+  '                   asked for by name (--only usage-live)',
+  '  usage-live       the dashboard with THIS MACHINE\'S readings, into media/usage-panel.png.',
+  '                   Nothing in it is invented, so none of the flags below may be combined',
+  '                   with it, and a missing reading stops the run instead of being filled in',
+  '  measure-live     the same reading with nothing required of it, into tools/.measure: the',
+  '                   panel as this account really draws it, gaps and all',
+  '  --state-db <p>   which editor\'s state database the readings are in (default: the first of',
+  '                   Code, Insiders, VSCodium, Cursor that exists)',
   '  --probe <sels>   measure instead of shooting: no file is written at all. "fonts:<sel>"',
   '                   answers with the type sizes rendered under one root, "ink:<img sel>" with',
   '                   the painted size of a contained image rather than the size of its box',
@@ -1100,25 +1277,23 @@ async function main() {
   const dpr = Number(f.dpr || HOUSE.dpr);
 
   const themes = (f.theme || HOUSE.theme) === 'both' ? ['light', 'dark'] : [f.theme || HOUSE.theme];
-  // the measuring shots are reached by name only: see SHOTS
-  const only = f.only ? String(f.only).split(',').map((s) => s.trim()) : Object.keys(SHOTS).filter((k) => !SHOTS[k].measure);
-  // media/ is the listing's folder, so only the shots the listing uses default into it. A measuring
-  // shot writes beside the harness instead: nothing it draws should be able to reach a reader
-  // ...AND A FLAG CAN MAKE A LISTING SHOT A MEASURING ONE. `--plain` renders the panel with every
-  // reading hidden and `--panel-theme` renders it wearing something the reader has to buy: both
-  // are pictures of a state, and neither is the product's own front page. Without this line
-  // `node tools/shoot-panels.mjs --plain` overwrites the whole of media/ with panels that have no
-  // text on them, which is the same rule this file already keeps about invented figures.
-  // `--snow` is in that list for the same reason and one more: it is the one flag that lets the
-  // page move (chrome, above), so its shots are not byte for byte repeatable and the listing's
-  // PNGs are. A December panel is a picture of a month, not the product's front page.
-  const measuring = only.some((id) => SHOTS[id] && SHOTS[id].measure)
-    || !!f.plain || !!f['panel-theme'] || !!f.snow;
-  const outDir = f.out ? path.resolve(ROOT, f.out) : (measuring ? path.join(HERE, '.measure') : path.join(ROOT, 'media'));
-  // ...and the belt to that brace: whatever was asked for, a measuring shot does not land in the
-  // listing's folder. `--out media` is the way this would be got round by accident
-  const media = path.join(ROOT, 'media');
-  if (measuring && (outDir === media || outDir.indexOf(media + path.sep) === 0)) {
+  // the measuring shots are reached by name only, and so are the live ones: see SHOTS
+  const only = f.only
+    ? String(f.only).split(',').map((s) => s.trim())
+    : Object.keys(SHOTS).filter((k) => !SHOTS[k].measure && !SHOTS[k].live);
+  // A LIVE SHOT AND AN INVENTED FIGURE DO NOT SHARE A RUN. The flag is not ignored and the shot is
+  // not quietly dropped: both would leave somebody believing a picture carries something it does
+  // not (INVENTION_FLAGS, above, says which flags and why).
+  const liveAsked = only.filter((id) => SHOTS[id] && SHOTS[id].live);
+  const invented = inventionsAskedFor(f);
+  if (liveAsked.length && invented.length) {
+    console.log(liveAsked.join(', ') + ' reads this machine, so nothing in it may be made up, but '
+      + invented.map((k) => '--' + k).join(' ') + ' would make something up.');
+    console.log('Drop the flag, or drop the live shot. (The invented-reading shot is --only usage.)');
+    process.exit(1);
+  }
+  const { outDir, intoMedia } = destination(only, f);
+  if (!intoMedia.allowed) {
     console.log('refusing to write a measuring shot into media/: that folder is the marketplace');
     console.log('listing and is not written by this tool except for the shots it ships.');
     process.exit(1);
@@ -1163,6 +1338,31 @@ async function main() {
       const r = await buildWeekly();
       messages = [{ type: 'weekly', data: r }];
       note = r.days.length + ' days, ' + r.team.rows.length + ' PCs, account ' + r.plan.pct + '%';
+    } else if (shot.live) {
+      // THE READING, TAKEN IN A CHILD PROCESS. The reader boots the real extension, and the real
+      // extension owns timers: a credit sweep over the whole of ~/.claude three seconds after
+      // activation, and a usage loop that reschedules itself. Chrome's two passes take longer than
+      // three seconds, so in this process that sweep would be reading a gigabyte of transcripts
+      // underneath the render. The child takes its reading and exits, which stops all of it.
+      const data = liveReading(f['state-db']);
+      // WHAT IS DELIBERATELY NOT THIS MACHINE'S, and the list is two long:
+      //   the cosmetics, because they are a PREFERENCE and not a reading. This account has bought
+      //   a panel theme and chosen crabs for its scenes; a listing picture wearing them shows a
+      //   panel no fresh install looks like. Every other shot in this file pushes the free ones
+      //   and so does this, through the same call.
+      data.shop = shopPush([], {});
+      //   ...and the sign-in prompt, which is the one thing on this screen that cannot be read off
+      //   the disk at all: the token lives in the editor's keychain, which this tool may not open
+      //   and does not guess at. The bar it controls is not a reading, it is a sentence addressed
+      //   to the person holding the panel ("Sign in for live session & weekly %"), and a listing
+      //   picture is addressed to somebody who has not installed it. So it is drawn off, which is
+      //   also what the capture this replaces showed. It is the ONLY field here with no source,
+      //   and it belongs in any report about this picture.
+      data.signedIn = true;
+      // ...and a measuring shot may draw a screen with gaps in it; a listing shot may not
+      if (!shot.measure) live.checkRequired(data);
+      messages = [{ type: 'data', data }];
+      note = live.describe(data);
     } else if (shot.usage) {
       // --worn quiet=sleep,typing=working: which drawing is in which scene, as the reader's own
       // stored choice. Unknown scenes and drawings are dropped by shop.js, not here
@@ -1223,7 +1423,10 @@ async function main() {
         // the same reason a game shot does: "how much does the fold actually fold" is a question
         // about the page AFTER the chevron, and no stylesheet rule answers it
         openWeekly: !!shot.weekly, click: f.click || shot.click, probe: probeSel, tall: !!shot.weekly,
-        plain: !!f.plain, still: !!f.still
+        // ...and a shot may ask for stillness itself, which is what a screen made of animated
+        // bars has to do: the flag is for judging a colour by hand, the property is for a shot
+        // that cannot be correct without it (SHOTS, `usage-live`)
+        plain: !!f.plain, still: !!f.still || !!shot.still
       });
       const pagePath = path.join(work, shot.file + '-' + theme + '.html');
       fs.writeFileSync(pagePath, page);
@@ -1274,4 +1477,12 @@ async function main() {
 //  - WEEKLY. Built by the shipped report() over synthetic transcripts in a temp directory. The
 //    hostname and username it stamps on are replaced with made-up ones before rendering.
 
-main().catch((e) => { console.error(String((e && e.stack) || e)); process.exit(1); });
+// RUN ONLY WHEN RUN. test/shots.test.js imports this file for the table above, and an import that
+// shot every listing picture into media/ would make the test suite the most destructive command in
+// the repository. `process.argv[1]` is the script node was given; when that is this file, this is
+// the thing being run.
+const INVOKED = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (INVOKED) main().catch((e) => {
+  console.error(e && e.refusal ? e.message : String((e && e.stack) || e));
+  process.exit(1);
+});
