@@ -89,7 +89,10 @@ function run(mod) {
     const def = Object.keys(SHOTS).filter((k) => !SHOTS[k].measure && !SHOTS[k].live);
     assert.ok(def.length >= 6, 'the listing still has its shots');
     assert.ok(def.indexOf('usage-live') < 0 && def.indexOf('measure-live') < 0);
-    assert.ok(def.every((k) => SHOTS[k].file !== 'usage-panel'));
+    // and no shot in it writes over a picture that only a reading may write
+    const read = new Set(Object.keys(SHOTS).filter((k) => SHOTS[k].live).map((k) => SHOTS[k].file));
+    assert.ok(read.has('usage-panel') && read.has('agents-appearance-human') && read.has('agents-room'));
+    assert.ok(def.every((k) => !read.has(SHOTS[k].file)));
   });
 
   // --- the folder each kind lands in, asked of the rule itself ---------------------------------
@@ -129,7 +132,8 @@ function run(mod) {
     assert.deepEqual(mod.inventionsAskedFor({ pct: '95' }), ['pct']);
     assert.deepEqual(mod.inventionsAskedFor({ warn: true, stale: true }), ['warn', 'stale']);
     // the ones that say HOW to shoot rather than WHAT is on screen
-    assert.deepEqual(mod.inventionsAskedFor({ theme: 'dark', width: '250', dpr: '2', still: true, keep: true, out: '/tmp/x', 'state-db': '/tmp/s.vscdb' }), []);
+    // --folder and --state-db say WHOSE screen is being read, not what is on it
+    assert.deepEqual(mod.inventionsAskedFor({ theme: 'dark', width: '250', dpr: '2', still: true, keep: true, out: '/tmp/x', 'state-db': '/tmp/s.vscdb', folder: '/tmp/repo' }), []);
   });
 
   // --- what a live shot requires before it will draw -------------------------------------------
@@ -206,6 +210,105 @@ function run(mod) {
     assert.ok(fh, 'the five-hour window is one of the required readings');
     assert.match(fh.why, /has not arrived yet|usageLoading/);
     assert.match(fh.why, /HAS no five-hour window/);
+  });
+
+  // --- the agent pickers: a second screen, the same three rules --------------------------------
+  test('the two appearance pickers are live listing shots of their own file', () => {
+    for (const [id, file, cat] of [
+      ['appearance-human', 'agents-appearance-human', 'human'],
+      ['appearance-monster', 'agents-appearance-monster', 'monster']
+    ]) {
+      const shot = SHOTS[id];
+      assert.ok(shot, id + ' is gone; the listing picture it writes has no owner');
+      assert.equal(shot.file, file);
+      assert.equal(shot.live, true, id + ' draws a picture of this machine, so it has to be live');
+      assert.ok(!shot.measure, id + ' writes the listing, so it is not a measuring shot');
+      assert.equal(shot.usage, undefined, 'a live shot carries no invented readings');
+      assert.equal(shot.still, true, 'without this the sprite cells are caught mid-transition');
+      // the tab is clicked, not assumed: a picker with no tab click draws whichever tab is first
+      assert.ok((shot.click || []).some((s) => s.indexOf('data-cat="' + cat + '"') >= 0),
+        id + ' never clicks the ' + cat + ' tab, so the file name would be a guess');
+    }
+  });
+
+  test('a live shot states which screen it is a picture of', () => {
+    for (const [id, shot] of Object.entries(SHOTS)) {
+      if (!shot.live) continue;
+      const needs = shot.needs || 'usage';
+      assert.notEqual(live.requirementsFor(needs), undefined);
+      // a screen the reader has no list for would fall back to the usage list and check the
+      // wrong things, which reads as "it passed" rather than "nobody looked"
+      assert.ok(needs === 'usage' || live.requirementsFor(needs) !== live.REQUIRED,
+        id + ' needs "' + needs + '", which the reader has no requirements for');
+      if (shot.agent) assert.equal(needs, 'agents', id + ' opens an agent sheet but is checked as a dashboard');
+    }
+  });
+
+  test('the agent sheet is refused when the agent it is for is not on this machine', () => {
+    const d = { agents: [{ name: 'presenter' }], shop: { npcLocked: [] } };
+    assert.deepEqual(live.missingReadings(d, 'agents', { agent: 'presenter' }).map((m) => m.key), []);
+    // the click that opens the sheet has nowhere to land, so the picture would be of the room
+    assert.deepEqual(live.missingReadings(d, 'agents', { agent: 'nobody' }).map((m) => m.key), ['agents']);
+    assert.deepEqual(live.missingReadings({ shop: { npcLocked: [] } }, 'agents', { agent: 'presenter' })
+      .map((m) => m.key), ['agents']);
+  });
+
+  test('a picker with no locked list is refused rather than drawn as all-free', () => {
+    // the cells the shop sells are marked by the HOST's list, not worked out in the webview. A
+    // push without it looks exactly like a push that says nothing is locked
+    const d = { agents: [{ name: 'presenter' }] };
+    assert.deepEqual(live.missingReadings(d, 'agents', { agent: 'presenter' }).map((m) => m.key),
+      ['shop.npcLocked']);
+    assert.deepEqual(live.missingReadings({ agents: [{ name: 'presenter' }], shop: {} }, 'agents',
+      { agent: 'presenter' }).map((m) => m.key), ['shop.npcLocked']);
+    let err = null;
+    try { live.checkRequired(d, 'agents', { agent: 'presenter' }); } catch (e) { err = e; }
+    assert.ok(err && err.refusal === true, 'a missing locked list has to refuse, not warn');
+  });
+
+  // --- the room: a picture of a folder's crew --------------------------------------------------
+  test('the room and the crew card are live listing shots of a folder', () => {
+    for (const [id, file] of [['room', 'agents-room'], ['crew-card', 'agents-crew-card']]) {
+      const shot = SHOTS[id];
+      assert.ok(shot, id + ' is gone; the listing picture it writes has no owner');
+      assert.equal(shot.file, file);
+      assert.equal(shot.live, true);
+      assert.ok(!shot.measure);
+      assert.equal(shot.usage, undefined, 'a live shot carries no invented readings');
+      assert.equal(shot.folder, true, id + ' is a picture of a folder\'s crew and has to say so');
+      assert.equal(shot.needs, 'room', id + ' would otherwise be checked as a dashboard');
+    }
+    // the crew card opens on mouseover and closes on click, so a press cannot take it
+    assert.ok((SHOTS['crew-card'].click || []).some((s) => s.indexOf('hover:') === 0),
+      'the crew card is a hover; a click would close it');
+  });
+
+  test('a thin roster is refused rather than drawn as the product\'s room', () => {
+    const four = { agents: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }] };
+    assert.deepEqual(live.missingReadings(four, 'room').map((m) => m.key), []);
+    // with no folder open only ~/.claude/agents is read, which on most machines is one file
+    const one = { agents: [{ name: 'a' }] };
+    assert.deepEqual(live.missingReadings(one, 'room').map((m) => m.key), ['agents']);
+    // built-ins do not count: they are on every machine and are not this folder's crew
+    const builtins = { agents: [{ name: 'a' }, { name: 'Explore', builtin: true },
+      { name: 'Plan', builtin: true }, { name: 'general-purpose', builtin: true }] };
+    assert.deepEqual(live.missingReadings(builtins, 'room').map((m) => m.key), ['agents']);
+  });
+
+  test('a room with somebody\'s task text in it is refused', () => {
+    // THE PRIVACY LINE AS A TEST. A stuck run puts the Waiting block on screen, and that block
+    // prints the description typed at the subagent. Nothing here rewrites it: the picture is
+    // not taken. An active or done run carries the same text in the push and draws none of it
+    const base = { agents: [{ name: 'a' }, { name: 'b' }, { name: 'c' }, { name: 'd' }] };
+    const running = Object.assign({ agentActivity: { instances: [
+      { agent: 'a', state: 'active', desc: 'a task somebody typed' }] } }, base);
+    assert.deepEqual(live.missingReadings(running, 'room').map((m) => m.key), []);
+    const stuck = Object.assign({ agentActivity: { instances: [
+      { agent: 'a', state: 'stuck', desc: 'a task somebody typed' }] } }, base);
+    assert.deepEqual(live.missingReadings(stuck, 'room').map((m) => m.key), ['agentActivity.stuck']);
+    let err = null;
+    try { live.checkRequired(stuck, 'room'); } catch (e) { err = e; }
+    assert.ok(err && err.refusal === true);
   });
 
   // --- the storage boundary: readings travel, preferences do not -------------------------------

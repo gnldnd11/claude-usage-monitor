@@ -40,7 +40,7 @@
 //   node tools/shoot-panels.mjs --help               every flag, and what --only is for
 //
 // Flags: --only --theme (light|dark|both) --width --dpr --bg --out --keep --list --probe --click
-//        --no-session --stale --pct --warn --purse --still --state-db --help
+//        --no-session --stale --pct --warn --purse --still --state-db --folder --help
 
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -414,6 +414,69 @@ export const SHOTS = {
   'usage-live': {
     file: 'usage-panel', tab: 'usage', live: true, still: true
   },
+  // --- THE APPEARANCE PICKER, THE SAME WAY ---------------------------------------------------
+  // The two listing pictures of the sheet an agent's gear opens. They are live shots, and the
+  // reason is not a number this time: the picker draws a LOCK on the appearances that are on the
+  // shop's shelf, and which those are is the host's answer and nobody else's (shop.js, lockedNpcs,
+  // through the push). A capture that invented it would be advertising two drawings as free.
+  //
+  // THEY NEED NO WORKSPACE, which is what makes them possible while the room shots wait. The sheet
+  // holds the agent's own name, two EMPTY fields (the nickname and the role are preferences and
+  // this harness does not restore them), the model, and the catalog. No path, no folder, no
+  // sentence anybody typed. The roster behind it is dimmed by the sheet's own backdrop.
+  //
+  // `presenter` is the agent they are shot on: it is the one that lives in ~/.claude rather than
+  // in a project, so the sheet is of an agent every window has rather than of this repository's.
+  // If it is not there the run stops by name, which is what the first required reading is for.
+  //
+  // THE ROUTE IS THREE PRESSES AND HAS TO BE. The gear is display:none until its card is selected,
+  // and the tab has to be chosen rather than assumed: the picker opens on whichever category the
+  // agent's current drawing is in, so a shot that trusted the default would be of a different tab
+  // the day that drawing changes.
+  'appearance-human': {
+    file: 'agents-appearance-human', tab: 'agents', live: true, still: true, tall: true,
+    needs: 'agents', agent: 'presenter',
+    click: ['.cr-card[data-agent="presenter"] .cr-pick',
+      '.cr-card[data-agent="presenter"] .cr-gear', '.am-tab[data-cat="human"]']
+  },
+  'appearance-monster': {
+    file: 'agents-appearance-monster', tab: 'agents', live: true, still: true, tall: true,
+    needs: 'agents', agent: 'presenter',
+    click: ['.cr-card[data-agent="presenter"] .cr-pick',
+      '.cr-card[data-agent="presenter"] .cr-gear', '.am-tab[data-cat="monster"]']
+  },
+  // ...and the third tab, which is a MEASURING shot because the listing has no file for it. It is
+  // here because it is the only screen on which a locked cell can be seen at all: both of the ones
+  // that are sold are crabs (shop.js, lockedNpcs -> crab_machete, crab_snowboard), and the two
+  // pictures above are of the other two categories. Whether the listing should carry it is a
+  // decision about the listing, so this writes to tools/.measure and waits for one.
+  'measure-appearance-crab': {
+    file: 'measure-appearance-crab', tab: 'agents', live: true, measure: true, still: true, tall: true,
+    needs: 'agents', agent: 'presenter',
+    click: ['.cr-card[data-agent="presenter"] .cr-pick',
+      '.cr-card[data-agent="presenter"] .cr-gear', '.am-tab[data-cat="crab"]']
+  },
+  // THE ROOM AND THE CREW CARD. These two are pictures of a FOLDER's crew, which is what `folder`
+  // says: the roster comes from the open folder's `.claude/agents`, so with no folder open the
+  // grid holds whatever is in ~/.claude/agents and nothing else. The folder is found by walking up
+  // from this checkout (folderWithAgents), never written down.
+  //
+  // What makes them publishable is the same boundary as everywhere else, read from the other end:
+  // of the strings on this tab, the nicknames and the roles are a PREFERENCE and are never read,
+  // so the cards fall back to the agent's own file name (webview.js, displayName). The only other
+  // string a person wrote is the task description typed at a subagent, and it is drawn in exactly
+  // two places -- the collapsed crew strip, which these shots do not open, and the Waiting block,
+  // which REQUIRED_ROOM refuses to shoot around. The panel renders no path and no folder name.
+  'room': {
+    file: 'agents-room', tab: 'agents', live: true, still: true, folder: true, needs: 'room'
+  },
+  // ...and the crew card, which is the same screen with one card hovered. It is a HOVER and not a
+  // press because the card opens on mouseover and CLOSES on click (webview.js, _profPool), so the
+  // obvious gesture is the one gesture that cannot take this picture.
+  'crew-card': {
+    file: 'agents-crew-card', tab: 'agents', live: true, still: true, folder: true, needs: 'room',
+    click: ['hover:.cr-card[data-agent="test-runner"] .cr-sprite']
+  },
   // ...and the same reading with nothing required of it, which is a MEASURING shot: this is the
   // panel as this machine's own account really draws it, gaps and all, and it is the only way to
   // look at a screen the strict shot above refuses to publish (an account with no five-hour
@@ -571,15 +634,20 @@ export const SHOTS = {
 // reader's stored choice read against what they own, in one place (shop.js, wornSlots)
 function shopPush(owned, pref) {
   const shop = require(path.join(ROOT, 'shop.js'));
-  // the worn scenes AND the row that has no scene, both as the host resolves them: a shot that
-  // left the pool out would draw that row switched off and nothing would say why
-  return {
-    owned: owned || [], slots: shop.wornSlots(owned || [], pref || {}),
-    pool: shop.randomPool(owned || [], pref || {}),
-    // ...and the panel theme, resolved the same way and by the same module: a shot that left it
-    // out would draw the card untouched and nothing would say why (shop.js, wornTheme)
-    theme: shop.wornTheme(owned || [], pref || {})
-  };
+  // THE WHOLE BLOCK, BUILT BY THE MODULE THAT BUILDS IT IN THE HOST (shop.js, push). It used to be
+  // assembled field by field here -- the worn scenes, the pool, the theme -- and that is exactly
+  // how it came to be missing one: the third shelf added `npcLocked` (which two of the forty-two
+  // appearances are sold) and this harness went on sending a push without it, so every cell in the
+  // picker drew as free. A list of refusals that is absent looks identical to a list that refuses
+  // nothing, so nothing on screen could say it had gone. Asking the module is the fix and the
+  // guard: a field added there arrives here the day it lands.
+  const rec = shop.clean({
+    by: 'a1b2c3d4e5f60718',
+    owned: (owned || []).reduce((o, k) => Object.assign(o, { [shop.slotOf(k)]: 1 }), {}),
+    moves: (owned || []).length,
+    spent: (owned || []).reduce((n, k) => n + shop.itemOf(k).price, 0)
+  });
+  return shop.push(rec, pref || {});
 }
 function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow }) {
   const now = Date.now(), sec = Math.floor(now / 1000);
@@ -761,11 +829,30 @@ const STALE_READING_MS = 5 * 60 * 1000;
 // ONE RUN, ONE READING. Both live shots in one command would otherwise boot the reader twice and
 // come back with two readings taken seconds apart, so the strict picture and the measuring one
 // would disagree about the same machine at what is supposed to be the same moment.
-let LIVE_CACHE = null;
-function liveReading(stateDb) {
-  if (LIVE_CACHE) return LIVE_CACHE;
+// WHICH FOLDER THE WINDOW HAS OPEN, for the shots that are a picture of a folder's crew. Walked
+// up from this checkout rather than written down: a path typed into a tool that ships to a public
+// mirror is one machine's path, and it would be wrong on every other. `.claude/agents` is the
+// thing being looked for because it is the thing the panel reads.
+function folderWithAgents(start) {
+  let dir = path.resolve(start || ROOT);
+  for (;;) {
+    if (fs.existsSync(path.join(dir, '.claude', 'agents'))) return dir;
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+// ONE RUN, ONE READING PER FOLDER. Two shots of the same folder share a reading, so a pair taken
+// in one command cannot disagree about the same moment; two shots of different folders are two
+// different screens and get one reading each.
+const LIVE_CACHE = new Map();
+function liveReading(stateDb, folder) {
+  const key = folder || '';
+  if (LIVE_CACHE.has(key)) return LIVE_CACHE.get(key);
   const args = [path.join(HERE, 'live-readings.cjs'), '--json'];
   if (stateDb) args.push('--state-db', String(stateDb));
+  if (folder) args.push('--folder', String(folder));
   let out;
   try {
     // stderr straight to the console: when the reader refuses, its sentence is the whole point
@@ -774,15 +861,22 @@ function liveReading(stateDb) {
   } catch (e) {
     throw new Error('the readings could not be taken, so nothing was shot (see above)');
   }
-  const r = JSON.parse(out);
+  let r;
+  // a truncated answer is a different fault from a refusal and says so: the reader writes one
+  // JSON object and nothing else, so anything unparseable means it did not all arrive
+  try { r = JSON.parse(out); }
+  catch (e) {
+    throw new Error('the reading came back incomplete (' + out.length + ' bytes, not valid JSON), '
+      + 'so nothing was shot');
+  }
   if (r.meta && r.meta.ageMs > STALE_READING_MS) {
     const mins = Math.round(r.meta.ageMs / 60000);
     console.log('NOTE: the stored limit reading is ' + mins + ' minutes old, and the panel no longer');
     console.log('      prints how old a reading is, so this picture will show it as if it were now.');
     console.log('      Focus the VS Code window with the panel open, wait for it to refresh, reshoot.');
   }
-  LIVE_CACHE = r.data;
-  return LIVE_CACHE;
+  LIVE_CACHE.set(key, r.data);
+  return r.data;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -904,7 +998,8 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
   };
   var MSGS = ${JSON.stringify(messages)};
   var OPEN_WEEKLY = ${openWeekly ? 'true' : 'false'};
-  var CLICK = ${JSON.stringify(click || null)};
+  // always a list, so the page has one shape to drive: one press and three are the same loop
+  var CLICK = ${JSON.stringify([].concat(click || []))};
   var PROBE = ${JSON.stringify(probe || null)};
   // how many LINES a flex row wrapped into, by grouping its children on vertical overlap. The
   // question "is the amount row two lines or three" is not answerable from the stylesheet
@@ -1006,11 +1101,29 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
       if (OPEN_WEEKLY) window.postMessage({ type: 'openWeekly' }, '*');
       MSGS.forEach(function (m) { window.postMessage(m, '*'); });
       // a depth inside a game is reached the way a player reaches it: by pressing the thing that
-      // opens it. Nothing is posted for this, so it runs once the replies above have been drawn
-      if (CLICK) setTimeout(function () {
-        var el = document.querySelector(CLICK);
-        if (!el) { document.title = 'CUCERR:' + CLICK; return; }
-        el.click();
+      // opens it. Nothing is posted for this, so it runs once the replies above have been drawn.
+      // MORE THAN ONE PRESS, because some screens are three deep and no shorter route exists: the
+      // appearance picker's gear is display:none until its card is selected (styles.js,
+      // .cr-card.selected .cr-gear), so reaching it means selecting, then pressing the gear, then
+      // choosing a tab. Each press may rebuild the thing the next one looks for, so they are
+      // spaced rather than fired together, and a selector that matches nothing stops the run by
+      // name instead of shooting whatever was underneath it.
+      // A step may also be a HOVER ("hover:<selector>"), because one screen has no press at all:
+      // the crew card opens on mouseover and closes on click (webview.js, _profPool), so clicking
+      // the thing that shows it is the one gesture that cannot show it. The event is dispatched
+      // rather than faked with a class, so the shot goes through the product's own code path,
+      // including its 300ms delay -- which is why the measure below waits 700.
+      if (CLICK.length) setTimeout(function next() {
+        var step = CLICK.shift();
+        var hover = step.indexOf('hover:') === 0;
+        var sel = hover ? step.slice(6) : step;
+        var el = document.querySelector(sel);
+        if (!el) { document.title = 'CUCERR:' + sel; return; }
+        if (hover) {
+          el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+        } else el.click();
+        if (CLICK.length) setTimeout(next, 80);
       }, 120);
       // the page is as tall as its content; the runner reads this back to size the window
       setTimeout(function () {
@@ -1020,7 +1133,16 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
         if (PROBE) probe();
         var w = document.querySelector('#shot-vp');
         var m = document.querySelector('.wk-sheet:not([hidden]) .wk-card');
-        var h = m ? m.getBoundingClientRect().bottom + 20 : w.getBoundingClientRect().height;
+        // ...AND ANY OTHER SHEET THAT IS OPEN, for the same reason and with its own margin. A
+        // sheet is position:fixed, so it adds nothing to the flow and #shot-vp measures the page
+        // UNDERNEATH it: the window would be sized to the roster and the sheet over it cut off at
+        // whatever height that came to. The weekly sheet has had this branch since it was shot;
+        // the agent sheet needs it the day it is published. 14 is the sheet's own padding
+        // (styles.js, .sheet), so the picture keeps the same margin above the card and below it.
+        // The weekly selector stays first and keeps its 20: that picture is already in media/.
+        var sh = m ? null : document.querySelector('.sheet:not([hidden]) .sheet-card');
+        var h = m ? m.getBoundingClientRect().bottom + 20
+          : (sh ? sh.getBoundingClientRect().bottom + 14 : w.getBoundingClientRect().height);
         // THE USAGE TAB'S CARD FILLS THE SIDEBAR, and that is a rule of the product rather than an
         // accident: styles.js gives a themed card min-height:calc(100vh - 21px) on body.tab-usage,
         // so in a sidebar the panel reaches the bottom instead of floating in a gap. In a CAPTURE
@@ -1036,7 +1158,7 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
         // does this: the twelve listing pictures are shot on other tabs and come out byte for byte
         // what they were.
         var card = document.querySelector('body.tab-usage .card');
-        if (!m && card) {
+        if (!m && !sh && card) {
           var cs = getComputedStyle(card), cb = card.getBoundingClientRect(), low = 0;
           [].slice.call(card.children).forEach(function (k) {
             if (!k.getClientRects().length) return;
@@ -1183,7 +1305,7 @@ function flags(argv) {
 // the run fell through to its default (every listing shot, into media/) and overwrote the six
 // PNGs the marketplace README serves off raw.githubusercontent. A subtree push would have shipped
 // them. The default run is the destructive one, so it may not be what a typo lands on.
-export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme', 'hide', 'state-db']);
+export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme', 'hide', 'state-db', 'folder']);
 
 // EVERY FLAG THAT PUTS A FIGURE ON THE SCREEN THAT NOBODY READ OFF THIS MACHINE. A live shot is a
 // reading, and a reading with a thumb on it is an invention wearing a reading's name: `--pct 95`
@@ -1237,6 +1359,8 @@ const USAGE = [
   '                   panel as this account really draws it, gaps and all',
   '  --state-db <p>   which editor\'s state database the readings are in (default: the first of',
   '                   Code, Insiders, VSCodium, Cursor that exists)',
+  '  --folder <p>     which folder the window has open, for the shots of a folder\'s crew',
+  '                   (default: the nearest folder above this checkout with .claude/agents)',
   '  --probe <sels>   measure instead of shooting: no file is written at all. "fonts:<sel>"',
   '                   answers with the type sizes rendered under one root, "ink:<img sel>" with',
   '                   the painted size of a contained image rather than the size of its box',
@@ -1344,7 +1468,19 @@ async function main() {
       // activation, and a usage loop that reschedules itself. Chrome's two passes take longer than
       // three seconds, so in this process that sweep would be reading a gigabyte of transcripts
       // underneath the render. The child takes its reading and exits, which stops all of it.
-      const data = liveReading(f['state-db']);
+      // A shot that is a picture of a folder's crew says so (`folder: true`) and is given one;
+      // the dashboard and the appearance sheets are not, and are shot with no folder open.
+      let folder = null;
+      if (shot.folder) {
+        folder = f.folder || folderWithAgents();
+        if (!folder) {
+          const e = new Error(id + ' is a picture of a folder\'s crew, and no folder with'
+            + ' .claude/agents was found above this checkout. Pass --folder <path>.');
+          e.refusal = true;
+          throw e;
+        }
+      }
+      const data = liveReading(f['state-db'], folder);
       // WHAT IS DELIBERATELY NOT THIS MACHINE'S, and the list is two long:
       //   the cosmetics, because they are a PREFERENCE and not a reading. This account has bought
       //   a panel theme and chosen crabs for its scenes; a listing picture wearing them shows a
@@ -1359,10 +1495,13 @@ async function main() {
       //   also what the capture this replaces showed. It is the ONLY field here with no source,
       //   and it belongs in any report about this picture.
       data.signedIn = true;
-      // ...and a measuring shot may draw a screen with gaps in it; a listing shot may not
-      if (!shot.measure) live.checkRequired(data);
+      // ...and a measuring shot may draw a screen with gaps in it; a listing shot may not.
+      // WHICH readings are required is the SHOT's question and not this file's: the dashboard
+      // needs every figure on it, and a sheet over the roster needs the things that sheet draws
+      // (live-readings.cjs, REQUIRED and REQUIRED_AGENTS)
+      if (!shot.measure) live.checkRequired(data, shot.needs || 'usage', { agent: shot.agent });
       messages = [{ type: 'data', data }];
-      note = live.describe(data);
+      note = live.describe(data) + (shot.folder ? '\n     ' + live.describeCrew(data) : '');
     } else if (shot.usage) {
       // --worn quiet=sleep,typing=working: which drawing is in which scene, as the reader's own
       // stored choice. Unknown scenes and drawings are dropped by shop.js, not here
@@ -1422,7 +1561,16 @@ async function main() {
         // --click reaches a state that only a press can reach, and a measuring shot needs it for
         // the same reason a game shot does: "how much does the fold actually fold" is a question
         // about the page AFTER the chevron, and no stylesheet rule answers it
-        openWeekly: !!shot.weekly, click: f.click || shot.click, probe: probeSel, tall: !!shot.weekly,
+        // --click takes a list too, separated by commas: a shot's own route is written as an
+        // array, and the flag has to be able to reach the same depths by hand
+        openWeekly: !!shot.weekly,
+        click: f.click ? String(f.click).split(',').map((s) => s.trim()).filter(Boolean) : shot.click,
+        // A SHEET NEEDS A SIDEBAR TO BE FIXED TO. #shot-vp is the containing block for every
+        // position:fixed sheet (the transform on it, above), so with no minimum it is only as tall
+        // as the page behind the sheet, and .sheet-card's max-height:100% then clamps the card to
+        // that: the first run of the picker came out with the last row of sprites and the Hide
+        // button cut off. The weekly sheet has always asked for this; any sheet needs it.
+        probe: probeSel, tall: !!shot.weekly || !!shot.tall,
         // ...and a shot may ask for stillness itself, which is what a screen made of animated
         // bars has to do: the flag is for judging a colour by hand, the property is for a shot
         // that cannot be correct without it (SHOTS, `usage-live`)

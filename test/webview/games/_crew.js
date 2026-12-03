@@ -11,13 +11,19 @@
 // controls answers Enter or Space.
 'use strict';
 
+const { makeEvent } = require('../minidom.js');
+
 module.exports = {
   id: 'crew',
   // `crew-locked` is the appearance picker and only about the two drawings the shop sells (1.48.0):
   // that the cell for an unbought one is drawn, is drawn at full strength, carries a mark, and
   // cannot be chosen. Its own mode because it needs a push that says what is locked
-  modes: ['crew-keys', 'crew-locked'],
-  state: { 'crew-keys': { tab: 'agents' }, 'crew-locked': { tab: 'agents' } },
+  // `crew-roles` is the empty role slot (1.48.1). A role nobody set used to fall back to the
+  // agent's own name, so every card on a fresh install printed the same word twice, once as the
+  // name and again under it in the role colour. Its own mode because it needs a roster where some
+  // roles are set and some are not, which is the state the grid has to stay square in
+  modes: ['crew-keys', 'crew-locked', 'crew-roles'],
+  state: { 'crew-keys': { tab: 'agents' }, 'crew-locked': { tab: 'agents' }, 'crew-roles': { tab: 'agents' } },
 
   run: function (h, MODE) {
     const { ok, advance, doc, $, toWebview } = h;
@@ -30,11 +36,12 @@ module.exports = {
     // The host owns the roster and the hidden set, so a test that wants a hidden agent pushes one
     // and answers the webview's request itself: the harness's own host has no agents on disk and
     // its reply would replace this roster with the three built-ins
-    let hiddenNow = { 'old-helper': true }, activity = null, nicks = {}, shopBlock = null;
+    let hiddenNow = { 'old-helper': true }, activity = null, nicks = {}, shopBlock = null, roles = {};
     const pushRoster = () => {
       const data = {
         agents: AGENTS, xp: {}, today: {}, count: 0, cfg: { panelHidden: [] },
-        hidden: Object.assign({}, hiddenNow), nicknames: Object.assign({}, nicks), roles: {},
+        hidden: Object.assign({}, hiddenNow), nicknames: Object.assign({}, nicks),
+        roles: Object.assign({}, roles),
         agentActivity: activity || { instances: [], stats: {} },
         credits: { balance: 0, today: 0, frac: 0, perCredit: 10000, counting: false }
       };
@@ -127,6 +134,99 @@ module.exports = {
       ok('none of the free appearances is marked, whichever tab they are on',
         doc.querySelectorAll('#amAppear .am-npc.locked').every((c) => locked.indexOf(attr(c, 'data-npc')) >= 0),
         doc.querySelectorAll('#amAppear .am-npc.locked').map((c) => attr(c, 'data-npc')).join());
+      ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
+      return;
+    }
+
+    // --- THE ROLE NOBODY SET ----------------------------------------------------------------
+    //
+    // A role is a PREFERENCE: a fresh install has none, so this is the state every new reader sees
+    // and the state the listing pictures are of. It used to be drawn as the agent's own name, which
+    // put the same word on the card twice in two colours and read as a rendering fault.
+    //
+    // What is pinned, in the order it would cost to get wrong:
+    //   1. an unset role writes nothing, so the name appears exactly once on a card
+    //   2. the slot is still THERE and still a line tall, because a roster where some roles are
+    //      set and some are not must not come out with cards of two different heights. Measured
+    //      in Chrome off the real page at the same time as this was written: eleven cards at
+    //      68.25 x 93.98 with no roles, the same eleven at 68.25 x 93.98 with four set, and the
+    //      three grid row tops unmoved. There is no layout here to measure, so what this pins is
+    //      the MECHANISM those numbers came out of: the element exists and the stylesheet holds
+    //      its line with the same factor its text would have used
+    //   3. the hover card and the room's overhead tag say nothing either, and the tag is a filled
+    //      pill, so an empty one has to be taken off the art rather than left blank
+    if (MODE === 'crew-roles') {
+      const VISIBLE = ['code-reviewer', 'test-runner', 'designer'];
+      const roleEl = (n) => (card(n) ? card(n).querySelector('.cr-role') : null);
+      const countIn = (hay, needle) => String(hay || '').split(needle).length - 1;
+      const css = doc.querySelector('style').textContent;
+      const hover = (el) => { if (el) el.dispatchEvent(makeEvent('mouseover', {})); advance(320); };
+      const prof = () => doc.querySelector('.prof-card');
+
+      // 1. nothing set anywhere, which is the fresh install
+      ok('every card has a role slot even with no role set',
+        cards().length === 3 && cards().every((c) => !!c.querySelector('.cr-role')),
+        'cards ' + cards().length);
+      ok('and the slot is empty rather than a second copy of the name',
+        cards().every((c) => c.querySelector('.cr-role').textContent === ''),
+        cards().map((c) => '"' + c.querySelector('.cr-role').textContent + '"').join(' '));
+      ok('so a card writes its name exactly once',
+        VISIBLE.every((n) => countIn(card(n).textContent, n) === 1),
+        VISIBLE.map((n) => n + ' x' + countIn(card(n).textContent, n)).join(' '));
+
+      // 2. the slot keeps its line from the stylesheet. A filler character would do it too and is
+      //    not allowed to: it would be a word nobody wrote, and a screen reader would read it
+      const base = /\n\s*\.cr-role\{([^}]*)\}/.exec(css);
+      ok('the empty slot is held open by a min-height, not by filler text in the markup',
+        !!base && /min-height:1\.2em/.test(base[1]) && /line-height:1\.2(;|$)/.test(base[1]),
+        base ? base[1] : '(no rule)');
+      ok('the markup puts nothing in it: no space, no dash, no placeholder',
+        cards().every((c) => c.querySelector('.cr-role').innerHTML === ''),
+        cards().map((c) => '"' + c.querySelector('.cr-role').innerHTML + '"').join(' '));
+
+      // 3. a roster where some are set and some are not
+      roles = { 'code-reviewer': 'Review', 'test-runner': 'QA' };
+      pushRoster();
+      ok('an agent with a role shows that role', roleEl('code-reviewer').textContent === 'Review',
+        roleEl('code-reviewer').textContent);
+      ok('the other one too', roleEl('test-runner').textContent === 'QA', roleEl('test-runner').textContent);
+      ok('and the one with none still shows nothing', roleEl('designer').textContent === '',
+        '"' + roleEl('designer').textContent + '"');
+      ok('each of the three still writes its name once',
+        VISIBLE.every((n) => countIn(card(n).textContent, n) === 1),
+        VISIBLE.map((n) => n + ' x' + countIn(card(n).textContent, n)).join(' '));
+      ok('every slot is still on the page, so the row cannot go ragged',
+        cards().every((c) => !!c.querySelector('.cr-role')));
+
+      // 4. the hover card, which is the same two strings on a bigger plate
+      hover(card('designer'));
+      ok('the crew card opened, or the rest of this proves nothing', !!prof());
+      ok('and an agent with no role has an empty role line on it',
+        prof().querySelector('.pf-role').textContent === '',
+        '"' + prof().querySelector('.pf-role').textContent + '"');
+      ok('so it names the agent once as well', countIn(prof().textContent, 'designer') === 1,
+        prof().textContent);
+      hover(card('code-reviewer'));
+      ok('and an agent with a role has it printed there',
+        prof().querySelector('.pf-role').textContent === 'Review',
+        prof().querySelector('.pf-role').textContent);
+
+      // 5. the room. The overhead tag carries its own background and padding, so "empty" has to
+      //    mean GONE: a blank pill over the room art is a new mark on the picture, not a gap
+      activity = { instances: [{ key: 'toolu_r1', agent: 'designer', state: 'active', since: Date.now() - 5000, desc: 'draw it' }], stats: {} };
+      pushRoster();
+      const tag = () => doc.querySelector('#wsStage .walker .wk-role');
+      ok('a walker with no role carries an empty overhead tag', !!tag() && tag().textContent === '',
+        tag() && '"' + tag().textContent + '"');
+      ok('and the stylesheet takes an empty one off the art instead of painting a blank pill',
+        /\.wk-role:empty\{display:none;?\}/.test(css),
+        (/\.wk-role:empty\{[^}]*\}/.exec(css) || ['(no rule)'])[0]);
+      activity = { instances: [{ key: 'toolu_r2', agent: 'code-reviewer', state: 'active', since: Date.now() - 5000, desc: 'review it' }], stats: {} };
+      pushRoster();
+      advance(30);
+      const tags = doc.querySelectorAll('#wsStage .walker .wk-role').map((t) => t.textContent);
+      ok('a walker that does have a role still wears it', tags.indexOf('Review') >= 0, tags.join('|'));
+
       ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
       return;
     }

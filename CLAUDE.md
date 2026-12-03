@@ -138,7 +138,9 @@ npx ovsx publish -p <토큰>
 |---|---|---|
 | 게임 5종 + 주간 시트 (라이트·다크 12장) | `node tools/shoot-panels.mjs` | 엔진이 시드로 만든 **진짜 라운드**다 |
 | `usage-panel.png` | `node tools/shoot-panels.mjs --only usage-live` | **이 PC 가 실제로 읽은 수치**로 그린다 |
-| `agents-*.png` 등 | **사람이 자기 화면을 캡처** | 아직 같은 길이 안 깔렸다 |
+| `agents-appearance-human.png`<br>`agents-appearance-monster.png` | `node tools/shoot-panels.mjs --only appearance-human,appearance-monster` | 같은 길. **이 PC 에 실제로 있는 에이전트**의 시트를 연다 |
+| `agents-room.png`<br>`agents-crew-card.png` | `node tools/shoot-panels.mjs --only room,crew-card` | 같은 길. **열린 폴더의 진짜 크루**를 그린다 |
+| `agents-running.png` | **사람이 자기 화면을 캡처** | 이 길로는 못 찍는다(아래) |
 
 도구에 `usage`·`agents`·`cross`·`shop` 샷이 있지만 **`measure: true` 라 `tools/.measure/` 로만 나간다.**
 그 선은 의도된 것이다(`tools/shoot-panels.mjs` 머리말). 바꾸려면 그 판단부터 뒤집어야 한다.
@@ -149,8 +151,13 @@ npx ovsx publish -p <토큰>
 제품 자신의 `push()` 가 만든 `data` 를 그대로 하네스에 넘긴다. 네트워크·크레덴셜·키체인은 닫혀 있다.
 
 ```
-usage-live     media/usage-panel.png   수치 하나라도 비면 그 이름을 대고 거부한다
-measure-live   tools/.measure/         같은 수치, 요구 없음. 거부되는 상태도 그려 볼 수 있다
+usage-live             media/usage-panel.png                수치 하나라도 비면 그 이름을 대고 거부한다
+appearance-human       media/agents-appearance-human.png    그 이름의 에이전트가 없으면 거부한다
+appearance-monster     media/agents-appearance-monster.png
+room                   media/agents-room.png                크루가 네 명 미만이면 거부한다
+crew-card              media/agents-crew-card.png           호버 샷(누르면 닫힌다)
+measure-live           tools/.measure/                      같은 수치, 요구 없음. 거부되는 상태도 그려 볼 수 있다
+measure-appearance-crab tools/.measure/                     게 탭. 잠긴 칸 두 개를 눈으로 볼 때
 ```
 
 **5시간 창은 「없는 것」만 통과한다(2026-12-03 결정).** 인증 Ultra 계정에는 5시간 한도가 아예
@@ -176,9 +183,54 @@ measure-live   tools/.measure/         같은 수치, 요구 없음. 거부되�
 **출처가 없는 칸은 `signedIn` 하나**다(토큰이 키체인에 있어 못 읽는다). 로그인 배너는 수치가
 아니라 패널을 쥔 사람에게 하는 말이라 꺼서 그린다.
 
-**`agents-*.png` 는 여전히 사람이 찍는다.** 2026-07-25/28 캡처다. 같은 길로 붙일 수 있고
-남은 것은 두 가지다. 방 화면이라 워크스페이스가 열려 있어야 에이전트 목록이 차고(지금 배선은
-`workspaceFolders: undefined`), 에이전트 별명·외형은 위에서 일부러 안 읽는 취향 쪽이다.
+**외형 고르개 두 장은 2026-12-03 에 렌더로 넘어갔다.** 시트에는 경로도 폴더명도 안 나오고
+별명·역할 칸은 안 읽는 취향이라 빈 자리표로 그려진다. 그래서 **워크스페이스 없이** 찍힌다.
+7월 캡처는 별명 `Quea`·역할 `QA` 가 박혀 있었고 탭이 둘(게 탭은 1.46.0 에 생겼다)이라,
+사용자 이름이 나간 그림이자 구버전 그림이었다. 새 두 장은 셋 다 고쳤다.
+
+**고르개 샷에서 조심할 것 둘.**
+`.sheet-card{max-height:100%}` 가 `#shot-vp` 를 기준으로 풀려서, 뷰포트가 1px 이면 마지막
+스프라이트 줄과 [Hide] 가 잘린다. 세 샷 다 `tall: true` 가 필요하다.
+그리고 **잠긴 칸(꼬리표 글리프)을 칠하는 것은 호스트가 주는 `shop.npcLocked` 다.** 목록이 없는
+푸시는 「아무것도 안 잠겼다」와 똑같이 생겨서, 파는 외형 둘이 공짜로 광고된다. 하네스 자신의
+푸시에 이게 빠져 있었다(2026-12-03 수정). 지금은 요구 목록에 박혀 있어 없으면 거부한다.
+**그 잠긴 칸 둘(`crab_machete`·`crab_snowboard`)은 게 탭에 있다.** human·monster 그림에는
+안 나온다. 보려면 `measure-appearance-crab`.
+
+**방과 크루 카드는 「열린 폴더」가 있어야 한다(`folder: true`).** 로스터를 **열린 폴더의
+`.claude/agents`** 에서 먼저 읽기 때문이다(`readAgents`). 폴더 경로는 적어 두지 않고 이 체크아웃
+위로 올라가며 `.claude/agents` 가 있는 첫 폴더를 찾는다(`folderWithAgents`, `--folder` 로 덮어씀).
+**패널은 경로도 폴더명도 안 그린다.** 세 군데(`activeProjectPaths`·`readAgents`·에이전트 감시자)
+다 `uri.fsPath` 만 쓰고 `name` 은 아무도 안 읽는다. 2026-12-03 에 호출부를 다 읽어 확인했다.
+
+**이 탭에서 사람이 쓴 글자는 셋뿐이고, 셋 다 선이 그어져 있다.**
+별명과 역할은 **안 읽는다**(`READING_KEYS`). 남은 하나가 **서브에이전트에 친 작업 설명**인데,
+접힌 크루 띠(`cm-desc`)와 Waiting 블록(`wb-desc`) 두 군데에만 그려진다. 방 샷은 크루를 펼친
+상태라 띠는 안 나오고, Waiting 블록은 접히지 않는 설계라서 **`REQUIRED_ROOM` 이 `stuck` 한 줄이라도
+있으면 거부한다.** 적은 그림이 아니라 남의 작업이 적힌 그림이기 때문이다.
+
+**`agents-running.png` 은 이 길로 못 찍는다.** 그 그림이 보여 주는 것이 접힌 크루 띠 자체이고,
+띠의 본문이 곧 사용자가 친 작업 설명이다. 비우면 지어내는 것이고 그대로 두면 선을 넘는다.
+게다가 돌고 있는 에이전트가 있어야만 나오는 화면이라 재현도 안 된다. **7월 캡처를 그대로 둔다.**
+그 캡처에는 별명 `Quea` 와 작업 설명 `렌더 점검` 이 들어 있다. 바꾸려면 **사람이 별명을 비우고
+직접 캡처**하는 수밖에 없다.
+
+**새 두 장에서 눈에 띄는 것 둘(2026-12-03, 수치가 아니라 판단).**
+하나, **역할이 없으면 이름이 두 번 찍혔다. 같은 날 제품 쪽에서 고쳤다.** `displayRole()` 이 역할
+없을 때 이름으로 떨어져서(`rr[name] || name`) 카드마다 같은 낱말이 검정·주황으로 두 줄이 됐다.
+지금은 빈 문자열을 돌려준다. **글자만 비우고 자리는 지킨다.** 역할을 정한 칸과 안 정한 칸이 섞인
+로스터가 정상이라 한 줄이 통째로 사라지면 격자가 어긋나기 때문이다. 역할 줄은 늘 그려지고 높이는
+`min-height:1.2em` 이 잡는다(같은 규칙에 이미 선언된 `line-height` 를 다시 쓴 것이라 새 수치가 아니다).
+실측(진짜 패널을 크롬으로): 역할 0개일 때 열한 칸 전부 `68.25 x 93.98`, 넷을 정해도 같은 값이고
+격자 줄 꼭대기 셋(`394.06 / 496.05 / 598.03`)도 안 움직인다. 글자 축소가 걸리는 좁은 폭에서도
+같다(`--cr-scale 0.55` 에서 열한 칸 전부 `65.19`). 방의 머리 위 꼬리표는 배경과 여백이 있는 알약이라
+비면 빈 자리가 아니라 검은 덩이가 되므로 `:empty` 로 아예 걷는다(절대 위치라 걷어도 아무것도 안 밀린다).
+크루 카드는 사진(46px)이 높이를 쥐고 있어 역할 줄이 빠져도 `186 x 168.47` 그대로다.
+**고르개 두 장(`appearance-*`)은 이 변경으로 1바이트도 안 바뀐다.** 시트가 로스터를 덮고 있고
+시트의 Role 칸은 입력란 자리글자라서다. 넷을 다시 찍어도 바뀌는 것은 `agents-room` 과 `agents-crew-card` 둘뿐이다.
+둘, **12월에 찍으면 머리 게가 겨울 모자를 쓴다.** `snowNow()` 가 `getMonth() === 11` 하나로
+정하는 진짜 제품 상태라 지어낸 것은 아니지만, 리스팅 그림은 열두 달 걸려 있다.
+중립적인 머리가 필요하면 **1월 이후에 다시 찍으면 된다.**
 
 ## 방 테마 추가
 

@@ -932,6 +932,10 @@ module.exports = `
   .wk-role{bottom:100%;margin-bottom:3px;color:#ffcaa8;background:rgba(20,12,8,.82);}
   .wk-name{top:100%;margin-top:3px;color:#fff;background:rgba(20,12,8,.82);}
   .ws-stage.crowded .wk-role,.ws-stage.crowded .wk-name{display:none;}
+  /* no role set: say nothing over the head. This tag is a filled pill with its own padding and
+     shadow, so an empty one is not an empty space, it is a small dark blob painted on the room
+     art. It is absolutely positioned, so dropping it moves nothing else. */
+  .wk-role:empty{display:none;}
   /* working: a busy typing bob + a blinking "..." bubble so an agent at the desk
      reads as WORKING, not just standing there */
   .walker.working .wk-sprite{animation:wkBob .46s steps(2) infinite;}
@@ -1018,7 +1022,12 @@ module.exports = `
   .cr-body{display:flex;align-items:flex-end;justify-content:center;width:100%;height:calc(52px * var(--cr-scale, 1));overflow:hidden;line-height:0;}
   .cr-body .cr-sprite{transform:scale(var(--cr-scale, 1));transform-origin:bottom center;}
   .cr-name{display:block;font-size:clamp(8px, calc(10.5px * var(--cr-scale, 1)), 10.5px);font-weight:600;color:var(--text);margin-top:3px;text-align:center;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .cr-role{display:block;font-size:clamp(7.5px, calc(9.5px * var(--cr-scale, 1)), 9.5px);font-weight:600;color:#e8895a;margin-top:2px;text-align:center;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  /* min-height holds the role's line open on a card that has no role, so a crew where some are
+     set and some are not still lines up: 1.2em is the line-height declared right here, which is
+     exactly the height one line of text comes to, at every step of the clamp in the same rule.
+     It is the measured height restated, not a new number. Without it the slot collapses and every
+     card in that grid row loses the same 11.39px the text would have occupied. */
+  .cr-role{display:block;font-size:clamp(7.5px, calc(9.5px * var(--cr-scale, 1)), 9.5px);font-weight:600;color:#e8895a;margin-top:2px;min-height:1.2em;text-align:center;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   /* XP: level badge, "+N XP" float on completion, gold flash on level-up */
   .cr-lv{position:absolute;top:2px;right:3px;font-size:clamp(7px, calc(8.5px * var(--cr-scale, 1)), 8.5px);font-weight:800;color:var(--muted);background:var(--inner);border:1px solid var(--iborder);border-radius:6px;padding:1px 4px;line-height:1.2;pointer-events:none;z-index:4;font-variant-numeric:tabular-nums;}
   /* rises straight up over the head. The status badge shares that seat, so it waits

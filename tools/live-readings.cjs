@@ -211,22 +211,82 @@ const REQUIRED = [
   }
 ];
 
-function missingReadings(data) {
-  return REQUIRED.filter((r) => { try { return !r.ok(data); } catch (e) { return true; } });
+// ...AND WHAT THE AGENTS TAB NEEDS, which is a different list and not a longer one. The appearance
+// picker shows no percentage, no token count and no balance: it is a sheet over the roster, and
+// requiring the usage endpoint for a picture of a sprite grid would mean a reader whose endpoint is
+// quiet could not reshoot a picture that has nothing to do with it. What it does need is the two
+// things that WOULD go silently missing.
+const REQUIRED_AGENTS = [
+  {
+    key: 'agents', what: 'the agent this sheet is for',
+    from: "the agent files Claude Code reads (~/.claude/agents and the workspace's)",
+    // `ctx.agent` is which one the shot opens. A sheet for an agent that is not there is not a
+    // thinner picture, it is a picture of nothing: the click that opens it has nowhere to land.
+    ok: (d, ctx) => !!(d.agents || []).some((a) => a && a.name === (ctx && ctx.agent)),
+    why: 'this machine has no agent by that name, so there is no card to open the sheet from.'
+  },
+  {
+    key: 'shop.npcLocked', what: 'which appearances are sold rather than free',
+    from: 'the push the host composes (shop.js, push -> lockedNpcs)',
+    // THE READING THAT WOULD HAVE BEEN LOST IN SILENCE. Two of the forty-two are on the shop's
+    // shelf and the picker marks them with a price tag; the webview asks the HOST which two and
+    // works nothing out (webview.js, npcLocked). A push with no such list locks nothing and looks
+    // exactly like a push that says nothing is locked, so a picture taken from one would quietly
+    // advertise two drawings as free. It was missing from this harness's own push until 2026-12-03.
+    ok: (d) => !!(d.shop && Array.isArray(d.shop.npcLocked)),
+    why: 'the push carried no locked list, so every cell would draw as free whether it is or not.'
+  }
+];
+
+// ...AND WHAT THE ROOM NEEDS. The room and the crew grid are a picture of the open folder's
+// roster, so the one thing that empties them is having no folder open (readAgents reads the
+// workspace's `.claude/agents` first and the user-level one after). The second entry is the
+// privacy line in the shape of a requirement, and it is explained where it is checked.
+const REQUIRED_ROOM = [
+  {
+    key: 'agents', what: 'the crew',
+    from: "the agent files Claude Code reads (the open folder's .claude/agents, then ~/.claude/agents)",
+    // A room with one agent in it is not the product's room, it is a picture of a machine with no
+    // folder open. Two is still thin; the grid is four to a row, so a row is the floor.
+    ok: (d) => (d.agents || []).filter((a) => a && !a.builtin).length >= 4,
+    why: 'fewer than four agents are visible, so the crew grid would not fill a row.'
+      + ' Open a folder that has .claude/agents (--folder).'
+  },
+  {
+    key: 'agentActivity.stuck', what: 'a room with nobody\'s task text in it',
+    from: 'the transcript (extension.js, computeAgentActivity -> state "stuck")',
+    // THE PRIVACY LINE, CHECKED RATHER THAN TRUSTED. Only two strings on this tab are written by
+    // the user: the nicknames, which are never read (READING_KEYS), and the task description typed
+    // at a subagent, which the panel prints in the Waiting block beside a stuck run and in the
+    // collapsed crew strip. The room shot keeps the crew expanded, so the strip is not drawn; the
+    // Waiting block is not foldable by design (html.js) and would print the text over the room.
+    // So: a stuck run is not a thinner picture, it is a picture with someone's work in it.
+    ok: (d) => !((d.agentActivity || {}).instances || []).some((s) => s && s.state === 'stuck'),
+    why: 'a run is waiting on a result, and the Waiting block prints the task text that was typed'
+      + ' at it. Clear the row in the panel, or shoot once it has dropped off.'
+  }
+];
+
+const BY_SCREEN = { usage: REQUIRED, agents: REQUIRED_AGENTS, room: REQUIRED_ROOM };
+function requirementsFor(screen) { return BY_SCREEN[screen || 'usage'] || REQUIRED; }
+
+function missingReadings(data, screen, ctx) {
+  return requirementsFor(screen)
+    .filter((r) => { try { return !r.ok(data, ctx); } catch (e) { return true; } });
 }
 
 // Throws naming every reading that is not there, each with where it would have come from and what
 // would put it there. One sentence per reading, because "something is missing" is not actionable.
-function checkRequired(data) {
-  const gaps = missingReadings(data);
+function checkRequired(data, screen, ctx) {
+  const gaps = missingReadings(data, screen, ctx);
   if (!gaps.length) return;
   const lines = gaps.map((g) => '  - ' + g.what + ' (' + g.key + ') is not there.\n'
     + '      source: ' + g.from + '\n'
     + '      why:    ' + g.why);
   const e = new Error('this picture would have ' + gaps.length + ' of the panel\'s readings missing, '
     + 'so it is not drawn:\n' + lines.join('\n')
-    + '\n\nNothing is filled in by this tool. A listing picture of the dashboard carries real'
-    + ' figures or it is not taken.');
+    + '\n\nNothing is filled in by this tool. A listing picture carries what this machine really'
+    + ' holds, or it is not taken.');
   // a refusal is a decision this tool made and not a fault in it, so the runner prints the
   // sentence and not a stack: a stack over a sentence reads as a crash and sends the reader to
   // the wrong question
@@ -242,7 +302,13 @@ const noop = () => ({ dispose() {} });
 // The editor, as much of it as activate() touches. Every setting answers with its declared
 // default: a listing picture is of the product as it is installed, and a reader's own settings are
 // theirs. (That is also why nothing here reads their settings.json.)
-function fakeEditor() {
+// `folder` is which folder the window has open, and it is handed in rather than guessed. The
+// extension reads it for exactly three things: which `.claude/agents` to list, which runs count as
+// this window's, and which sessions the context gauge sums. NONE OF THE THREE PUTS THE PATH ON THE
+// SCREEN -- the panel never renders a path or a folder name, and the fake folder's `name` below is
+// never read by extension.js (it takes `uri.fsPath` and nothing else). Checked by reading all three
+// call sites (activeProjectPaths, readAgents, the agents watcher) on 2026-12-03.
+function fakeEditor(folder) {
   const logged = [];
   const held = { provider: null };
   const vscode = {
@@ -257,7 +323,9 @@ function fakeEditor() {
     workspace: {
       onDidChangeConfiguration: noop,
       getConfiguration: () => ({ get: (k, d) => d, update: () => Promise.resolve() }),
-      workspaceFolders: undefined
+      workspaceFolders: folder
+        ? [{ uri: { fsPath: path.resolve(folder) }, name: path.basename(path.resolve(folder)), index: 0 }]
+        : undefined
     },
     Uri: { joinPath: (base, ...p) => ({ fsPath: path.join(base.fsPath, ...p), toString() { return 'file://' + this.fsPath; } }) },
     StatusBarAlignment: { Left: 1 },
@@ -329,7 +397,7 @@ function closeOutsideWorld(vscode) {
 function capture(opts) {
   const o = opts || {};
   const { record, db } = readStore(o.stateDb);
-  const { vscode, logged, held } = fakeEditor();
+  const { vscode, logged, held } = fakeEditor(o.folder);
   const { globalState, workspaceState } = fakeStorage(record);
   const reopen = closeOutsideWorld(vscode);
 
@@ -380,19 +448,43 @@ function describe(data) {
     + ' (read off this machine)';
 }
 
-module.exports = { REQUIRED, READING_KEYS, STORE_KEY, readStore, capture, checkRequired, missingReadings, describe };
+// The only strings on the agents tab that a PERSON wrote are the agent names (the nicknames are
+// never read). Printing them makes the privacy check something a reader does with their eyes
+// instead of something this tool asserts: if a name on this line should not go on a listing
+// picture, the picture should not be taken.
+function describeCrew(data) {
+  const names = (data.agents || []).filter((a) => a && !a.builtin).map((a) => a.name);
+  const live = ((data.agentActivity || {}).instances || []);
+  return 'crew: ' + (names.join(', ') || 'nobody')
+    + ' | in the room: ' + (live.length ? live.map((s) => s.agent + ' (' + s.state + ')').join(', ') : 'nobody');
+}
+
+module.exports = {
+  REQUIRED, REQUIRED_AGENTS, REQUIRED_ROOM, requirementsFor, READING_KEYS, STORE_KEY,
+  readStore, capture, checkRequired, missingReadings, describe, describeCrew
+};
 
 if (require.main === module) {
   const argv = process.argv.slice(2);
   const dbAt = argv.indexOf('--state-db');
-  const r = capture({ stateDb: dbAt >= 0 ? argv[dbAt + 1] : null });
+  const fdAt = argv.indexOf('--folder');
+  const r = capture({
+    stateDb: dbAt >= 0 ? argv[dbAt + 1] : null,
+    folder: fdAt >= 0 ? argv[fdAt + 1] : null
+  });
+  // THE READING LEAVES BEFORE THE PROCESS DOES, and that is why the exit is in a callback. The
+  // extension's own timers (the credit sweep over the whole of ~/.claude, the usage loop) hold
+  // this process open, so it has to be told to go; but a write to a pipe is not finished when
+  // write() returns, and process.exit() throws away whatever is still queued. A push grew past
+  // the pipe's buffer on 2026-12-04 and the parent got 4,949 bytes of a JSON object and a parse
+  // error with nothing in it about where the rest went.
+  const done = () => process.exit(0);
   if (argv.indexOf('--json') >= 0) {
-    process.stdout.write(JSON.stringify(r));
+    process.stdout.write(JSON.stringify(r), done);
   } else {
     process.stderr.write(describe(r.data) + '\n');
+    process.stderr.write(describeCrew(r.data) + '\n');
     if (r.meta.missing.length) process.stderr.write('missing: ' + r.meta.missing.join(', ') + '\n');
+    done();
   }
-  // the extension's own timers (the credit sweep, the usage loop) would hold this process open and
-  // start reading the whole of ~/.claude; the reading is taken, so it leaves
-  process.exit(0);
 }

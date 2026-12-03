@@ -123,7 +123,12 @@
   }
   function shortName(n) { n = String(n); return n.length > 13 ? n.slice(0, 12) + '…' : n; }
   function displayName(name) { var nn = (lastData && lastData.nicknames) || {}; return nn[name] || name; }
-  function displayRole(name) { var rr = (lastData && lastData.roles) || {}; return rr[name] || name; }
+  // EMPTY when no role is set, and that is the whole point: it used to fall back to the agent's
+  // own name, so every card on a fresh install drew the same word twice -- once as the name and
+  // again under it in the role colour. A role nobody wrote is not a role, so nothing is said.
+  // The slots that hold it keep their line open from the stylesheet rather than from a filler
+  // string, so a crew with some roles set and some not still lines up (styles.js).
+  function displayRole(name) { var rr = (lastData && lastData.roles) || {}; return rr[name] || ''; }
 
   function firstSentence(d) {
     if (!d) return '';
@@ -158,14 +163,18 @@
       var sheet = agentSheet(a.name);
       var inner = sheet ? '<span class="cr-sprite" style="' + cropStyle(sheet.meta, sheet.meta.idleRow || 0, sheet.meta.idleCol || 0, ROSTER_T) + '"></span>' : '';
       var nick = displayName(a.name), role = displayRole(a.name);
-      // built-ins have no custom role — label them as what they are
-      if (a.builtin && !((lastData && lastData.roles) || {})[a.name]) role = 'built-in';
+      // built-ins have no custom role to set, so the slot names what they are instead
+      if (!role && a.builtin) role = 'built-in';
       // TWO BUTTONS IN A WRAPPER, the same shape as a games list row (.gm-row / .gm-open /
       // .gm-fav): the card picks the agent and the gear opens its settings, and a button cannot be
       // nested in a button. The card used to be a bare <div> with a delegated click, which made the
       // whole roster mouse-only: nothing in it could be tabbed to, so neither the agent nor the
       // gear behind it was reachable without a pointer. The decorations (level, status badge) stay
       // OUTSIDE the button: they are told, not pressed, and a button's name is read from its text.
+      // The role slot is written even when the role is empty, and it is a slot and not a filler:
+      // the stylesheet holds its line open, so one card with a role and one without are the same
+      // height. Leaving the element out instead would shorten that card and skew the whole grid
+      // row, and a space or a dash in it would be a word nobody wrote.
       html += '<div class="cr-card' + (a.builtin ? ' builtin' : '') + '" data-agent="' + esc(a.name) + '">'
         + '<button type="button" class="cr-gear" aria-label="Settings for ' + esc(nick) + '" title="Settings">' + GEAR_SVG + '</button>'
         + '<div class="cr-lv">Lv.' + lvOf(a.name) + '</div>'
