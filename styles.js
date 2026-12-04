@@ -8,6 +8,22 @@
 // lot of prose in here now. Name a selector or a token in plain words, never in backticks.
 module.exports = `
   *{box-sizing:border-box;}
+  /* NO SCROLLBAR IS DRAWN ON ANY SCREEN (2026-12-04, on the reader's call). This panel is a
+     sidebar at around 300px and a gutter is width taken out of the drawing: the roster's four
+     columns, the usage bars, a game's table. Scrolling itself is untouched, by wheel, trackpad,
+     keys or a drag; only the bar is not painted. It covers every scroller in the document because
+     the document is one webview: this stylesheet, the games' and each theme's go into the same
+     head, so there is no second screen to repeat it in.
+     BOTH PROPERTIES ON PURPOSE. The standard one landed in Chromium 121 and the floor here is 102
+     (engines.vscode ^1.75.0), so the webkit pseudo-element is what does the work today and the
+     standard one keeps it done if the engine moves under us. An unknown property is dropped
+     silently, not an error, so the pair costs nothing on the old engine.
+     WHAT IT CHANGES ELSEWHERE: respWidth in webview.js reads the gutter off the window to size its
+     deadband, and with nothing painted that read is 0 on every platform. That is the case the
+     comment there already names, the one where the bar is drawn over the content, and it is
+     handled: the band falls back to its floor of 2 and the roster gets the gutter's width back. */
+  *{scrollbar-width:none;}
+  *::-webkit-scrollbar{display:none;}
   body{margin:0;padding:0;background:var(--shell,transparent);color:var(--text);font-size:12px;
     font-family:var(--vscode-font-family),-apple-system,"SF Pro",sans-serif;
     --card:#232326;--inner:#191919;--track:#3a3a3d;--text:#ececec;--muted:#8b8b90;
