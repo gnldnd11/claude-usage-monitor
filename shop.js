@@ -236,13 +236,27 @@ const THEMES = Object.freeze(themes.items().map((t) => Object.freeze(t)));
 // here would be the one shared file that knows a theme's name
 const THEME_FREE = themes.FREE;
 
-// The second prefix as a string, for the one place that has to recognise a key it has no row for
-// (`clean`), and the ceiling on how many such keys a record may carry
+// The second prefix as a string, for `kindOf` below
 const THEME_PREFIX = themes.PREFIX + ':';
-const UNKNOWN_THEME_CAP = 64;
-// ...and the record keys this build DOES have a row for, so the pass-through above can tell
-// "this build dropped a theme" from "this build decided about it". Filled in below the catalog
+
+// WHAT AN OWNED KEY LOOKS LIKE, under any prefix, including one no build has shipped yet. `clean`
+// keeps a key of this shape that it has no row for (see there), so this is a promise made to every
+// LATER build: whatever it sells, an older window will carry the receipt rather than drop it.
+// It may be narrowed by nobody and widened only knowing that every build back to 1.49.0 drops a
+// key outside it. The load check under the catalog holds every row this build sells to it.
+//   prefix  `mascot`, `theme`, `npc`, and whatever comes next
+//   name    a drawing's key, a theme's directory (themes/registry.js ID_RE), a sprite's key
+const OWNED_KEY_RE = /^[a-z][a-z0-9]{0,15}:[a-z0-9][a-z0-9_-]{0,63}$/;
+// ...and the ceiling on how many such keys a record may carry. Shared by every prefix, so a
+// hand-edited store cannot get 64 per prefix by inventing prefixes
+const UNKNOWN_KEY_CAP = 64;
+// ...and the record keys this build DOES have a row for, so the pass-through can tell "this build
+// has never heard of it" from "this build decided about it". Filled in below the catalog
 const KNOWN_SLOTS = Object.create(null);
+// A key this build cannot name and must not drop. The one test, asked by `clean` and `ownedList`
+function foreignKey(k) {
+  return !KNOWN_SLOTS[k] && OWNED_KEY_RE.test(k);
+}
 
 // ...and what the preference stores the chosen theme under. It shares one object with the scenes
 // and the pool (extension.js, globalState), so like POOL_ID it may not collide with a scene's id,
@@ -478,7 +492,12 @@ function slotOf(key) {
   const it = itemOf(key);
   return (it && it.slot) || (SLOT + ':' + key);
 }
-for (const s of CATALOG) KNOWN_SLOTS[slotOf(s.key)] = 1;
+for (const s of CATALOG) {
+  const k = slotOf(s.key);
+  // A row outside the shape would be a key every other installed build drops on sight
+  if (!OWNED_KEY_RE.test(k)) throw new Error('shop: ' + k + ' is not the shape an owned key has (OWNED_KEY_RE)');
+  KNOWN_SLOTS[k] = 1;
+}
 
 // --- WHICH SHELF A KEY IS OFF, ASKED IN ONE PLACE -----------------------------------------------
 //
@@ -657,14 +676,16 @@ function ownedList(rec) {
   for (const s of CATALOG) {
     if (s.price && rec && rec.owned[slotOf(s.key)]) out.push(slotOf(s.key));
   }
-  // ...and the `theme:` keys with no row in this build, which `clean` keeps (see there). They are
-  // sorted rather than left in insertion order for the reason the catalog rows are walked in the
+  // ...and the keys with no row in this build, which `clean` keeps (see there). They are sorted
+  // rather than left in insertion order for the reason the catalog rows are walked in the
   // catalog's order: the same record has to read the same whichever window wrote it. Leaving them
   // out would be worse than a cosmetic bug -- `same()` is what decides whether there is a write to
-  // make, and two records differing only in one of these would be called equal
+  // make, and two records differing only in one of these would be called equal. And `newer` breaks
+  // its last tie on this list's length, which is what lets the window that still holds one win
+  // back the record an older build wrote without it
   const un = [];
   for (const k in (rec && rec.owned) || {}) {
-    if (k.indexOf(THEME_PREFIX) === 0 && out.indexOf(k) < 0) un.push(k);
+    if (rec.owned[k] && foreignKey(k)) un.push(k);
   }
   return out.concat(un.sort());
 }
@@ -674,11 +695,11 @@ function ownedList(rec) {
 // cannot ride along. The host calls this at the storage boundary, the way credits.js calls
 // market.clean.
 //
-// `owned` takes only PRICED keys this build knows (ITEMS and RETIRED), which is what stops a
-// hand-edited store from holding a thousand items, and is the same rule that makes an empty shelf
-// slot unbuyable: there is no key for it to be bought or stored under. A free drawing is dropped
-// rather than kept, because `owns` already answers yes for it and a record that held it could be
-// edited into one that does not.
+// `owned` takes the PRICED keys this build knows (ITEMS, RETIRED and the other two shelves), and
+// that is the same rule that makes an empty shelf slot unbuyable: there is no key for it to be
+// bought or stored under. A free drawing is dropped rather than kept, because `owns` already
+// answers yes for it and a record that held it could be edited into one that does not.
+// ...and, capped, the keys it has NO row for, as receipts it carries and never honours (below).
 function clean(rec) {
   if (!rec || typeof rec !== 'object') return null;
   const out = fresh(REPLICA_RE.test(rec.by) ? rec.by : '');
@@ -691,56 +712,72 @@ function clean(rec) {
     if (!s.price) continue;                           // free comes with the extension, not with a record
     if (src[slotOf(s.key)]) out.owned[slotOf(s.key)] = 1;
   }
-  // ...AND EVERY `theme:` KEY THIS BUILD DOES NOT KNOW, which is the one place this function keeps
-  // something it cannot name. It has to, and the reason is not the old-window case:
+  // ...AND EVERY KEY OF AN OWNED KEY'S SHAPE THAT THIS BUILD DOES NOT KNOW, under any prefix,
+  // which is the one place this function keeps something it cannot name. Two reasons, either of
+  // them enough:
+  //
+  // A NEWER BUILD SELLS WHAT THIS ONE HAS NEVER HEARD OF, and this build keeps running in every
+  // window nobody has reloaded. Such a window rewrites this record on EVERY token write, not only
+  // when it buys something (credits.js, createLedgerStore.record, merges storage through here and
+  // writes the result back). Dropped here, a drawing or an appearance bought in the newer window
+  // would vanish from the record while `spent`, a field and not a key, stayed: charged, and
+  // nothing to show for it. See the block below this function for what that cost until 1.49.0.
   //
   // THE SECOND SHELF IS DISCOVERED, AND A DISCOVERY CAN FAIL. themes/registry.js drops a theme
   // whose accent slips under the contrast floor, whose CSS reaches out of its scope, whose meta
   // throws. Those are all edits somebody makes to a directory, and the SAME BUILD then reads a
-  // record holding a key for it. Dropped here, the purchase would be gone and `spent` would stay:
-  // the reader is charged and has nothing, from one failed check, with no second window involved.
-  // The first shelf has RETIRED for exactly this and the second one cannot (its rows are not
-  // written down anywhere to retire them to), so the prefix stands in for it.
+  // record holding a key for it. This was the original reason the `theme:` prefix alone passed
+  // through, and it is still a reason.
   //
   // IT MINTS NOTHING. `spent` is untouched, `owns()` still answers no for a key with no row (so
   // nothing unknown can be worn or drawn), and both halves of the trade are still in this one
-  // record, adopted and dropped together. What is kept is the receipt.
+  // record, adopted and dropped together. What is kept is the receipt. A key this build DOES know
+  // never gets here: it was decided above, by its price, and the decision stands. The free theme
+  // is free, and a record that held it could be edited into one that does not
   //
   // THE CAP IS WHAT `clean` WAS FOR. Without one a hand-edited store could hold a thousand keys
-  // and this would copy them all. 64 is a power of two eight times the shelf this product has and
-  // far above any it will have, so it never truncates a real record, and it bounds the object.
-  // ...and only the keys this build has NO ROW FOR. A key it does have a row for has already been
-  // decided above, and the decision has to stand: the free theme is free, and a record that held
-  // it could be edited into one that does not, which is the rule every free row keeps here
+  // and this would copy them all. 64 is a power of two, several times the priced rows this product
+  // has across all three shelves, so it does not truncate a real record, and it bounds the object.
+  // The shape (OWNED_KEY_RE) bounds each key the same way, and it is also what keeps "__proto__"
+  // and friends out, since none of them has a colon
   let extra = 0;
   for (const k in src) {
-    if (k.indexOf(THEME_PREFIX) !== 0 || out.owned[k] || !src[k]) continue;
-    if (KNOWN_SLOTS[k]) continue;
-    if (++extra > UNKNOWN_THEME_CAP) break;
+    if (!src[k] || out.owned[k] || !foreignKey(k)) continue;
+    if (++extra > UNKNOWN_KEY_CAP) break;
     out.owned[k] = 1;
   }
   return out;
 }
 
-// *** A SECOND SHELF COSTS WHAT A NEW ROW HAS ALWAYS COST HERE, AND IT IS WORTH SAYING OUT LOUD. ***
+// *** WHAT AN OLDER WINDOW DID TO THIS RECORD, AND WHAT IS AND IS NOT FIXED. ***
 //
-// `clean` takes only the keys THIS BUILD knows, and a window that is already open keeps the old
-// code until it is reloaded (games/README.md, section 6). So a theme bought in a new window is a
-// key the old window's `clean` has never heard of: it drops it and writes the record back without
-// it, while `spent` (a field, not a key) survives. The reader is charged and has nothing.
+// A window that is already open keeps the old code until it is reloaded (games/README.md,
+// section 6). Up to 1.48.0, `clean` passed through unknown `theme:` keys and dropped every other
+// key it had no row for. So an older window dropped a `mascot:` or `npc:` key bought in a newer
+// one, and an earlier note here put the risk at "an old window that bought something after the
+// upgrade". THAT WAS TOO NARROW. The older window does it on every token write: the credit sweep
+// calls the ledger store's `record`, which merges storage through `clean` and writes the merged
+// ledger back whole (credits.js, createLedgerStore). `spent` and `moves` survive, the key does not.
 //
-// THERE IS NO SHAPE THAT FIXES IT, and that is the honest answer rather than a missing one. The
-// mine's own case had one (`save` writes a small integer the shipped build's migration reads), and
-// this does not: there is no mascot key that could stand for a theme, and writing one would hand
-// the reader a drawing they did not buy, which is worse than the loss.
+// The newer window still holds the key in its own copy of the ledger, and since the two records
+// tie on moves, writer and spent, `newer` gives it to the longer `owned` and the next write puts
+// the key back. So the key comes and goes while both windows are open. It is LOST for good if the
+// newer window is reloaded at a moment when storage is the stripped copy, and then only a Crew
+// appearance the reader is wearing comes back, through `grant` at activation.
+// (Diagnosed 2026-12-04 by reproducing it, and the createHandler's `sync` now logs the keys a
+// stored copy of the same record has lost, so the next report can be read off the log.)
 //
-// IT IS NOT A NEW HAZARD EITHER. Every row ever added to the first shelf has carried it -- the
-// sleeping crab and the black hole both shipped with it on 2026-11-20 -- and the window it bites
-// in is one that was open across the upgrade AND bought something afterwards. What WOULD be new is
-// a second ledger key, which is the only construction that survives an old build (an unknown key
-// at the top of the ledger is passed through untouched), and it costs the rule this file is built
-// on: the thing bought and the money it cost would be in two records that are adopted and dropped
-// separately. That trade has not been made and should not be made quietly.
+// FROM 1.49.0 THE PASS-THROUGH COVERS EVERY PREFIX (clean, above), so this build carries what any
+// later build sells. IT CANNOT REACH BACK. A 1.48.0 or older window that is still open keeps
+// dropping keys it has no row for until it is reloaded, and nothing written here changes code
+// already running. Rows added to the catalog from now on are only protected against windows on
+// 1.49.0 or later.
+//
+// WHY NOT A SECOND LEDGER KEY, which is the one construction that would have survived the builds
+// already installed (an unknown key at the top of the ledger is passed through untouched). It
+// costs the rule this file is built on: the thing bought and the money it cost would be in two
+// records that are adopted and dropped separately. That trade has not been made and should not be
+// made quietly; the pass-through gets the same protection going forward without it.
 
 // A record back into one this module will act on. Everything that can be wrong with a record is
 // wrong in clean() rather than thrown: a missing one is a reader who has never bought anything
@@ -1122,8 +1159,28 @@ function createHandler(deps) {
   // Takes the stored record when it is the later one. Returns whether the record in memory moved
   function sync() {
     const stored = clean(deps.storedShop());
+    noteLoss(stored);
     if (!rec || newer(stored, rec)) { rec = load(stored); return true; }
     return false;
+  }
+
+  // A DIAGNOSTIC AND NOTHING ELSE: it changes no record. Storage holding THE SAME RECORD as this
+  // window (same moves, same writer) with fewer keys is what an older window's `clean` leaves
+  // behind (see the block under `clean`), and nothing else in this product produces it. Logged
+  // once per distinct loss, since sync() runs on every push. Only item keys are written, which
+  // name catalog rows and nothing about the reader
+  let lastLoss = '';
+  function noteLoss(stored) {
+    let lost = [];
+    if (rec && stored && stored.moves === rec.moves && stored.by === rec.by) {
+      lost = ownedList(rec).filter((k) => !stored.owned[k]);
+    }
+    const sig = lost.join(',');
+    if (sig && sig !== lastLoss && deps.log) {
+      deps.log('shop: stored record at move ' + rec.moves + ' is missing ' + sig
+        + ' that this window holds (likely rewritten by a window on an older build)');
+    }
+    lastLoss = sig;
   }
 
   // gameReply calls engine.view(state, free), and that is this module's view exactly, so the host's
@@ -1190,7 +1247,7 @@ function createHandler(deps) {
   // same grant and one of them loses the merge. The loser adopts the winner's record, which already
   // holds the grant, so the second pass finds nothing to do and stops: the loop can only run twice,
   // and the second pass exists for the case where the winner is an OLDER build that granted nothing
-  // (its `clean` drops keys it has no row for). Nothing is charged either way, so a grant that is
+  // (up to 1.48.0 its `clean` dropped keys it had no row for). Nothing is charged either way, so a grant that is
   // lost costs the reader a press in the shop and not a credit.
   function adopt(keys) {
     for (let pass = 0; pass < 2; pass++) {

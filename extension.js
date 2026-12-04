@@ -960,7 +960,11 @@ function recordGameResult(net, extra) {
 }
 
 function ensureReplica() {
-  if (!gameReplica) gameReplica = crypto.randomBytes(8).toString('hex');
+  if (gameReplica) return;
+  gameReplica = crypto.randomBytes(8).toString('hex');
+  // The id this window signs its records with (the shop's `by`, the bank's key). Logged so a stored
+  // record can be traced to the window that wrote it. It is random per activation and names nobody
+  logLine('window replica ' + gameReplica + ' (pid ' + process.pid + ')');
 }
 
 // The reply goes first and the data push (header balance) after it: the other way round, the
@@ -2091,6 +2095,12 @@ function activate(context) {
   log = vscode.window.createOutputChannel('Claude Usage');
   context.subscriptions.push(log);
   log.appendLine('[' + new Date().toLocaleTimeString() + '] Claude Usage activated — every usage fetch is logged below (open via View > Output > Claude Usage, or the refresh button).');
+  // Which build this window runs and which extension host it is. Two windows on two builds share
+  // one ledger, and an older one rewrites it with its own rules until it is reloaded (shop.js, the
+  // block under `clean`), so a report about the shop starts by reading these lines off each window.
+  // The pid tells windows apart; it is not stable across reloads and names nobody
+  logLine('build ' + ((context.extension && context.extension.packageJSON.version) || '?')
+    + ', extension host pid ' + process.pid);
   // A game the register could not list (a broken meta.js, a key two games claim) drops out rather
   // than taking the extension with it, so this is the only place a user can find out that it did.
   // The list is built at require time, which is before this channel exists, hence the replay here

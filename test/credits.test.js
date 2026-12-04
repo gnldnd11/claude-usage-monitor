@@ -866,7 +866,12 @@ test('shop: a stored record is rebuilt at the boundary, never carried over as it
   assert.equal(n.shop.by, '', 'a writer id outside the shape would win every merge tie');
   assert.equal(n.shop.moves, 0);
   assert.equal(n.shop.spent, 0);
-  assert.deepEqual(Object.keys(n.shop.owned), [shopMod.slotOf('float')], 'a key the catalog has no row for');
+  // A key of the owned shape with no row is a receipt from a later build (or a theme whose
+  // directory failed to list): carried, never honoured. A key of any other shape is dropped
+  assert.deepEqual(Object.keys(n.shop.owned).sort(), [shopMod.slotOf('float'), 'mascot:nobody', 'seat:witch'].sort());
+  assert.equal(shopMod.owns(n.shop, 'nobody'), false, 'a receipt with no row was honoured');
+  assert.equal('nonsense' in n.shop.owned, false, 'a key with no prefix was carried');
+  assert.equal('mascot:float:extra' in n.shop.owned, false, 'a key outside the owned shape was carried');
   assert.equal('junk' in n.shop, false, 'a field a later version added is not carried into this one');
   assert.equal('seat' in n.shop, false, 'a field an earlier version wrote is not carried either');
   assert.equal(credits.normalizeLedger({ shop: 'nope' }).shop, null);
@@ -1364,6 +1369,93 @@ test('two windows claiming at once: the loser\'s money and boundary go together'
   assert.equal(again.mine.earned, b.earned, 'the dropped claim\'s money came back');
   assert.equal(again.mine.claimedTo, b.claimedTo, 'the dropped claim\'s boundary came back');
   assert.deepEqual(mineMod.MAX_FIELDS.slice(), [], 'MAX_FIELDS is not empty: see mine.js');
+});
+
+// --- the shop record against a window on another build ---------------------------------------
+// Up to 1.48.0 `clean` kept unknown `theme:` keys and dropped every other key it had no row for,
+// and a window nobody reloaded runs that `clean` on EVERY token write (createLedgerStore.record
+// merges storage through it and writes the result back). So a `npc:` or `mascot:` key bought in a
+// newer window vanished while `spent` and `moves` stayed. Reproduced 2026-12-04.
+// These keys stand in for what a LATER build sells, which puts this build where 1.48.0 stood
+// against 1.49.0's rainbow and cosmic crabs. One per prefix, and one prefix nobody has shipped
+const LATER = ['npc:crab_from_a_later_build', 'mascot:from_a_later_build',
+  'theme:from-a-later-build', 'seat:from_a_later_build'];
+const withLater = (rec) => { for (const k of LATER) rec.owned[k] = 1; return rec; };
+
+test('shop: what a later build sold survives this build\'s token writes, with spent and moves as they were', () => {
+  const shared = sharedStorage();
+  const vNew = shared.view();   // the later build's window, which made the purchases
+  const vOld = shared.view();   // this build, open across the upgrade and never reloaded
+  let clock = 0;
+  const NEW = credits.createLedgerStore(vNew, { minIntervalMs: 60000, now: () => clock });
+  const OLD = credits.createLedgerStore(vOld, { minIntervalMs: 60000, now: () => clock });
+  const SPENT = FLOAT + 2000;
+  NEW.record({ shop: withLater(SH(RA, 3, SPENT, ['float'])) }, true);
+  shared.deliver();
+  // the older window does nothing but count tokens: one sweep a minute for an hour, each one due
+  const before = vOld.updates;
+  for (let i = 1; i <= 60; i++) { clock = i * 60000; OLD.record({ days: { '2026-09-21': day(i) } }); }
+  shared.deliver();
+  assert.equal(vOld.updates - before, 60, 'the older window did not write, so nothing was tested');
+  for (const v of [vOld, vNew]) {
+    const s = credits.normalizeLedger(v.value).shop;
+    for (const k of LATER) assert.equal(s.owned[k], 1, k + ' was dropped by a token write');
+    assert.equal(s.owned[shopMod.slotOf('float')], 1);
+    assert.equal(s.spent, SPENT, 'the money moved');
+    assert.equal(s.moves, 3, 'the record\'s clock moved');
+    assert.equal(s.by, RA);
+  }
+  // and nothing was minted: the balance is the tokens minus exactly what was spent
+  const noShop = Object.assign({}, vNew.value, { shop: null });
+  assert.equal(shopBalance(noShop) - shopBalance(vNew.value), SPENT, 'a receipt changed the balance');
+});
+
+test('shop: a receipt with no row is carried under any prefix, honoured under none, and capped across all', () => {
+  const c = shopMod.clean(withLater(SH(RA, 4, 9000, ['float'])));
+  for (const k of LATER) assert.equal(c.owned[k], 1, k + ' did not survive clean');
+  // through save and back, the way every write goes
+  assert.deepEqual(shopMod.clean(shopMod.save(c)), c);
+  // honoured by nothing: no appearance unlocks, no drawing is worn, no theme is put on
+  const p = shopMod.push(c, {});
+  assert.deepEqual(p.npcLocked, shopMod.CREW.map((x) => x.key), 'a receipt unlocked an appearance');
+  assert.equal(p.theme, shopMod.THEME_FREE, 'a receipt was worn as a theme');
+  assert.equal(shopMod.owns(c, 'from_a_later_build'), false);
+  // a known key is still decided by its row: the free theme is dropped, a sold appearance is kept
+  const k = shopMod.clean({ by: RA, moves: 1, spent: 1000,
+    owned: { ['theme:' + shopMod.THEME_FREE]: 1, [shopMod.CREW[0].slot]: 1 } });
+  assert.deepEqual(Object.keys(k.owned), [shopMod.CREW[0].slot]);
+  // the copy that kept them is the later record, and the stripped copy is not the same record
+  const stripped = shopMod.clean(SH(RA, 4, 9000, ['float']));
+  assert.equal(shopMod.newer(c, stripped), true, 'the window holding the receipts cannot win the record back');
+  assert.equal(shopMod.same(c, stripped), false, 'a stripped copy reads as nothing to write');
+  // one ceiling for every prefix together, so inventing prefixes buys no more room
+  const many = { by: RA, moves: 1, spent: 0, owned: {} };
+  for (let p2 = 0; p2 < 10; p2++) for (let i = 0; i < 20; i++) many.owned['p' + p2 + ':k' + i] = 1;
+  assert.equal(Object.keys(shopMod.clean(many).owned).length, 64);
+});
+
+test('shop: a stored copy of the same record that lost keys is logged once, with the keys and nothing else', () => {
+  const lines = [];
+  let stored = shopMod.clean(withLater(SH(RA, 2, FLOAT, ['float'])));
+  const h = shopMod.createHandler({
+    reply() {}, budget: () => 1e9, replica: () => RA, ensureReplica() {},
+    record: () => ({ shop: stored }), storedShop: () => stored, push() {},
+    log: (l) => lines.push(l)
+  });
+  h.pushed();
+  assert.deepEqual(lines, [], 'a record that lost nothing was logged');
+  // an older window writes the same record back without the keys it cannot name
+  stored = shopMod.clean(SH(RA, 2, FLOAT, ['float']));
+  h.pushed(); h.pushed(); h.pushed();
+  assert.equal(lines.length, 1, 'the same loss was logged on every push');
+  for (const k of LATER) assert.ok(lines[0].indexOf(k) >= 0, k + ' is not named: ' + lines[0]);
+  assert.ok(lines[0].indexOf(RA) < 0, 'the writer id went into the line');
+  // the window still holds them, which is what puts them back on its next write
+  assert.equal(LATER.every((k) => h.owned().indexOf(k) >= 0), true);
+  // a later record (a move made elsewhere) is not a loss, and is adopted rather than logged
+  stored = shopMod.clean(SH(RB, 3, FLOAT * 2, ['float']));
+  h.pushed();
+  assert.equal(lines.length, 1);
 });
 
 // --- run --------------------------------------------------------------------------------
