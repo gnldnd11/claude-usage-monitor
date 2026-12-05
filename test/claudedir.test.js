@@ -157,6 +157,95 @@ test('the default is the default whatever the environment says', () => {
   assert.equal(d.source, 'default');
 });
 
+// ---------------------------------------------------------------------------------------------
+// a trailing separator, which a person types and nothing downstream expects
+// ---------------------------------------------------------------------------------------------
+// It is harmless everywhere a path is JOINED and it was not harmless in the one place a directory
+// is COMPARED. `~/.claude/` named the default directory and failed the default-layout test, so the
+// account id was read from `~/.claude/.claude.json`, which does not exist: no account, no plan
+// tier, and nothing thrown. Issue #2 is about reading the wrong account, and this is one way to
+test('a trailing separator is not part of the directory', () => {
+  const r = resolve({ setting: DEFAULT + path.sep });
+  assert.equal(r.source, 'setting');
+  assert.equal(r.dir, DEFAULT, 'the separator came off');
+  assert.equal(r.configJson, path.join(HOME, '.claude.json'), 'so this is still the default layout');
+  assert.equal(r.projects, path.join(DEFAULT, 'projects'), 'and nothing doubled up');
+  assert.equal(resolve({ setting: '~/.claude/' }).configJson, path.join(HOME, '.claude.json'));
+  // and a root is a directory: taking its separator off would leave something that is not a path
+  assert.equal(claudedir.trimTail('/', path.posix), '/');
+  assert.equal(claudedir.trimTail('C:\\', path.win32), 'C:\\');
+  assert.equal(claudedir.trimTail('C:\\x\\\\', path.win32), 'C:\\x');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Windows, by Windows rules, on whatever machine this is running on
+// ---------------------------------------------------------------------------------------------
+// 1.29.0 answered this issue with "the code names no separator, so Windows should be fine", which
+// was true and insufficient: the reporter is on Windows and two of the things that go wrong there
+// are not separators. So the resolver takes a path flavour and these run `path.win32`. The
+// directories cannot exist on this machine, so `isDir` is answered from a list instead.
+const WHOME = 'C:\\Users\\me';
+const WDEF = 'C:\\Users\\me\\.claude';
+const WWORK = 'C:\\Users\\me\\.claude-workshop';
+function win(o, present) {
+  const have = (present || [WDEF, WWORK]).map((s) => s.toLowerCase());
+  return claudedir.resolveConfigDir(Object.assign({
+    homedir: WHOME, env: {}, path: path.win32,
+    isDir: (p) => have.indexOf(p.toLowerCase()) >= 0
+  }, o));
+}
+
+test('Windows: the default layout, and the shape of every path under it', () => {
+  const r = win({});
+  assert.equal(r.dir, WDEF);
+  assert.equal(r.source, 'default');
+  assert.equal(r.projects, 'C:\\Users\\me\\.claude\\projects');
+  assert.equal(r.credentials, 'C:\\Users\\me\\.claude\\.credentials.json');
+  assert.equal(r.configJson, 'C:\\Users\\me\\.claude.json', 'beside the directory, not inside it');
+});
+
+test('Windows: the profile setting from the report is taken, however it was typed', () => {
+  // verbatim from issue #2: a VS Code profile sets CLAUDE_CONFIG_DIR for the Claude Code extension
+  const r = win({ claudeCodeEnv: [{ name: 'CLAUDE_CONFIG_DIR', value: WWORK }] });
+  assert.equal(r.dir, WWORK);
+  assert.equal(r.source, 'claudeCode');
+  assert.equal(r.projects, WWORK + '\\projects');
+  assert.equal(r.configJson, WWORK + '\\.claude.json', 'a moved directory holds its own copy');
+  // the same directory written the three other ways a person writes it on Windows
+  assert.equal(win({ setting: 'C:/Users/me/.claude-workshop' }).dir, WWORK, 'forward slashes');
+  assert.equal(win({ setting: WWORK + '\\' }).dir, WWORK, 'a trailing backslash');
+  assert.equal(win({ setting: '~\\.claude-workshop' }).dir, WWORK, 'a home-relative path');
+});
+
+test('Windows: one directory spelled two ways is one directory', () => {
+  // THIS IS THE ONE THAT ONLY HAPPENS ON WINDOWS. `c:` and `C:` are the same drive and the same
+  // folder, and a string comparison called them different: the account id was then looked for
+  // inside the default directory instead of beside it, and the panel reported no account at all
+  for (const spelling of ['c:\\Users\\me\\.claude', 'C:\\USERS\\ME\\.CLAUDE', 'c:/users/me/.claude']) {
+    const r = win({ setting: spelling });
+    assert.equal(r.source, 'setting', spelling);
+    assert.equal(r.configJson, 'C:\\Users\\me\\.claude.json', spelling + ' is the default layout');
+  }
+  // and the folding is the filesystem's rule, not a convenience: POSIX keeps two names apart, which
+  // is the same line extension.js's foldPath draws (FOLD_CASE is win32 only)
+  const other = claudedir.resolveConfigDir({
+    homedir: '/home/me', env: {}, path: path.posix, isDir: () => true, setting: '/home/ME/.claude'
+  });
+  assert.equal(other.configJson, '/home/ME/.claude/.claude.json',
+    'on POSIX a differently-cased path is a different directory');
+});
+
+test('Windows: a path that cannot be a directory is passed over, with the reason', () => {
+  const r = win({ setting: 'C:\\Users\\me\\.claude-gone' });
+  assert.equal(r.dir, WDEF, 'it falls to the next step, not past it');
+  assert.ok(/not an existing directory/.test(r.notes[0]), r.notes[0]);
+  const rel = win({ setting: '..\\.claude' });
+  assert.ok(/not an absolute path/.test(rel.notes[0]), rel.notes[0]);
+  // a bare drive-relative path is not absolute on Windows either, whatever it looks like
+  const bare = win({ setting: 'C:.claude' });
+  assert.ok(/not an absolute path/.test(bare.notes[0]), bare.notes[0]);
+});
+
 test('paths are joined, never spelled out, so Windows is not a special case', () => {
   const r = resolve({ setting: SETTING_DIR });
   for (const k of ['projects', 'agents', 'credentials', 'usageBar', 'configJson']) {
