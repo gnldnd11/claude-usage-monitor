@@ -11,6 +11,7 @@ const { USAGE_FIELDS, zeroTokens, lineUsage, usageKey, usageVec, addUsageOnce, l
 const credits = require('./credits');
 const weekly = require('./weekly'); // this PC's 7 days + its share of the account's week
 const drive = require('./drive');   // how hard this machine is being worked right now (the crab's axis)
+const forecast = require('./forecast'); // when the nearer of the two limits fills, if it fills at all
 const team = require('./team');     // opt-in: the same account's PCs side by side
 const IC = require('./icons');
 const registry = require('./games/registry');
@@ -1375,6 +1376,9 @@ function processTapped(body) {
   };
   usageLoaded = true;
   if (usageCache.seven_day) weekly.sample(usageCache.seven_day.used_percentage, usageCache.seven_day.resets_at);
+  // ...and the same answer as a reading of HOW FAST each limit is filling (forecast.js). Fed from
+  // usageCache rather than from `u`, so both windows arrive in one shape and at one resolution
+  forecast.observe(usageCache, Date.now());
   lastTapAt = Date.now();
   lastFetch = Date.now();
   if (log) log.appendLine('[' + new Date().toLocaleTimeString() + '] tap (Claude Code) -> '
@@ -1405,6 +1409,7 @@ async function refreshUsage() {
   };
   usageLoaded = true;
   if (usageCache.seven_day) weekly.sample(usageCache.seven_day.used_percentage, usageCache.seven_day.resets_at);
+  forecast.observe(usageCache, Date.now());   // the same reading, as a pace (forecast.js)
   if (log) log.appendLine('[' + ts + '] fetch -> 200  session=' + (u.five_hour ? u.five_hour.utilization + '%' : '–') + '  weekly=' + (u.seven_day ? u.seven_day.utilization + '%' : '–'));
   saveUsage();
   push();
@@ -1513,6 +1518,11 @@ function collect() {
     sd: usageCache ? usageCache.seven_day : null,
     fable: usageCache ? usageCache.fable : null,
     ctx: cp,
+    // WHEN THE NEARER LIMIT FILLS, judged here and drawn there. null almost always, because the
+    // window reopening first is the ordinary case and a line that says "you are fine" every ten
+    // seconds is a line nobody reads (forecast.js). The panel gets the finished sentence: a page
+    // that worked out its own dates would be the second answer to this question
+    wall: forecast.wall(usageCache, Date.now()),
     usageLoading: !usageLoaded,
     today: tokens.today,
     last: tokens.last,
@@ -1575,6 +1585,18 @@ function renderStatusBar(data) {
     segs.push(`wk ${p}%`);
     const cd = fmtCountdown(data.sd.resets_at);
     tip.push(`Weekly (7d): ${p}%${cd ? ' · resets ' + cd : ''}`);
+  }
+  // THE WALL COMES TO THE STATUS BAR ONLY WHEN IT IS CLOSE. The bar is always on screen and it is
+  // narrow, and a percentage is already sitting in it; a forecast that is two days out belongs on
+  // the panel and nowhere else. Inside a day it is the thing the reader needs without looking.
+  // It is NOT gated on `statusBar.show`: those settings pick which percentage to carry, and this
+  // is not a percentage. An account whose nearer wall is the session's still gets told about it
+  // with the bar set to `weekly`, because the wall is what the setting was never about
+  // `bar`, not `near`: the segment has to say WHICH limit, because this line carries both windows
+  // and the panel's line does not (forecast.js, WINDOWS)
+  if (data.wall && data.wall.bar && data.wall.hours <= 24) {
+    segs.push(data.wall.bar);
+    tip.push(data.wall.text);
   }
   statusItem.text = segs.length ? segs.join(' · ') : 'Claude usage: loading…';
   if (worst >= 90) statusItem.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
@@ -2168,6 +2190,9 @@ function activate(context) {
   // Weekly readings are kept so the share estimate survives reloads. The first scan reads up to
   // a gigabyte, so it waits until startup has settled and then runs in slices
   weekly.init({ load: () => context.globalState.get('weeklySamplesV1', []), save: (arr) => context.globalState.update('weeklySamplesV1', arr) });
+  // The pace series, which is persisted for one reason: four points of gain take hours to collect
+  // (forecast.js), and a reader who reloads the window should not have to earn them again
+  forecast.init({ load: () => context.globalState.get('forecastV1', null), save: (v) => context.globalState.update('forecastV1', v) });
   const weeklyFirst = setTimeout(() => { weekly.scan().catch(() => {}); }, 20000);
   const weeklyTimer = setInterval(() => { weekly.scan().catch(() => {}); }, 5 * 60 * 1000);
   teamMigrateAndAsk(context);
@@ -2326,6 +2351,8 @@ if (process.env.CUC_TEST) module.exports._test = {
   // the status bar, given a reading rather than the machine's own: what it prints for an account
   // with no five-hour window is not derivable from the panel's code
   renderStatusBar,
+  // the pace series, so a test can feed readings at chosen moments and read the sentence back
+  forecast,
   // how old a restored reading is allowed to claim to be. A pure function so the two stamps that
   // cannot be placed (one from the future, one from last month) are testable without a window
   restoredUsageAt,

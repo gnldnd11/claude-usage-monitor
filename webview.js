@@ -2541,7 +2541,7 @@
         // landing is a push
         var rw = cd(d.sd.resets_at); if (el('s_sub')) el('s_sub').textContent = rw ? rw + ' left' : '';
       }
-      if (d.sd) { var r2 = cd(d.sd.resets_at); if (el('w_sub')) el('w_sub').textContent = r2 ? r2 + ' left' : ''; }
+      paintWeeklySub(d);
     }
     // the freshness row has to be able to APPEAR without a push, since the thing it reports is
     // the absence of one. It is cheap: two class toggles and a string
@@ -2550,6 +2550,54 @@
     cameoTick();
   }
   setInterval(tick, 1000);
+
+  // THE WEEKLY BAR'S SUB LINE SAYS ONE OF TWO THINGS, NEVER BOTH.
+  //
+  // Its own job is the countdown to the reset, and that is what it says almost always. When the
+  // host has worked out that a limit will actually fill before its window reopens (forecast.js) the
+  // sentence about that takes the line instead, because the two are answers to one question and a
+  // reader given both has to decide which of them to believe. The countdown is the quiet answer and
+  // the wall is the loud one, so the loud one is only ever on screen when it is real: a line that
+  // said "you are fine" every second would have taught the reader to stop looking at this spot,
+  // and then the one night it mattered they would not have looked.
+  //
+  // THE WORDS ARE THE HOST'S, down to the hours and the "~". This panel does not know the pace,
+  // may not divide by it, and could not round it the same way the status bar does. What it does
+  // own is WHERE THE LINE BREAKS: the seat is about twelve characters wide at a 250px sidebar, so
+  // the figure and the condition get a row each (forecast.js says why, with the measurement).
+  //
+  // THIS IS THE ONLY WRITER OF #w_sub, and that is load-bearing rather than tidy. Three callers
+  // reach it (the push, the one-second tick, and meter() on the push's way past), and the first
+  // version let meter() keep its own copy of the countdown line: meter() runs BEFORE this on every
+  // push and wrote the countdown straight into the seat, so the next push with an unchanged
+  // sentence found "nothing to repaint", returned, and left the countdown standing under the alarm
+  // class. The sentence is rounded to the hour and frozen at the last rise, so "unchanged" is the
+  // ordinary case and the wall would have survived exactly one push. meter() is therefore called
+  // for this bar with showReset false and the cache below is sound, because nothing else touches
+  // the node. A test pushes the same wall twice (test/webview/games/_usage.js, section 3b).
+  function wallOf(d) {
+    var w = d && d.wall;
+    return (w && w.near) ? w : null;
+  }
+  var _wsub = null;   // the two strings #w_sub was last painted with, so the tick does no DOM work
+  function paintWeeklySub(d) {
+    var e = el('w_sub');
+    if (!e) return;
+    var w = wallOf(d);
+    var r = (!w && d && d.sd) ? cd(d.sd.resets_at) : '';
+    var head = w ? w.near : (r ? r + ' left' : '');
+    var tail = w ? w.pace : '';
+    if (_wsub && _wsub[0] === head && _wsub[1] === tail) return;
+    _wsub = [head, tail];
+    e.textContent = head;          // which also clears the condition when there is no longer one
+    if (tail) {
+      var q = document.createElement('span');
+      q.className = 'wq';
+      q.textContent = tail;
+      e.appendChild(q);
+    }
+    e.classList.toggle('wall', !!w);
+  }
 
   function meter(pfx, obj, showReset, loading) {
     if (!obj || obj.used_percentage == null) {
@@ -2997,7 +3045,12 @@
 
     // the session has no bar: the ring below is its one showing, and meter() is called for the
     // three that still have one
-    meter('w', d.sd, true, d.usageLoading);
+    // THE WEEKLY BAR'S SUB LINE IS NOT meter()'S, which is what `false` says here: that line has
+    // two things it could carry and meter() knows only one of them, so it is left alone and
+    // paintWeeklySub owns it outright. Passing `true` here instead is the bug that mode 3b of
+    // test/webview/games/_usage.js catches, and the comment on paintWeeklySub says how
+    meter('w', d.sd, false, d.usageLoading);
+    paintWeeklySub(d);
     meter('f', d.fable, true, d.usageLoading);
     meter('c', d.ctx, false, false);
     if (d.ctx && d.ctx.window && el('c_sub')) el('c_sub').textContent = '/ ' + (d.ctx.window >= 1e6 ? '1M' : '200K');

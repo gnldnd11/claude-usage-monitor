@@ -672,6 +672,22 @@ module.exports = `
   .mfill{position:absolute;left:0;top:0;height:100%;border-radius:4px;
     background:linear-gradient(90deg,var(--accent),var(--accent-hi));transition:width .5s ease;width:0;}
   .msub{color:var(--muted);font-size:10.5px;margin-top:3px;text-align:right;opacity:.85;}
+  /* THE SAME LINE CARRYING THE OTHER SENTENCE: the limit will fill before its window reopens
+     (webview.js, paintWeeklySub). It steps up from muted to full text and 600, and it brings NO
+     NEW COLOUR and no new size. The appearing is the alarm: this line is blank of it on nearly
+     every reading, so a reader who sees it at all has been told something, and a red here would be
+     a third severity colour on a panel that already has amber and red for the burn-rate banner and
+     a theme underneath that may repaint neither. 10.5px is the supporting line's own size, which
+     the type gate counts (test/panel-css.test.js, section 1). */
+  .msub.wall{color:var(--text);opacity:1;font-weight:600;}
+  /* THE CONDITION, ON ITS OWN ROW. Measured: this seat is 70px wide at a 250px sidebar, which is
+     about twelve characters, so the whole sentence on one line wraps where the box runs out and
+     leaves "at" alone at the end of the first row. A block here puts the break between the figure
+     and the condition instead, which is the one place it reads. The burn-rate banner's second line
+     is the same idiom in the same file. It is lighter than the figure because the figure is the
+     answer and this is the terms of it, and it is never empty: the panel removes it with the
+     sentence (webview.js, paintWeeklySub). */
+  .msub .wq{display:block;font-weight:400;color:var(--muted);}
   .ringbox{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;}
   .ringside{display:flex;flex-direction:column;align-items:center;}
   .ringwrap{position:relative;width:88px;height:88px;}

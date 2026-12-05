@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Weekly receipt card, mockup</title>
+<style>
+  /* MOCKUP ONLY. Nothing here ships: it is the shape of the card for a human to judge.
+     The real card is drawn on a canvas in the webview and written to disk by the host, because a
+     DOM screenshot needs a library and this extension has no dependencies.
+     Chromium 102 floor is kept all the same, so that what is judged is buildable. */
+  body{margin:0;background:#2a2b30;color:#ddd;font:13px/1.5 -apple-system,"SF Pro",sans-serif;
+    padding:34px 20px 70px;}
+  .note{max-width:560px;margin:0 auto 26px;color:#9a9aa2;font-size:12px;line-height:1.65;}
+  .note b{color:#e8895a;font-weight:600;}
+  .stage{display:flex;justify-content:center;}
+
+  /* ---- the card itself. 680 x 1048 at 1x, exported at 2x ---- */
+  .rc{width:680px;background:#f7f3ea;color:#1d1d1f;position:relative;
+    font-family:ui-monospace,"SF Mono",Menlo,monospace;
+    box-shadow:0 24px 60px -12px rgba(0,0,0,.55);}
+  /* the torn foot. A row of bites taken out of the paper, which is what a receipt has instead of
+     a straight edge. Radial gradients, so no mask and no clip-path */
+  .rc::after{content:'';position:absolute;left:0;right:0;bottom:-13px;height:13px;
+    background:radial-gradient(circle 9px at 10px -2px,#2a2b30 0 100%,transparent 101%) 0 0/20px 13px repeat-x;}
+  .pad{padding:30px 38px 34px;}
+
+  /* ---- head ---- */
+  .hd{display:flex;align-items:flex-start;gap:14px;}
+  .hd img{width:66px;height:56px;object-fit:contain;image-rendering:pixelated;flex:none;
+    margin-top:-4px;}
+  .hd .wm{font-size:10px;letter-spacing:.17em;color:#8a8375;}
+  .hd h1{margin:3px 0 0;font-size:25px;letter-spacing:-.01em;font-weight:700;}
+  .hd .dt{margin-top:4px;font-size:11.5px;color:#8a8375;}
+
+  .rule{height:0;border-top:1.5px dashed #cdc4b1;margin:20px 0;}
+  .rule.tight{margin:13px 0;}
+
+  /* ---- the one number ---- */
+  .hero{display:flex;align-items:baseline;justify-content:space-between;}
+  .hero .k{font-size:11px;letter-spacing:.17em;color:#8a8375;}
+  .hero .v{font-size:48px;font-weight:700;letter-spacing:-.025em;
+    font-variant-numeric:tabular-nums;}
+  .hero .v em{font-style:normal;font-size:25px;color:#8a8375;margin-left:3px;}
+  .trio{display:flex;margin-top:14px;}
+  .trio div{flex:1;}
+  .trio .k{font-size:9.5px;letter-spacing:.15em;color:#8a8375;}
+  .trio .v{font-size:17px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;}
+
+  /* ---- seven days ---- */
+  .sec{font-size:10px;letter-spacing:.17em;color:#8a8375;margin-bottom:11px;}
+  .days{display:flex;align-items:flex-end;gap:8px;height:84px;}
+  .days i{flex:1;background:#ddd5c3;position:relative;display:block;}
+  .days i.on{background:#e8895a;}
+  .days i b{position:absolute;left:0;right:0;bottom:-17px;text-align:center;font-size:9.5px;
+    font-weight:400;color:#8a8375;}
+  .days i.on b{color:#1d1d1f;font-weight:700;}
+  .dayfoot{margin-top:24px;font-size:11px;color:#8a8375;}
+  .dayfoot b{color:#1d1d1f;font-weight:700;}
+
+  /* ---- rows with a leader line, the way a receipt prints ---- */
+  .row{display:flex;align-items:baseline;gap:7px;margin:9px 0;font-size:13px;}
+  .row .nm{white-space:nowrap;}
+  .row .ld{flex:1;border-bottom:1.5px dotted #cdc4b1;transform:translateY(-3px);}
+  .row .vl{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .row .pc{width:46px;text-align:right;color:#8a8375;font-size:11.5px;}
+
+  /* ---- crew ---- */
+  .crew{display:flex;gap:9px;margin-top:4px;}
+  .crew .c{flex:1;text-align:center;background:#efe9dc;padding:9px 4px 8px;}
+  .crew .c img{width:34px;height:34px;object-fit:contain;image-rendering:pixelated;
+    display:block;margin:0 auto 5px;}
+  .crew .c .n{font-size:9.5px;color:#5c5648;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;}
+  .crew .c .l{font-size:12px;font-weight:700;margin-top:2px;}
+  .crew .c .l s{text-decoration:none;color:#b5ab96;font-weight:400;}
+
+  /* ---- total ---- */
+  .tot{display:flex;align-items:baseline;justify-content:space-between;margin-top:3px;}
+  .tot .k{font-size:13px;letter-spacing:.17em;font-weight:700;}
+  .tot .v{font-size:31px;font-weight:700;font-variant-numeric:tabular-nums;}
+  .totsub{text-align:right;font-size:10.5px;color:#8a8375;margin-top:3px;}
+
+  /* ---- foot ---- */
+  .bars{height:30px;margin-top:22px;background:
+    repeating-linear-gradient(90deg,#1d1d1f 0 2px,transparent 2px 5px,#1d1d1f 5px 6px,
+      transparent 6px 11px,#1d1d1f 11px 14px,transparent 14px 16px);}
+  .ft{display:flex;justify-content:space-between;margin-top:9px;font-size:9.5px;
+    letter-spacing:.1em;color:#8a8375;}
+</style>
+</head>
+<body>
+
+<div class="note">
+  <b>시안입니다.</b> 주간 합계(토큰·요청·시간·일별 막대·프로젝트)는 자리를 보려고 넣은 값이고,
+  크루 줄의 레벨과 작업 수는 이 PC 에서 실제로 읽은 값입니다.
+  프로젝트 이름은 공개 미러로 나가는 자리라 가짜 이름을 썼습니다.
+</div>
+
+<div class="stage">
+<div class="rc"><div class="pad">
+
+  <div class="hd">
+    <img src="../mascot-idle.png" alt="">
+    <div>
+      <div class="wm">CLAUDE USAGE CRAB</div>
+      <h1>Weekly receipt</h1>
+      <div class="dt">2026-11-28 &mdash; 2026-12-04 &nbsp;&middot;&nbsp; 7 days</div>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+
+  <div class="hero">
+    <span class="k">TOKENS</span>
+    <span class="v">1.24<em>B</em></span>
+  </div>
+  <div class="trio">
+    <div><div class="k">REQUESTS</div><div class="v">6,420</div></div>
+    <div><div class="k">SESSIONS</div><div class="v">42</div></div>
+    <div><div class="k">ACTIVE</div><div class="v">31h 20m</div></div>
+  </div>
+
+  <div class="rule"></div>
+
+  <div class="sec">BY DAY</div>
+  <div class="days">
+    <i style="height:38%"><b>Sat</b></i>
+    <i style="height:21%"><b>Sun</b></i>
+    <i style="height:54%"><b>Mon</b></i>
+    <i style="height:47%"><b>Tue</b></i>
+    <i style="height:71%"><b>Wed</b></i>
+    <i class="on" style="height:100%"><b>Thu</b></i>
+    <i style="height:63%"><b>Fri</b></i>
+  </div>
+  <div class="dayfoot">Busiest day <b>Thursday</b>, 268M tokens, 3.1x your quietest.</div>
+
+  <div class="rule"></div>
+
+  <div class="sec">BY PROJECT</div>
+  <div class="row"><span class="nm">project-one</span><span class="ld"></span>
+    <span class="vl">523M</span><span class="pc">42%</span></div>
+  <div class="row"><span class="nm">project-two</span><span class="ld"></span>
+    <span class="vl">401M</span><span class="pc">32%</span></div>
+  <div class="row"><span class="nm">project-three</span><span class="ld"></span>
+    <span class="vl">188M</span><span class="pc">15%</span></div>
+  <div class="row"><span class="nm">11 others</span><span class="ld"></span>
+    <span class="vl">128M</span><span class="pc">11%</span></div>
+
+  <div class="rule"></div>
+
+  <div class="sec">CREW &nbsp;&middot;&nbsp; 11 AGENTS, 247 TASKS</div>
+  <div class="crew">
+    <div class="c"><img src="../npc-crab-astro-blue.png" alt="">
+      <div class="n">designer</div><div class="l"><s>24</s> 25</div></div>
+    <div class="c"><img src="../npc-crab-astro-red.png" alt="">
+      <div class="n">senior-clean&hellip;</div><div class="l"><s>38</s> 40</div></div>
+    <div class="c"><img src="../npc-crab-astro-green.png" alt="">
+      <div class="n">commit-manager</div><div class="l"><s>18</s> 19</div></div>
+    <div class="c"><img src="../npc-crab-astro-yellow.png" alt="">
+      <div class="n">librarian</div><div class="l"><s>6</s> 7</div></div>
+  </div>
+
+  <div class="rule"></div>
+
+  <div class="tot">
+    <span class="k">TOTAL</span>
+    <span class="v">$1,840</span>
+  </div>
+  <div class="totsub">what this week would cost at API list price</div>
+
+  <div class="bars"></div>
+  <div class="ft"><span>SAEGIM.CLAUDE-USAGE-CRAB</span><span>NO ACCOUNT DATA LEAVES THIS PC</span></div>
+
+</div></div>
+</div>
+
+</body>
+</html>

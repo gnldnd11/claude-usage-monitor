@@ -63,14 +63,15 @@ const QUIET = 300000;       // webview.js, QUIET_MS
 
 module.exports = {
   id: 'usage',
-  modes: ['usage-mascot', 'usage-nosession', 'usage-cameo'],
-  // the only mode in the harness whose clock repeats, because the only thing on this page that
-  // happens without a push is in it (modes.js)
-  timers: { 'usage-cameo': true },
+  modes: ['usage-mascot', 'usage-nosession', 'usage-cameo', 'usage-wall'],
+  // the two modes whose clock repeats, because what they are about happens between pushes: the
+  // cameo appears on its own, and the weekly sub line is rewritten by the one-second tick (modes.js)
+  timers: { 'usage-cameo': true, 'usage-wall': true },
 
   run: function (h, MODE) {
     if (MODE === 'usage-nosession') return noSession(h);
     if (MODE === 'usage-cameo') return cameo(h);
+    if (MODE === 'usage-wall') return wall(h);
     return withWindow(h);
   }
 };
@@ -895,6 +896,132 @@ function cameo(h) {
   push(0.4, ['blackhole']);
   ok('and a coin just outside them never does, however long you wait', watchFor(3600).on === 0,
     'in an hour');
+
+  ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
+}
+
+// ---------------------------------------------------------------------------------------------
+// THE LINE UNDER THE WEEKLY BAR, which has two sentences and one seat
+// ---------------------------------------------------------------------------------------------
+// #w_sub counts the week down, and that is what it says on nearly every reading. When the host has
+// worked out that a limit will fill BEFORE its window reopens (forecast.js) the sentence about that
+// takes the seat instead. What is pinned here:
+//
+//   1. THE DEFAULT IS THE COUNTDOWN and the wall class is not on the line. A panel that announced
+//      the wall by default would be announcing it on the ordinary day, which is most days.
+//   2. THE WALL TAKES THE WHOLE SEAT. Not beside the countdown, not under it: the two are answers
+//      to one question and a reader handed both has to pick one to believe.
+//   3. AND THE ONE-SECOND TICK DOES NOT TAKE IT BACK. This is the regression the mode exists for.
+//      The line had TWO writers, the push and the tick, and the tick ran every second: a sentence
+//      written by the push and overwritten a second later is a sentence nobody ever reads.
+//   4. THE PANEL DID NOT WORK IT OUT. The sentence arrives finished and is drawn as given, so a
+//      page that had its own idea of the hours would show up here as a difference.
+//   5. IT GOES AWAY. The wall is a state, not a notice: when the host stops sending one the
+//      countdown comes back and the class goes with it.
+function wall(h) {
+  const { ok, advance, doc, $, toWebview, pageNow } = h;
+  const WORN = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+  const resets = () => Math.floor(pageNow() / 1000) + 2 * DAY + 4 * HOUR;
+  // The host's own two pieces, verbatim: forecast.js writes these strings and the panel may not
+  // write another. The figure in them is deliberately not derivable from anything else in the push
+  const W = (near, pace) => ({ win: 'weekly', hours: 69, frozen: /last/.test(pace), near, pace, text: near + ' ' + pace });
+  const NEAR = 'wall ~2d21h';
+  const push = (extra) => {
+    toWebview({
+      type: 'data',
+      data: Object.assign({
+        agents: [], xp: {}, today: {}, count: 0, cfg: { panelHidden: [] },
+        credits: { balance: 0, today: 0, frac: 0, perCredit: 10000, counting: false },
+        drive: 0.4,
+        fh: { used_percentage: 20, resets_at: Math.floor(pageNow() / 1000) + 3 * HOUR },
+        sd: { used_percentage: 61, resets_at: resets() },
+        last: { t: pageNow() },
+        shop: { owned: [], slots: WORN, pool: [] }
+      }, extra || {})
+    });
+    advance(20);
+  };
+  const sub = () => $('w_sub');
+  const classed = () => sub().classList.contains('wall');
+  const wq = () => sub().querySelector('.wq');
+  // the figure is the element's own text, which is everything in it that is not the condition
+  const figure = () => sub().textContent.replace(wq() ? wq().textContent : '', '');
+
+  // ---------- 1. the ordinary day ----------
+  push();
+  ok('with no wall the line counts the week down, as it always has',
+    /^2d\d+h left$/.test(sub().textContent), sub().textContent);
+  ok('and it carries no alarm class', !classed(), sub().getAttribute('class'));
+  ok('and no second row under it', !wq(), sub().innerHTML);
+  ok('the word the alarm uses is nowhere on the tab',
+    doc.getElementById('panelUsage').textContent.indexOf('at this pace') < 0);
+
+  // ---------- 2. the wall takes the seat, in two rows ----------
+  push({ wall: W(NEAR, 'at this pace') });
+  ok('the figure is on the line, exactly as the host wrote it', figure() === NEAR, JSON.stringify(figure()));
+  ok('and the condition is a row of its own, not the same row',
+    !!wq() && wq().textContent === 'at this pace', sub().innerHTML);
+  ok('which is what makes it a condition rather than a promise: the seat is 70px at a 250px sidebar',
+    !!wq() && /\bwq\b/.test(wq().getAttribute('class')), wq() && wq().getAttribute('class'));
+  ok('and the line says it is the loud one', classed(), sub().getAttribute('class'));
+  ok('the countdown is NOT also there: one seat, one answer',
+    sub().textContent.indexOf('left') < 0 && !/\dd\d+h left/.test(sub().textContent), sub().textContent);
+  ok('nothing was added to the page to hold it: the bar still has one sub line',
+    doc.querySelectorAll('#pm_weekly .msub').length === 1,
+    String(doc.querySelectorAll('#pm_weekly .msub').length));
+  ok('and the weekly figure itself is untouched', $('w_pct').textContent === '61%', $('w_pct').textContent);
+
+  // ---------- 3. the one-second tick leaves it alone ----------
+  // This mode's clock repeats (modes.js), so these are the real ticks running, not a second push
+  const bornOnce = wq();
+  for (let i = 0; i < 90; i++) advance(1000);
+  ok('a minute and a half of ticks later the figure is still the figure',
+    figure() === NEAR, JSON.stringify(figure()));
+  ok('and the condition is still under it', !!wq() && wq().textContent === 'at this pace');
+  ok('and still classed', classed());
+  ok('and no span piled up behind it: one, not ninety',
+    doc.querySelectorAll('#pm_weekly .wq').length === 1,
+    String(doc.querySelectorAll('#pm_weekly .wq').length));
+  // Node identity, not the count: a rebuild REPLACES the span, so counting finds one either way.
+  // Same node after ninety ticks is the only proof the tick did no DOM work at all
+  ok('and it is the very span that was there before the ticks, not a fresh one each second',
+    wq() === bornOnce, wq() === bornOnce ? 'same' : 'replaced');
+
+  // ---------- 3b. the SAME wall, pushed again ----------
+  // Two readings ten seconds apart carry the same sentence, because the figure is rounded to the
+  // hour and the pace is frozen at the last rise: the ordinary case is that nothing in it changed.
+  // The line has a second writer though, and it runs FIRST: meter() puts the countdown in this seat
+  // on every push (webview.js), so a painter that recognises "nothing changed" and returns has
+  // already lost the sentence. The push after the first one is the one that has to be checked
+  push({ wall: W(NEAR, 'at this pace') });
+  ok('an identical second push leaves the figure standing, not the countdown',
+    figure() === NEAR, JSON.stringify(sub().textContent));
+  ok('and the condition is still a row of its own after it',
+    !!wq() && wq().textContent === 'at this pace', sub().innerHTML);
+  ok('and the class did not outlive the words it was describing', classed(), sub().getAttribute('class'));
+
+  // ---------- 4. drawn as given, not worked out here ----------
+  push({ wall: Object.assign(W('5h wall ~2h', 'at this pace'), { win: 'session', hours: 2 }) });
+  ok('a wall about the OTHER window is drawn in the same seat and names that window',
+    figure() === '5h wall ~2h', figure());
+  push({ wall: W(NEAR, 'at your last pace') });
+  ok('a frozen pace says so, and the page does not rewrite it',
+    !!wq() && wq().textContent === 'at your last pace', sub().innerHTML);
+  ok('the figure in it matches nothing else on the push',
+    NEAR.indexOf('61') < 0 && NEAR.indexOf('20') < 0);
+
+  // ---------- 5. it goes away ----------
+  push();
+  ok('with the wall gone the countdown is back', /^2d\d+h left$/.test(sub().textContent), sub().textContent);
+  ok('and the condition row went with it', !wq(), sub().innerHTML);
+  ok('and the class too', !classed(), sub().getAttribute('class'));
+  for (let i = 0; i < 5; i++) advance(1000);
+  ok('and the tick keeps it that way',
+    /^2d\d+h left$/.test(sub().textContent) && !classed() && !wq(), sub().textContent);
+  // a push whose figure is empty is not a wall: an empty seat is not an announcement
+  push({ wall: { win: 'weekly', hours: 3, frozen: false, near: '', pace: 'at this pace', text: '' } });
+  ok('an empty figure is not drawn as one',
+    /^2d\d+h left$/.test(sub().textContent) && !classed() && !wq(), sub().textContent);
 
   ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
 }

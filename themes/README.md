@@ -181,8 +181,8 @@ mask and the reduced-motion guard. **You give a layer a background; you do not p
 why in a comment beside it.** The shell's four strips are the card's own padding, which is where
 most frames are composed, but not all of them are: a frame drawn in the wrap's coordinates needs a
 wider window and the shell cannot give it one for everybody. Widening the shell's mask was tried on
-2026-11-28 and put back within the hour, because **the six retired themes are composed against the
-four strips** and a wider window does not re-reveal art that was clipped, it reveals art nobody drew
+2026-11-28 and put back within the hour, because **the themes retired that day are composed against
+the four strips** and a wider window does not re-reveal art that was clipped, it reveals art nobody drew
 to be seen (rendered on ocean: a loose blue fragment at x465..500 y20..70 and a blue band hanging
 below the card's floor). So the widening belongs to the one theme that needs it.
 
@@ -394,17 +394,19 @@ of "the CSS is the finished article" that would be wrong.
 
 ```
 plain       Default         free      the panel as it has always looked
-forest      Forest          10K       the one that is sold. Frame and floor in inline SVG
+forest      Forest          10K       sold. Frame and floor in inline SVG
 mine        Coal Face       10K       retired, and NOT YET FINISHED: see section 7
-space       Deep Field      10K       retired. the only one with something in the ring (.th-orbit)
+space       Deep Field      10K       sold again since 2026-12-05. The only one with something in
+                                      the ring (.th-orbit)
 market      Trading Floor   10K       retired. a BLUE accent: see below
 matrix      Phosphor        10K       retired
 ocean       Ocean           10K       retired
 cyberpunk   Cyberpunk       10K       retired
 ```
 
-**Six of them are no longer sold** (five on 2026-11-26, `mine` on 2026-11-28). One is, plus the free
-one, and that is what the shelf shows: a retired theme nobody bought has no cell at all.
+**Five of them are no longer sold** (five came off on 2026-11-26, `mine` joined them on 2026-11-28,
+and `space` went back on the list on 2026-12-05 once its drawing was finished). Two are, plus the
+free one, and that is what the shelf shows: a retired theme nobody bought has no cell at all.
 
 Every one of them lands on the 10K rung: three picture layers, or, since forest stopped claiming the
 badge it no longer paints, two. That is the count saying three and two are the same amount of

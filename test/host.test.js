@@ -71,7 +71,23 @@ const gs = memento({
   // than in the test that reads it because the restore happens once, inside activate(), and the
   // thing being checked is that the stamp survives that path: a new window draws these figures
   // instantly and the panel's freshness row is the only thing that can say when they were read
-  usageCacheV1: { at: RESTORED_AT, value: { five_hour: { used_percentage: 42, resets_at: Math.floor(Date.now() / 1000) + 3600 }, seven_day: { used_percentage: 61, resets_at: Math.floor(Date.now() / 1000) + 3 * 86400 }, fable: null } }
+  usageCacheV1: { at: RESTORED_AT, value: { five_hour: { used_percentage: 42, resets_at: Math.floor(Date.now() / 1000) + 3600 }, seven_day: { used_percentage: 61, resets_at: Math.floor(Date.now() / 1000) + 3 * 86400 }, fable: null } },
+  // A PACE SERIES FOR THE WEEK THE RESTORED READING ABOVE BELONGS TO (forecast.js). Here for the
+  // same reason: four points of gain take hours to earn and the load happens once, inside
+  // activate(), so a test that built this itself would be testing the module and not the wiring.
+  // Twenty-one rows, one per whole point, 41% to 61% over exactly the twenty-four hours the weekly
+  // span floor asks for, ending a minute ago so the pace still counts as the current one. That is
+  // 0.83 points an hour against the 39 points left, which is a wall about 47 hours out, inside the
+  // three days this window has to run: the one shape that makes the sentence exist at all
+  forecastV1: {
+    seven_day: {
+      r: (Math.floor(Date.now() / 1000) + 3 * 86400) * 1000,
+      rows: Array.from({ length: 21 }, (_, i) => ({
+        p: 41 + i,
+        at: Date.now() - 60 * 1000 - (20 - i) * (24 * 3600 * 1000 / 20)
+      }))
+    }
+  }
 });
 
 const origLoad = Module._load;
@@ -972,6 +988,102 @@ test('the status bar of an account with no 5h window says the week, not "loading
     ext._test.renderStatusBar({ fh: null, sd: null });
     assert.equal(statusBar.text, 'Claude usage: loading…');
   } finally { delete config['statusBar.show']; }
+});
+
+// ---------------------------------------------------------------------------------------------
+// the wall in the status bar: only when it is close
+// ---------------------------------------------------------------------------------------------
+// The bar is always on screen and it is one line wide, with a percentage already in it. A forecast
+// two days out belongs on the panel; inside a day it is the thing a reader needs without looking.
+// The gate is the forecast's own `hours`, so the figure in the bar and the figure in the panel's
+// sentence can never disagree about which side of the line they are on.
+test('the wall reaches the status bar only inside a day, and never without one', () => {
+  const soon = Math.floor(Date.now() / 1000);
+  const ULTRA = { fh: null, sd: { used_percentage: 61, resets_at: soon + 3 * 86400 } };
+  // THE FIXTURE IS BUILT WITH THE PRODUCT'S OWN WORDS, not with a string spelled out here. Spelled
+  // out, this test asserted "wall ~24h" on the boundary, which forecast.js cannot produce: its
+  // approx() calls a day a day. The boundary was being checked against a sentence that does not
+  // exist, so the one assertion the gate needed was the one that could not fail
+  const F = ext._test.forecast._internal;
+  const W = (hours, win) => {
+    const w = F.WINDOWS.filter((x) => x.name === (win || 'weekly'))[0];
+    const figure = 'wall ' + F.approx(hours * 3600 * 1000);
+    const bar = w.bar + figure;
+    return { win: w.name, hours, frozen: false, near: w.tag + figure, pace: 'at this pace', bar, text: bar + ' at this pace' };
+  };
+  try {
+    config['statusBar.show'] = 'session+weekly';
+    ext._test.renderStatusBar(ULTRA);
+    assert.equal(statusBar.text, 'wk 61%', 'no forecast: the bar is what it always was');
+    ext._test.renderStatusBar(Object.assign({}, ULTRA, { wall: W(40) }));
+    assert.equal(statusBar.text, 'wk 61%', 'a wall nearly two days out stays on the panel');
+    ext._test.renderStatusBar(Object.assign({}, ULTRA, { wall: W(24) }));
+    assert.equal(statusBar.text, 'wk 61% · wk wall ~1d', 'a day is inside the line, and reads as one');
+    ext._test.renderStatusBar(Object.assign({}, ULTRA, { wall: W(25) }));
+    assert.equal(statusBar.text, 'wk 61%', 'an hour past a day is outside it');
+    ext._test.renderStatusBar(Object.assign({}, ULTRA, { wall: W(3) }));
+    assert.equal(statusBar.text, 'wk 61% · wk wall ~3h');
+    assert.ok(/wk wall ~3h at this pace/.test(statusBar.tooltip), statusBar.tooltip);
+    assert.ok(/Click to open the panel$/.test(statusBar.tooltip), 'and the standing line is still last');
+    // THE SEGMENT NAMES ITS WINDOW, always. This line carries both limits and a dozen other
+    // extensions' text, so a bare "wall ~3h" beside "5h 42%" reads as the session's when it is the
+    // week's. The panel's own line may leave the week unnamed, because it sits under the bar that
+    // says Weekly; this one has nothing above it
+    config['statusBar.show'] = 'session';
+    const PRO = { fh: { used_percentage: 42, resets_at: soon + 3540 }, sd: ULTRA.sd, wall: W(3) };
+    ext._test.renderStatusBar(PRO);
+    assert.equal(statusBar.text, '5h 42% · wk wall ~3h', 'the week named, beside the session percentage');
+    assert.ok(/wk wall ~3h at this pace/.test(statusBar.tooltip), statusBar.tooltip);
+    // THE SETTING IS ABOUT WHICH PERCENTAGE TO CARRY, and the wall is not a percentage. A reader
+    // who asked for the week only still gets told the session's limit is about to close
+    config['statusBar.show'] = 'weekly';
+    ext._test.renderStatusBar({ fh: { used_percentage: 92, resets_at: soon + 3600 }, sd: ULTRA.sd, wall: W(1, 'session') });
+    assert.equal(statusBar.text, 'wk 61% · 5h wall ~1h');
+  } finally { delete config['statusBar.show']; }
+});
+
+// ---------------------------------------------------------------------------------------------
+// the forecast is wired to the panel, and it survives a reload
+// ---------------------------------------------------------------------------------------------
+// Everything above this reads the forecast module or a hand-made `wall` object. What was missing is
+// the four joins between them, and each of the four was deleted from a copy of the product in turn
+// with the whole suite still passing: the series load in activate(), the two observe() calls, and
+// the one line of collect() that carries the answer to the panel. A feature nothing drew.
+test('the stored pace series survives activate() and reaches the panel', () => {
+  const d = ext._test.collect();
+  assert.ok(d.wall, 'the series in globalState (see the memento at the top) makes a wall, and collect() carries it');
+  assert.equal(d.wall.win, 'weekly', 'the week is the nearer of the two: the session has no series stored');
+  assert.ok(/^wall ~1d\d*h?$/.test(d.wall.near), d.wall.near);
+  assert.equal(d.wall.pace, 'at this pace', 'the last row is a minute old, so the pace is the current one');
+  assert.ok(d.wall.hours > 24, 'and at 47 hours out it stays off the status bar');
+  // the panel is handed the finished sentence and nothing it could work the figure out from
+  assert.equal(typeof d.wall.near, 'string');
+  assert.equal(d.wall.bar, 'wk ' + d.wall.near, 'the bar form of the same figure, named');
+});
+
+test('a fresh reading extends the series, and an unchanged one does not rewrite the store', () => {
+  // The second half is why take() reports whether it WROTE rather than whether it read: the answer
+  // arrives every ten seconds, a point takes about an hour to earn, and VS Code replaces this
+  // extension's whole globalState row (536KB here) on every update
+  const F = ext._test.forecast;
+  const before = F._internal.rows('seven_day').length;
+  const resets = Math.floor(Date.now() / 1000) + 3 * 86400;
+  const u = { seven_day: { used_percentage: 61, resets_at: resets } };
+  let writes = 0;
+  const seen = gs.update;
+  gs.update = (k, v) => { if (k === 'forecastV1') writes++; return seen(k, v); };
+  try {
+    F.observe(u, Date.now() + 1000);
+    assert.equal(F._internal.rows('seven_day').length, before, 'the same percentage adds no row');
+    assert.equal(writes, 0, 'and writes nothing at all');
+    F.observe({ seven_day: { used_percentage: 62, resets_at: resets } }, Date.now() + 2000);
+    assert.equal(F._internal.rows('seven_day').length, before + 1, 'a point earned is a row');
+    assert.equal(writes, 1, 'and that is what a write is for');
+    // a tenth of a point is rounded on the way in, so it cannot fill the series one poll at a time
+    F.observe({ seven_day: { used_percentage: 62.4, resets_at: resets } }, Date.now() + 3000);
+    assert.equal(F._internal.rows('seven_day').length, before + 1, '62.4 is 62, which is not a new point');
+    assert.equal(writes, 1);
+  } finally { gs.update = seen; }
 });
 
 test('a window that restores a reading pushes the age it was READ at, not the age of the push', () => {

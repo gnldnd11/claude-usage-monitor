@@ -721,12 +721,18 @@ test('a theme may declare its own retirement, and only as a boolean', () => {
   }
   // THE DECISION ITSELF, which is the owner's and not this file's: five came off the price list on
   // 2026-11-26 and `mine` joined them on 2026-11-28 (unfinished rather than withdrawn, and its own
-  // meta says which). None of the six is to drift back on because somebody deleted a line. A TEST
+  // meta says which). None of them is to drift back on because somebody deleted a line. A TEST
   // may know a theme's name; the five shared files may not, which is what the check further up
   // asserts.
+  // `space` LEFT THIS LIST ON 2026-12-05, and it left it the only way the list may be edited: the
+  // owner looked at the theme and said to sell it. It had been withdrawn for want of a drawing,
+  // and the drawing arrived (docs/panel-themes/live/space.html, the sky that sheet calls B), so
+  // the reason the line was written is gone rather than overlooked. Deleting a name here is
+  // half the change: the other half is `retired` leaving themes/space/meta.js, and the loop above
+  // fails if only one of the two happens.
   // A theme whose directory has gone is skipped rather than failed: a theme that is not there
   // cannot be sold either, and removing the directory is the separate decision (themes/README.md 7)
-  for (const id of ['space', 'market', 'matrix', 'ocean', 'cyberpunk', 'mine']) {
+  for (const id of ['market', 'matrix', 'ocean', 'cyberpunk', 'mine']) {
     const t = themes.themeOf(id);
     if (t) assert.equal(t.retired, true, id + ' is on the price list again');
   }

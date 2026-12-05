@@ -651,7 +651,7 @@ function shopPush(owned, pref) {
   });
   return shop.push(rec, pref || {});
 }
-function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow }) {
+function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow, wall }) {
   const now = Date.now(), sec = Math.floor(now / 1000);
   const agents = [
     { name: 'code-reviewer', model: 'opus', description: 'Reviews a change.' },
@@ -690,6 +690,18 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
       instances: [{ key: 'toolu_a', agent: 'test-runner', state: 'active', since: now - 42000, desc: 'Run the suite.' }],
       stats: {}, scope: { all: false, calls: 6, matched: 6, verdict: 'matched' }
     },
+    // THE FORECAST LINE UNDER THE WEEKLY BAR (forecast.js). Off by default, because the ordinary
+    // panel has no wall to announce and the line is not drawn at all when there is none. It is an
+    // invention flag for the same reason --pct is: the hours in it are typed by whoever ran the
+    // command, and the seat it sits in is 70px wide at a 250px sidebar, which is the only reason
+    // this flag exists -- the sentence had to be measured in the box rather than counted in a
+    // comment. `--wall` takes the hours, so `--wall 69` draws the figure a real series produced
+    wall: wall == null ? null : (() => {
+      const h = Number(wall);
+      const near = 'wall ' + (h < 1 ? '<1h' : h < 24 ? '~' + h + 'h'
+        : '~' + Math.floor(h / 24) + 'd' + (h % 24 ? (h % 24) + 'h' : ''));
+      return { win: 'weekly', hours: h, frozen: false, near, pace: 'at this pace', text: near + ' at this pace' };
+    })(),
     nicknames: {}, roles: {}, appearance: {}, hidden: {}, favGames: [],
     // WHAT THE SHOP HAS SOLD AND WHICH CRAB IS IN WHICH SCENE. A push carries this whether the
     // shop has ever been opened or not (extension.js), and every drawing but one is chosen by it.
@@ -1307,7 +1319,7 @@ function flags(argv) {
 // the run fell through to its default (every listing shot, into media/) and overwrote the six
 // PNGs the marketplace README serves off raw.githubusercontent. A subtree push would have shipped
 // them. The default run is the destructive one, so it may not be what a typo lands on.
-export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme', 'hide', 'state-db', 'folder']);
+export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out', 'purse', 'probe', 'pct', 'click', 'worn', 'panel-theme', 'hide', 'state-db', 'folder', 'wall']);
 
 // EVERY FLAG THAT PUTS A FIGURE ON THE SCREEN THAT NOBODY READ OFF THIS MACHINE. A live shot is a
 // reading, and a reading with a thumb on it is an invention wearing a reading's name: `--pct 95`
@@ -1317,7 +1329,7 @@ export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out',
 // `--purse` is in the list because the credit balance is one of the readings; `--state-db` is NOT,
 // because it says which editor's storage to read and invents nothing.
 export const INVENTION_FLAGS = ['pct', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'worn',
-  'hide', 'purse', 'snow', 'plain', 'panel-theme'];
+  'hide', 'purse', 'snow', 'plain', 'panel-theme', 'wall'];
 export function inventionsAskedFor(f) {
   return INVENTION_FLAGS.filter((k) => f[k] != null && f[k] !== false);
 }
@@ -1367,6 +1379,7 @@ const USAGE = [
   '                   answers with the type sizes rendered under one root, "ink:<img sel>" with',
   '                   the painted size of a contained image rather than the size of its box',
   '  --no-session     push five_hour: null, the account with no five-hour limit',
+  '  --wall <hours>   draw the forecast line under the weekly bar, that many hours out',
   '  --stale          push a usage reading 18 minutes old, which shows the freshness row',
   '  --quiet          push the last reply as ten minutes old, which is the mascot\'s quiet drawing',
   '  --bought         the floating crab has been bought and is in the scene it is sold for',
@@ -1520,7 +1533,7 @@ async function main() {
       // --snow: DECEMBER FORCED ON. The host only ever sends the weather in December, so eleven
       // months of the year the falling snow is unreachable here and cannot be shot at all.
       const hide = String(f.hide || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
+      const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow, wall: f.wall != null ? Number(f.wall) : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
       messages = [{ type: 'data', data: usageData(want) }];
       note = (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
         + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
@@ -1528,6 +1541,7 @@ async function main() {
         + (want.bought ? ', the floating crab bought and worn' : '')
         + (hide.length ? ', hidden: ' + hide.join('+') : '')
         + (want.snow ? ', December, snow falling' : '')
+        + (want.wall != null ? ', the forecast line at ' + want.wall + 'h' : '')
         + ' (invented readings)';
     } else if (shot.market) {
       const m = playMarket(Object.assign({ purse }, shot.market));
