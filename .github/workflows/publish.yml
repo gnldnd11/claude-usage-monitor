@@ -36,8 +36,10 @@ jobs:
       contents: read
       id-token: write          # the OIDC token the Marketplace exchange needs. Nothing else writes
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # v7 rather than v4: the runners force v4 onto a newer Node and warn that they are doing it,
+      # and a deprecation that is already being worked around is one release from being an error
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22    # @vscode/vsce asks for 22 or newer
       # The version about to go out, in the log, so a run can be read later without guessing which
