@@ -30,6 +30,11 @@ CLAUDE.md
 # added to the repo is published unless a line here says otherwise (verify with: vsce ls).
 tools/**
 
+# The workflow that publishes this package. It is about shipping the extension and is no use to
+# somebody who installed it, same as tools/ above. Named with the directory rather than the file,
+# so a second workflow added later does not have to remember this line.
+.github/**
+
 # ...AND NEVER A SECRET. 1.44.0 shipped a .env holding an Open VSX token to the
 # marketplace because nothing here excluded it: vsce packages what it is not told to
 # skip, and this file had no rule for env at all. ovsx refused the same package and

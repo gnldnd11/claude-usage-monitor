@@ -90,10 +90,46 @@ Railway 가 모노레포 서브디렉터리의 Dockerfile 을 못 잡아서 떼�
 ```
 0. 미러의 이슈를 읽는다  gh issue list --repo gnldnd11/claude-usage-monitor --state open
 1. subtree push          (공개 미러 레포로 먼저)
-2. vsce publish          (패키징은 맨 뒤)
+2. 워크플로를 돌린다      gh workflow run publish.yml --repo gnldnd11/claude-usage-monitor
+3. 결과를 본다           gh run watch --repo gnldnd11/claude-usage-monitor
 ```
 
-**순서를 바꾸면 사고다.** 그리고 `--packagePath`를 쓰지 않는다.
+**순서를 바꾸면 사고다.** 2번이 1번에 기대고 있어서다. 워크플로는 **미러의 main 을 체크아웃해서**
+발행한다. subtree push 를 먼저 안 하면 **직전 판이 한 번 더 나간다.**
+
+### 로컬 `vsce publish` 는 더 이상 안 된다 (2026-12-06)
+
+마켓 발행 토큰은 **「All accessible organizations」 범위의 PAT** 여야 하는데, Azure DevOps 가
+그 종류를 **2026-12-01 에 폐지**했다. 1.50.1 은 아침에 그 토큰으로 나갔고 1.51.0 은 오후에
+거부됐다. **만료가 아니라 종류가 없어진 것이라 새 PAT 를 만들어도 안 된다.**
+
+그래서 발행이 GitHub Actions 의 **Trusted Publishing** 으로 옮겼다. 깃허브가 수명 짧은 OIDC
+토큰을 마켓에 건네므로 **저장할 비밀이 없다.** 이 저장소에도, 누구 노트북에도 없다.
+
+```
+워크플로   projects/claude-usage-monitor/.github/workflows/publish.yml
+미러에서   .github/workflows/publish.yml          (subtree 가 루트로 보낸다)
+정책       marketplace.visualstudio.com/manage -> saegim -> Trusted Publishing
+```
+
+**정책이 파일 이름을 묶는다.** 저장소 소유자·저장소명·**워크플로 파일명**이 정책과 정확히
+같아야 교환이 된다. `publish.yml` 을 옮기거나 이름을 바꾸면 **정책을 먼저 고쳐야** 한다.
+
+**방아쇠가 push 가 아니라 버튼인 이유.** 미러의 main 은 릴리스가 아닐 때도 움직인다.
+push 에 걸면 동기화가 곧 발행이 된다. 발행은 사람이 하는 일로 남긴다.
+
+**막히면 손으로 올린다.** `npx vsce package --out <경로>` 로 만든 `.vsix` 를
+`marketplace.visualstudio.com/manage/publishers/saegim` 에서 Update 로 올리면 토큰이 필요 없다.
+**관리 페이지의 `Installs` 칸이 업로드 직후 0 으로 보이는 일이 있는데 숫자가 사라진 것이 아니다.**
+공개 집계로 확인한다(아래). 2026-12-06 에 0 을 보고 놀랐고 실제값은 731 이었다.
+
+```
+curl -s -X POST https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery \
+  -H 'Content-Type: application/json' -H 'Accept: application/json;api-version=3.0-preview.1' \
+  --data '{"filters":[{"criteria":[{"filterType":7,"value":"saegim.claude-usage-crab"}],"pageSize":1,"pageNumber":1}],"flags":914}'
+```
+
+그리고 `--packagePath`를 쓰지 않는다.
 
 **0번이 왜 절차인가.** 이 절차에 「보낸다」만 있고 「돌아온 것을 읽는다」가 없었다.
 그래서 2026-11-13 까지 이슈 둘을 아무도 몰랐다. 하나는 09-26 에 올라와 7주를 방치했다.

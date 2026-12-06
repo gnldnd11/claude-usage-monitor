@@ -1,0 +1,50 @@
+# PUBLISH TO THE VS CODE MARKETPLACE WITHOUT A TOKEN.
+#
+# WHY THIS FILE EXISTS. Publishing was `vsce publish` from a laptop against a Personal Access Token
+# until 2026-12-06, when that stopped working mid-release: Marketplace publishing needs a PAT scoped
+# to "All accessible organizations", and Azure DevOps retired that kind of token on 2026-12-01.
+# 1.50.1 went out on the old token in the morning and 1.51.0 was refused in the afternoon. There is
+# no new PAT to make, so the credential is gone rather than expired, and Trusted Publishing is the
+# replacement Microsoft points at: GitHub hands the Marketplace a short-lived OIDC token, and no
+# secret is stored anywhere, in this repository or on anybody's machine.
+#
+# IT IS BOUND TO THIS FILE'S NAME. The policy on the publisher page names the repository owner, the
+# repository and THIS FILENAME, and the exchange only works for a run of this workflow. So renaming
+# or moving this file breaks publishing until the policy is edited to match. If it has to move, edit
+# the policy first: https://marketplace.visualstudio.com/manage -> saegim -> Trusted Publishing.
+#
+# THE TRIGGER IS A BUTTON AND NOT A PUSH, deliberately. This repository is the public mirror of a
+# monorepo subtree, so main moves whenever the extension is synced, and most of those syncs are not
+# releases. Publishing stays an act somebody performs: `gh workflow run publish.yml --repo
+# gnldnd11/claude-usage-monitor`, or the Run workflow button. The Marketplace refuses a version it
+# already has, so a second run on an unchanged main fails loudly rather than shipping twice.
+#
+# NO `npm ci`, AND THAT IS NOT AN OVERSIGHT. The extension has zero dependencies and no build step
+# (see CLAUDE.md), so there is no lockfile for `npm ci` to install from and nothing to compile. What
+# stands in that slot is the suite, which needs no dependencies either and is the one thing worth
+# doing before a publish: it is the same `npm test` that runs locally, 18 suites plus 65 webview
+# modes. A publish gate that cannot fail is not a gate.
+name: Publish
+
+on:
+  workflow_dispatch:
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write          # the OIDC token the Marketplace exchange needs. Nothing else writes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22    # @vscode/vsce asks for 22 or newer
+      # The version about to go out, in the log, so a run can be read later without guessing which
+      # commit it was. `vsce publish` takes it from package.json and refuses a duplicate
+      - name: Version
+        run: node -p "'publishing ' + require('./package.json').name + ' ' + require('./package.json').version"
+      - name: Test
+        run: npm test
+      - name: Publish
+        run: npx @vscode/vsce publish --oidc
