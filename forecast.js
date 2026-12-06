@@ -114,7 +114,8 @@
 // limit that is nearly gone, and it needs no pace at all.
 //
 // IDLE_FACTOR = 2 is the only reader-facing use of "is the reader working", and it changes no
-// number: it picks between "at this pace" and "at your last pace". It is self-calibrating, because
+// number: it picks the TENSE of the second piece of the sentence, "4x too fast" against "was 4x
+// too fast" (see `wall`, where that piece is built). It is self-calibrating, because
 // no constant works on both windows: the measurement itself says how long a point takes
 // (the window divided by the gain in it), and twice that with no new point is not this pace any
 // more. Note what this does NOT do: it does not look at this PC's transcripts. The wall belongs to
@@ -328,6 +329,37 @@ function approx(ms) {
   return '~' + d + 'd' + (r ? r + 'h' : '');
 }
 
+// HOW MANY TIMES THE ALLOWED PACE THIS ONE IS, which is the two countdowns divided: how long the
+// window has left over how long the limit has left. Always more than 1 where it is called, so
+// there is no sign and no "under" branch (see the second piece, in `wall`).
+//
+// ROUNDED UP BELOW 2, AND THAT DIRECTION IS DELIBERATE THERE. A true 1.02 printed as "1.0x" reads
+// as "exactly on budget" while the wall is already standing, so near 1 the step is taken away from
+// the reader rather than towards them. The overstatement is at most 0.1, which is 10% at the low
+// end and shrinking from there, and the pace it is applied to is itself good to between 6% and 25%
+// (SPAN_PTS): it is inside the error it is made of, and it is on the side an alarm should be wrong
+// on.
+//
+// FROM 2 UP IT IS ORDINARY ROUNDING, SO THE GUARANTEE STOPS THERE. 2.4 prints "2x" and 11.4 prints
+// "11x", both of them UNDER the truth, and that is a deliberate trade rather than an oversight:
+// what the rounding up is for is the one reading that must not look safe, and 2.4 against 2 is not
+// that reading, because the action either produces is the same one. Rounding 2.4 up to 3 instead
+// would make the common case wrong by a third to protect a boundary nobody is standing on. Do not
+// read the paragraph above as "it never says less than the truth": it says that about 1.x only.
+//
+// ONE DECIMAL UNDER 2 AND A WHOLE NUMBER FROM THERE, because below 2 the tenth is the difference
+// between "ease off" and "halve it", and at 12x nobody is acting on the tenth while "11.6x" spends
+// three characters saying so. The test is made AFTER the rounding up, so 1.94 and 1.96 both print
+// "2x" rather than one of them printing "2.0x"
+function overBy(windowLeftMs, wallMs) {
+  // Null, not a number, for input `wall` cannot actually hand it: every caller has already checked
+  // both clocks are finite and that the wall lands before the reset. It is here so that the one
+  // thing this cannot do is help write a sentence with a hole in it
+  if (!(wallMs > 0) || !isFinite(windowLeftMs)) return null;
+  const f = Math.ceil((windowLeftMs / wallMs) * 10) / 10;
+  return f < 2 ? f.toFixed(1) : String(Math.round(f));
+}
+
 // THE NEARER WALL, or null. Null is the ordinary answer and the panel draws nothing for it.
 //
 // Four ways to get null, and each is a refusal rather than a gap:
@@ -343,7 +375,12 @@ function wall(usage, now) {
   for (const w of WINDOWS) {
     const o = usage[w.key];
     if (!o || o.used_percentage == null || !o.resets_at) continue;
-    const pct = Number(o.used_percentage), resetMs = Number(o.resets_at) * 1000;
+    // ROUNDED THE SAME WAY observe() ROUNDS, and for a second reason besides matching the series
+    // it is divided against: an integer percentage leaves at least one whole point between a
+    // reader and a full limit, which is what bounds the ratio at three digits (see the seat, under
+    // `wall`). A tenth-of-a-point source would put the bound at four and overflow the narrowest
+    // seat, and it would do it on the day the endpoint changed rather than on a day anybody looked
+    const pct = Math.round(Number(o.used_percentage)), resetMs = Number(o.resets_at) * 1000;
     if (!isFinite(pct) || !isFinite(resetMs)) continue;
     const left = 100 - pct;
     if (!(left > 0)) continue;
@@ -356,35 +393,121 @@ function wall(usage, now) {
     // always in the future and that reset is in the past, so it fails here and needs no guard of
     // its own. Written `>=` rather than `>` because a wall landing on the reset is the reset
     if (at >= resetMs) continue;
-    if (!best || at < best.at) best = { at, ms, win: w.name, tag: w.tag, bar: w.bar, measured };
+    // `reset` travels with the winner because the second piece of the sentence divides by it, and
+    // the nearer wall's window is not necessarily the one the panel's bar is about
+    if (!best || at < best.at) best = { at, ms, win: w.name, tag: w.tag, bar: w.bar, measured, reset: resetMs };
   }
   if (!best) return null;
-  // "at this pace" is a claim about now, and it may only be made while the limit is still moving at
-  // the pace that was measured. Twice the measured time-per-point without a point is not that
+  // The present tense is a claim about now, and it may only be made while the limit is still moving
+  // at the pace that was measured. Twice the measured time-per-point without a point is not that
   const perPoint = best.measured.span / best.measured.gain;
   const frozen = (t - best.measured.since) > IDLE_FACTOR * perPoint;
   // THE SENTENCE COMES IN TWO PIECES, AND THAT IS A MEASUREMENT, not a preference. Its seat is the
-  // line under the weekly bar, and that line is 70px wide at a 250px sidebar (measured with
-  // `node tools/shoot-panels.mjs --only usage --width 250 --wall 69 --probe '#w_sub'`), which is
-  // about twelve characters. Written as one string it wraps where the box runs out and leaves "at"
-  // alone at the end of the first line. So the figure and the condition are separate and the panel
-  // puts each on its own line (webview.js, paintWeeklySub), the same thing the burn-rate banner's
-  // own second line does. Neither piece is longer than the seat.
+  // line under the weekly bar, and these are that line's widths (`#w_sub`), taken in the product's
+  // own responsive layout:
   //
-  // THE CONDITION IS NOT OPTIONAL. Without it the line is a prediction, and this is not one: it is
-  // what happens IF the limit keeps filling the way it has been. A bare "wall ~3h" would be the
-  // thing this whole file is written to avoid.
+  //     sidebar 351   171px      no responsive class, so the ring sits BESIDE the bar
+  //     sidebar 339   159px      wrapcols
+  //     sidebar 250   172px      wrapcols
+  //     sidebar 232   154px      wrapcols
+  //     sidebar 180   102px      narrow + wrapcols
+  //     sidebar 170    92px      narrow + wrapcols        <- the width this repo stress-tests at
+  //     sidebar 160    82px      narrow + wrapcols
+  //
+  // IT IS NOT MONOTONE AND THAT IS NOT AN ERROR. `wrapcols` only turns on `flex-wrap`; what wraps
+  // is decided by the content. Below 340 the ring drops under the bar and the bar gets the whole
+  // width, so 250 is WIDER here than 339 is. Both ends of that fold have to fit.
+  //
+  // WHAT HAS TO FIT IS THE LONGEST PIECE, AND IT IS THE SECOND ONE: "was 697x too fast", which
+  // takes 78px (it fits at 80 and wraps at 76). 697 is not a figure of speech, it is the ceiling:
+  // the gain inside a span cannot exceed the whole limit, so the fastest believable pace is 100
+  // points over one SPAN_FRACTION, and the slowest wall is one point away at that pace, which puts
+  // the ratio under 1000 on both windows (168h/0.24h on the week, 5h/0.0072h on the session). Three
+  // digits, never four, which is why `pct` is rounded below. The figure is the shorter piece either
+  // way: "wall ~6d23h" and "5h wall ~4h" are the longest it has.
+  //
+  // So 92px holds the worst line this file can produce with 14px to spare, and the repo's own
+  // narrow-stress width is the one that matters rather than any floor named here: 250 is what
+  // docs/game-panels.md promises not to break, and 170 is what styles.js and the shot tool already
+  // stress. Below about 158 the second piece wraps to two rows, which is the right way for this to
+  // fail: it stays readable, where an ellipsis would render "was 697x too f...".
+  //
+  // HOW THAT WAS MEASURED, because the obvious way is wrong and said 70px here until 1.51.0.
+  // `tools/shoot-panels.mjs --width` answers `document.body.clientWidth`, and applyResponsive()
+  // stopped reading it in 1.32.0 and reads `window.innerWidth` instead (webview.js, respWidth), so
+  // every narrow capture laid itself out as the ~500px Chrome window it really was: the 70px was
+  // real, but it was a 351px-and-up layout squeezed into a 250px box, not the 250px layout. The
+  // harness answers both reads as of 1.51.0, and it will draw the worst line on demand, so
+  // `--wall 1,697,frozen --width 170 --probe '#w_sub,.wq'` reproduces the row that decides.
+  //
+  // ---------------------------------------------------------------------------------------------
+  // THE SECOND PIECE IS THE ONE THAT CAN BE ACTED ON
+  // ---------------------------------------------------------------------------------------------
+  // The figure alone does not say what to do, and two accounts that read the same cannot be told
+  // apart by it: "wall ~18h" with three days of window left is a quarter of the pace this reader
+  // can afford, and "wall ~60h" with the same three days is a tenth off. The number that separates
+  // them is the one the reader cannot see, because the WALL TOOK THE RESET COUNTDOWN'S SEAT to be
+  // printed at all.
+  //
+  //     allowed = (100 - pct) / (reset - now)       the pace that just reaches the reset
+  //     factor  = measured rate / allowed           = (reset - now) / ms, which is the two
+  //                                                   countdowns divided, nothing new read
+  //
+  // SO THE SECOND PIECE IS THAT RATIO AND NOT A RESTATED CONDITION. "4x too fast" carries the
+  // condition the old "at this pace" spelled out, because a pace can only be too fast for something
+  // and the only thing in the seat is the window; and unlike the countdown it would have to share
+  // the seat with, it is the division already done. Note the factor cannot be <= 1 here: a wall
+  // exists exactly when the rate exceeds what the window allows (left/rate < reset-now rearranges
+  // to rate > left/(reset-now)), so this is not a reading that sometimes reports "you are fine".
+  // That it is one sentence and not two is the same refusal as the header's last section.
+  //
+  // THE TENSE CARRIES THE FREEZE. "was 4x too fast" is the old "at your last pace": the comparison
+  // is the measured one either way, and what IDLE_FACTOR decides is only whether the claim is being
+  // made about now. A present tense on a reader who stopped an hour ago is the one plainly false
+  // thing this file could say.
+  //
+  // AND THIS PIECE IS A FUNCTION OF THE PRESENT MOMENT, WHICH THE FIRST ONE IS NOT. That reads like
+  // a contradiction of the pace section above and is not one: the FIGURE may not move while the
+  // reader rests, because nothing was spent, and the RATIO must, because what the window can still
+  // afford grows as the window drains unspent. Resting an idle evening walks it down 1.8x, 1.6x,
+  // 1.5x, 1.3x and out, at 0.1 per ms/10 of elapsed time, which is 2.8 hours apiece on a 28-hour
+  // wall: monotone, slow, and in the direction the reader earned. The two pieces then say, together,
+  // "you have spent nothing, and the pace you stopped at is becoming affordable".
+  //
+  // IT CANNOT PRINT "1.0x", which is what the rounding up is for (overBy): the ratio reaches 1 only
+  // where the wall lands exactly on the reset, and one tick later there is no wall and no line at
+  // all, so the last thing the line ever says is "1.1x too fast" and then it is gone.
+  //
+  // AND ON ITS OWN IT CAN ONLY FALL, which is the part that keeps this from being the wobble the
+  // pace section refuses. For the ratio to WORSEN, `pct` has to rise; and a rise re-measures the
+  // pace, so the figure moves in the same reading. There is no state where the figure sits still
+  // and the ratio quietly gets worse: between two readings this is monotone down, and a reader who
+  // walks away and comes back finds the sentence either gentler or gone.
+  //
+  // "x" IS U+00D7 AND IT IS NOT A NEW WORDING. The panel already counts in multiples with that
+  // character: the burn-rate banner says "2.5x avg" (webview.js) and a parallel run is badged "x3".
+  const over = overBy(best.reset - t, best.ms);
+  // NO RATIO, NO SENTENCE. The call above cannot fail from here (overBy says why), and the branch
+  // is a `return null` rather than a second wording for the reason the last section of the header
+  // gives: refusing is this file's ordinary answer and the panel already draws nothing for it,
+  // while a spare wording is a line nobody has read since the day it was written. The wording
+  // 1.50.0 shipped did sit here for exactly one review, and a copy of it had already bred into the
+  // shot tool by the time that review ran
+  if (!over) return null;
   const figure = 'wall ' + approx(best.ms);
-  const pace = frozen ? 'at your last pace' : 'at this pace';
+  const pace = (frozen ? 'was ' : '') + over + '× too fast';
   const bar = best.bar + figure;
   return {
     win: best.win,
     hours: Math.round(best.ms / HOUR),
     frozen,
     near: best.tag + figure,    // the figure for the PANEL, under the bar that already says Weekly
-    pace,                       // the condition. The panel's second line
+    pace,                       // the ratio. The panel's second line
     bar,                        // the figure for the STATUS BAR, which names its window either way
-    text: bar + ' ' + pace      // the two joined, for the status bar's tooltip
+    // The two joined, for the status bar's TOOLTIP and not for the bar itself: that line is shared
+    // with every other extension's and joins its own segments with " · ", so a bare multiple
+    // dropped in there reads as a multiple of whichever percentage lands beside it
+    text: bar + ' · ' + pace
   };
 }
 
@@ -392,7 +515,7 @@ module.exports = {
   init, observe, wall,
   // exposed for tests
   _internal: {
-    SPAN_FRACTION, SPAN_PTS, IDLE_FACTOR, MAX_ROWS, WINDOWS, spanOf, approx, take, sane,
+    SPAN_FRACTION, SPAN_PTS, IDLE_FACTOR, MAX_ROWS, WINDOWS, spanOf, approx, overBy, take, sane,
     paceOf: (key, resetMs) => {
       const w = WINDOWS.filter((x) => x.key === key)[0];
       return w ? paceOf(w, resetMs) : null;

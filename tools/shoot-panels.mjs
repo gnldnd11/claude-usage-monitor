@@ -57,6 +57,9 @@ const require = createRequire(path.join(ROOT, 'package.json'));
 // here for the list of what a live shot needs; the reading itself is taken in a child process, for
 // the reason written at the call site
 const live = require(path.join(HERE, 'live-readings.cjs'));
+// The forecast line's own formatters, so the invented wall below is drawn with the PRODUCT's
+// strings rather than a copy of them here (usageData, `wall`)
+const forecast = require(path.join(ROOT, 'forecast.js'))._internal;
 
 // ---------------------------------------------------------------------------------------------
 // the house style of the existing media/*.png, MEASURED off them rather than chosen here.
@@ -693,14 +696,37 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     // THE FORECAST LINE UNDER THE WEEKLY BAR (forecast.js). Off by default, because the ordinary
     // panel has no wall to announce and the line is not drawn at all when there is none. It is an
     // invention flag for the same reason --pct is: the hours in it are typed by whoever ran the
-    // command, and the seat it sits in is 70px wide at a 250px sidebar, which is the only reason
-    // this flag exists -- the sentence had to be measured in the box rather than counted in a
-    // comment. `--wall` takes the hours, so `--wall 69` draws the figure a real series produced
+    // command, and the only reason the flag exists is that the sentence had to be measured in its
+    // box rather than counted in a comment. `--wall 69` draws the figure a real series produced.
+    //
+    // ONLY THE HOURS ARE TYPED. The ratio on the second row is divided out of the weekly reset
+    // THIS SAME FIXTURE carries (three days, `sd` above), and both rows are formatted by the
+    // product's own functions. The two strings used to be spelled out again here, which is how
+    // this comment came to claim a seat width that the product had not had since 1.32.0
     wall: wall == null ? null : (() => {
-      const h = Number(wall);
-      const near = 'wall ' + (h < 1 ? '<1h' : h < 24 ? '~' + h + 'h'
-        : '~' + Math.floor(h / 24) + 'd' + (h % 24 ? (h % 24) + 'h' : ''));
-      return { win: 'weekly', hours: h, frozen: false, near, pace: 'at this pace', text: near + ' at this pace' };
+      // `--wall <hours>[,<hours of window left>][,frozen]`. The window defaults to this fixture's
+      // own three days. The other two exist because the WORST case is what the seat has to be
+      // measured against and it was not reachable: the ratio runs to three digits (a point left at
+      // the slowest believable pace is a wall six hours out inside a week), and the frozen form
+      // carries "was " in front of it, so `--wall 1,697,frozen` is the longest line this can draw
+      const parts = String(wall).split(',');
+      const h = Number(parts[0]);
+      const leftH = parts[1] ? Number(parts[1]) : 3 * 24;
+      const frozen = parts.indexOf('frozen') >= 0;
+      const ms = h * 3600 * 1000;
+      const over = forecast.overBy(leftH * 3600 * 1000, ms);
+      // AND IT MAY NOT DRAW WHAT THE PRODUCT REFUSES. A wall at or past the reset is not a wall
+      // (forecast.js: `at >= resetMs` and there is no sentence at all), so a ratio of 1 or less is
+      // a picture of a state that cannot occur. This also catches `--wall abc`, which used to draw
+      // "wall ~NaNd" rather than say anything
+      if (!over || !(Number(over) > 1)) {
+        throw new Error('--wall ' + wall + ': ' + h + 'h out with ' + leftH + 'h of window left is not a wall, '
+          + 'because the window reopens first and the product draws no line. Try --wall ' + (Number(h) || 1) + ','
+          + Math.ceil((Number(h) || 1) * 2));
+      }
+      const near = 'wall ' + forecast.approx(ms);
+      const pace = (frozen ? 'was ' : '') + over + '× too fast';
+      return { win: 'weekly', hours: h, frozen, near, pace, bar: 'wk ' + near, text: 'wk ' + near + ' · ' + pace };
     })(),
     nicknames: {}, roles: {}, appearance: {}, hidden: {}, favGames: [],
     // WHAT THE SHOP HAS SOLD AND WHICH CRAB IS IN WHICH SCENE. A push carries this whether the
@@ -985,13 +1011,26 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
   });
   // THE SIDEBAR'S WIDTH, as the page asks for it.
   // #shot-vp below is ${width}px wide, but body is as wide as the window, and this platform will
-  // not make a Chrome window narrower than about 500px. webview.js picks its responsive layout off
-  // document.body.clientWidth, so without this a 170px capture renders the 500px layout inside a
-  // 170px box: every heading squeezed, and body.narrow (which is what decides what gets dropped at
-  // that width) never set. Rather than set those classes here, which would be this file guessing at
-  // the product's rule, the ONE number the rule reads is answered with the width being pretended.
-  // Only body is affected; every other element still measures itself.
+  // not make a Chrome window narrower than about 500px. So without this a 170px capture renders the
+  // 500px layout inside a 170px box: every heading squeezed, and body.narrow (which is what decides
+  // what gets dropped at that width) never set. Rather than set those classes here, which would be
+  // this file guessing at the product's rule, the numbers the rule READS are answered with the width
+  // being pretended.
+  //
+  // THERE ARE TWO OF THEM AND THERE USED TO BE ONE. applyResponsive() read
+  // document.body.clientWidth until 1.32.0 and reads window.innerWidth from then on (webview.js,
+  // respWidth), so for nineteen releases this patched a number nobody was asking and every --width
+  // below 340 silently measured the wide layout. Both are answered now, and the pair is the whole
+  // fix: the classes the product then sets are its own, not this file's.
+  //
+  // IT DOES NOT MOVE THE PUBLISHED PICTURES, which is why it could be fixed in passing. Every shot
+  // in media/ is taken at the house width of 351, and 351 and the ~500 the window really is sit on
+  // the same side of both thresholds (340 and 232) and both saturate --cr-scale at 1
+  // (webview.js, applyResponsive: colW/52 > 1 either way). Checked at 180/200/232/250/339/351.
   var VPW = ${width};
+  try {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, get: function () { return VPW; } });
+  } catch (e) { /* a sealed window means the old behaviour, not a failed capture */ }
   (function () {
     var native = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
     Object.defineProperty(Element.prototype, 'clientWidth', {
@@ -1379,7 +1418,10 @@ const USAGE = [
   '                   answers with the type sizes rendered under one root, "ink:<img sel>" with',
   '                   the painted size of a contained image rather than the size of its box',
   '  --no-session     push five_hour: null, the account with no five-hour limit',
-  '  --wall <hours>   draw the forecast line under the weekly bar, that many hours out',
+  '  --wall <h[,left][,frozen]>  draw the forecast line under the weekly bar: a wall that many',
+  '                   hours out, read against a window with `left` hours still to run (default 72,',
+  '                   this fixture\'s own weekly reset). "frozen" puts it in the past tense. Refused',
+  '                   where the window would reopen first, which the product draws no line for',
   '  --stale          push a usage reading 18 minutes old, which shows the freshness row',
   '  --quiet          push the last reply as ten minutes old, which is the mascot\'s quiet drawing',
   '  --bought         the floating crab has been bought and is in the scene it is sold for',
@@ -1533,7 +1575,7 @@ async function main() {
       // --snow: DECEMBER FORCED ON. The host only ever sends the weather in December, so eleven
       // months of the year the falling snow is unreachable here and cannot be shot at all.
       const hide = String(f.hide || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow, wall: f.wall != null ? Number(f.wall) : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
+      const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow, wall: f.wall != null ? f.wall : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
       messages = [{ type: 'data', data: usageData(want) }];
       note = (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
         + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
@@ -1541,7 +1583,7 @@ async function main() {
         + (want.bought ? ', the floating crab bought and worn' : '')
         + (hide.length ? ', hidden: ' + hide.join('+') : '')
         + (want.snow ? ', December, snow falling' : '')
-        + (want.wall != null ? ', the forecast line at ' + want.wall + 'h' : '')
+        + (want.wall != null ? ', the forecast line at ' + String(want.wall).split(',')[0] + 'h' : '')
         + ' (invented readings)';
     } else if (shot.market) {
       const m = playMarket(Object.assign({ purse }, shot.market));

@@ -1005,11 +1005,20 @@ test('the wall reaches the status bar only inside a day, and never without one',
   // approx() calls a day a day. The boundary was being checked against a sentence that does not
   // exist, so the one assertion the gate needed was the one that could not fail
   const F = ext._test.forecast._internal;
-  const W = (hours, win) => {
+  // `leftH` is how much of the window is still to run, which is the only other thing the sentence
+  // needs: the second row is those two clocks divided (forecast.js, overBy). 72 is this fixture's
+  // own weekly reset, so the default is the fixture rather than a number chosen here
+  const W = (hours, win, leftH) => {
     const w = F.WINDOWS.filter((x) => x.name === (win || 'weekly'))[0];
     const figure = 'wall ' + F.approx(hours * 3600 * 1000);
     const bar = w.bar + figure;
-    return { win: w.name, hours, frozen: false, near: w.tag + figure, pace: 'at this pace', bar, text: bar + ' at this pace' };
+    const over = F.overBy((leftH || 72) * 3600 * 1000, hours * 3600 * 1000);
+    // the fixture borrows the product's formatter, so it has to refuse what the product refuses:
+    // without this an hour-count the window reopens before would build "null× too fast" and the
+    // assertions below would be checking a sentence that cannot be drawn
+    assert.ok(over, 'fixture: ' + hours + 'h out needs a window with more than that left');
+    const pace = over + '× too fast';
+    return { win: w.name, hours, frozen: false, near: w.tag + figure, pace, bar, text: bar + ' · ' + pace };
   };
   try {
     config['statusBar.show'] = 'session+weekly';
@@ -1023,7 +1032,7 @@ test('the wall reaches the status bar only inside a day, and never without one',
     assert.equal(statusBar.text, 'wk 61%', 'an hour past a day is outside it');
     ext._test.renderStatusBar(Object.assign({}, ULTRA, { wall: W(3) }));
     assert.equal(statusBar.text, 'wk 61% · wk wall ~3h');
-    assert.ok(/wk wall ~3h at this pace/.test(statusBar.tooltip), statusBar.tooltip);
+    assert.ok(/wk wall ~3h \u00b7 \d+\u00d7 too fast/.test(statusBar.tooltip), statusBar.tooltip);
     assert.ok(/Click to open the panel$/.test(statusBar.tooltip), 'and the standing line is still last');
     // THE SEGMENT NAMES ITS WINDOW, always. This line carries both limits and a dozen other
     // extensions' text, so a bare "wall ~3h" beside "5h 42%" reads as the session's when it is the
@@ -1033,11 +1042,11 @@ test('the wall reaches the status bar only inside a day, and never without one',
     const PRO = { fh: { used_percentage: 42, resets_at: soon + 3540 }, sd: ULTRA.sd, wall: W(3) };
     ext._test.renderStatusBar(PRO);
     assert.equal(statusBar.text, '5h 42% · wk wall ~3h', 'the week named, beside the session percentage');
-    assert.ok(/wk wall ~3h at this pace/.test(statusBar.tooltip), statusBar.tooltip);
+    assert.ok(/wk wall ~3h \u00b7 \d+\u00d7 too fast/.test(statusBar.tooltip), statusBar.tooltip);
     // THE SETTING IS ABOUT WHICH PERCENTAGE TO CARRY, and the wall is not a percentage. A reader
     // who asked for the week only still gets told the session's limit is about to close
     config['statusBar.show'] = 'weekly';
-    ext._test.renderStatusBar({ fh: { used_percentage: 92, resets_at: soon + 3600 }, sd: ULTRA.sd, wall: W(1, 'session') });
+    ext._test.renderStatusBar({ fh: { used_percentage: 92, resets_at: soon + 3600 }, sd: ULTRA.sd, wall: W(1, 'session', 4) });
     assert.equal(statusBar.text, 'wk 61% · 5h wall ~1h');
   } finally { delete config['statusBar.show']; }
 });
@@ -1054,7 +1063,9 @@ test('the stored pace series survives activate() and reaches the panel', () => {
   assert.ok(d.wall, 'the series in globalState (see the memento at the top) makes a wall, and collect() carries it');
   assert.equal(d.wall.win, 'weekly', 'the week is the nearer of the two: the session has no series stored');
   assert.ok(/^wall ~1d\d*h?$/.test(d.wall.near), d.wall.near);
-  assert.equal(d.wall.pace, 'at this pace', 'the last row is a minute old, so the pace is the current one');
+  // the last row is a minute old, so the claim is about now and the tense says so
+  assert.match(d.wall.pace, /^\d[\d.]*× too fast$/, d.wall.pace);
+  assert.ok(!/^was /.test(d.wall.pace), 'and not in the past tense: ' + d.wall.pace);
   assert.ok(d.wall.hours > 24, 'and at 47 hours out it stays off the status bar');
   // the panel is handed the finished sentence and nothing it could work the figure out from
   assert.equal(typeof d.wall.near, 'string');

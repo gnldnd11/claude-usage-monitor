@@ -2561,10 +2561,14 @@
   // said "you are fine" every second would have taught the reader to stop looking at this spot,
   // and then the one night it mattered they would not have looked.
   //
-  // THE WORDS ARE THE HOST'S, down to the hours and the "~". This panel does not know the pace,
-  // may not divide by it, and could not round it the same way the status bar does. What it does
-  // own is WHERE THE LINE BREAKS: the seat is about twelve characters wide at a 250px sidebar, so
-  // the figure and the condition get a row each (forecast.js says why, with the measurement).
+  // THE WORDS ARE THE HOST'S, down to the hours, the "~" and the ratio. This panel does not know
+  // the pace, may not divide by it, and could not round it the same way the status bar does. What
+  // it does own is WHERE THE LINE BREAKS: the seat runs from 172px at a 250px sidebar down to 92px
+  // at the 170px this repo stress-tests, and the longest piece the host can send is 78px, so the
+  // figure and the ratio get a row each (forecast.js has the table and how it was taken). The
+  // twelve characters this comment claimed until 1.51.0 came off a harness that was measuring a
+  // wide layout inside a narrow box, and this is the file that owns the break: nobody reaching for
+  // that number would have read any of the other three copies of it first.
   //
   // THIS IS THE ONLY WRITER OF #w_sub, and that is load-bearing rather than tidy. Three callers
   // reach it (the push, the one-second tick, and meter() on the push's way past), and the first

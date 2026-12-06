@@ -924,8 +924,12 @@ function wall(h) {
   const resets = () => Math.floor(pageNow() / 1000) + 2 * DAY + 4 * HOUR;
   // The host's own two pieces, verbatim: forecast.js writes these strings and the panel may not
   // write another. The figure in them is deliberately not derivable from anything else in the push
-  const W = (near, pace) => ({ win: 'weekly', hours: 69, frozen: /last/.test(pace), near, pace, text: near + ' ' + pace });
+  const W = (near, pace) => ({ win: 'weekly', hours: 69, frozen: /^was /.test(pace), near, pace, text: near + ' · ' + pace });
   const NEAR = 'wall ~2d21h';
+  // The host's wording verbatim as well: the ratio is the one thing on this line a reader can act
+  // on, and the tense in front of it is how a frozen pace says so (forecast.js, the second piece)
+  const PACE = '4× too fast';
+  const WAS = 'was 4× too fast';
   const push = (extra) => {
     toWebview({
       type: 'data',
@@ -954,14 +958,14 @@ function wall(h) {
   ok('and it carries no alarm class', !classed(), sub().getAttribute('class'));
   ok('and no second row under it', !wq(), sub().innerHTML);
   ok('the word the alarm uses is nowhere on the tab',
-    doc.getElementById('panelUsage').textContent.indexOf('at this pace') < 0);
+    doc.getElementById('panelUsage').textContent.indexOf('too fast') < 0);
 
   // ---------- 2. the wall takes the seat, in two rows ----------
-  push({ wall: W(NEAR, 'at this pace') });
+  push({ wall: W(NEAR, PACE) });
   ok('the figure is on the line, exactly as the host wrote it', figure() === NEAR, JSON.stringify(figure()));
   ok('and the condition is a row of its own, not the same row',
-    !!wq() && wq().textContent === 'at this pace', sub().innerHTML);
-  ok('which is what makes it a condition rather than a promise: the seat is 70px at a 250px sidebar',
+    !!wq() && wq().textContent === PACE, sub().innerHTML);
+  ok('which is what splits the sentence: the seat is 102px at the narrowest sidebar the panel has',
     !!wq() && /\bwq\b/.test(wq().getAttribute('class')), wq() && wq().getAttribute('class'));
   ok('and the line says it is the loud one', classed(), sub().getAttribute('class'));
   ok('the countdown is NOT also there: one seat, one answer',
@@ -977,7 +981,7 @@ function wall(h) {
   for (let i = 0; i < 90; i++) advance(1000);
   ok('a minute and a half of ticks later the figure is still the figure',
     figure() === NEAR, JSON.stringify(figure()));
-  ok('and the condition is still under it', !!wq() && wq().textContent === 'at this pace');
+  ok('and the condition is still under it', !!wq() && wq().textContent === PACE);
   ok('and still classed', classed());
   ok('and no span piled up behind it: one, not ninety',
     doc.querySelectorAll('#pm_weekly .wq').length === 1,
@@ -993,20 +997,20 @@ function wall(h) {
   // The line has a second writer though, and it runs FIRST: meter() puts the countdown in this seat
   // on every push (webview.js), so a painter that recognises "nothing changed" and returns has
   // already lost the sentence. The push after the first one is the one that has to be checked
-  push({ wall: W(NEAR, 'at this pace') });
+  push({ wall: W(NEAR, PACE) });
   ok('an identical second push leaves the figure standing, not the countdown',
     figure() === NEAR, JSON.stringify(sub().textContent));
   ok('and the condition is still a row of its own after it',
-    !!wq() && wq().textContent === 'at this pace', sub().innerHTML);
+    !!wq() && wq().textContent === PACE, sub().innerHTML);
   ok('and the class did not outlive the words it was describing', classed(), sub().getAttribute('class'));
 
   // ---------- 4. drawn as given, not worked out here ----------
-  push({ wall: Object.assign(W('5h wall ~2h', 'at this pace'), { win: 'session', hours: 2 }) });
+  push({ wall: Object.assign(W('5h wall ~2h', PACE), { win: 'session', hours: 2 }) });
   ok('a wall about the OTHER window is drawn in the same seat and names that window',
     figure() === '5h wall ~2h', figure());
-  push({ wall: W(NEAR, 'at your last pace') });
+  push({ wall: W(NEAR, WAS) });
   ok('a frozen pace says so, and the page does not rewrite it',
-    !!wq() && wq().textContent === 'at your last pace', sub().innerHTML);
+    !!wq() && wq().textContent === WAS, sub().innerHTML);
   ok('the figure in it matches nothing else on the push',
     NEAR.indexOf('61') < 0 && NEAR.indexOf('20') < 0);
 
@@ -1019,7 +1023,7 @@ function wall(h) {
   ok('and the tick keeps it that way',
     /^2d\d+h left$/.test(sub().textContent) && !classed() && !wq(), sub().textContent);
   // a push whose figure is empty is not a wall: an empty seat is not an announcement
-  push({ wall: { win: 'weekly', hours: 3, frozen: false, near: '', pace: 'at this pace', text: '' } });
+  push({ wall: { win: 'weekly', hours: 3, frozen: false, near: '', pace: PACE, text: '' } });
   ok('an empty figure is not drawn as one',
     /^2d\d+h left$/.test(sub().textContent) && !classed() && !wq(), sub().textContent);
 

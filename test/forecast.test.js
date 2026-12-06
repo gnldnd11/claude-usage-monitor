@@ -129,14 +129,31 @@ test('the wall is only spoken of when it lands before the window reopens', () =>
   assert.ok(w, 'a wall 28h out, inside a window with 48h still to run');
   assert.equal(w.win, 'weekly');
   assert.equal(w.near, 'wall ~1d4h', w.near);
-  assert.equal(w.pace, 'at this pace');
-  assert.ok(w.near.length <= 12, 'the seat is about twelve characters wide: ' + w.near.length);
+  // 48 hours of window left over a wall 28 hours out: the pace is 1.71 times what the week can
+  // still afford, rounded UP to a tenth so that nothing near 1 ever prints as "on budget"
+  assert.equal(w.pace, '1.8× too fast', w.pace);
+  // THE SEAT, MEASURED IN THE PRODUCT'S OWN NARROW LAYOUT: 92px at the 170px sidebar this repo
+  // stress-tests, where the longest form this file can produce takes 78px. That form is
+  // "was 697x too fast" and not this test's own sentence: the ratio runs to three digits, which
+  // is bounded by `pct` being a whole number (forecast.js, both the seat and the rounding in
+  // `wall`). The budget is per PIECE and not per sentence, which is why there are two of them
+  const LONGEST = 'was 697× too fast';
+  assert.equal(LONGEST.length, 17);
+  assert.ok(w.near.length <= LONGEST.length, 'the figure fits the narrowest seat: ' + w.near);
+  assert.ok(w.pace.length <= LONGEST.length, 'and so does the ratio: ' + w.pace);
+  // THE CEILING IS THE THING TO PIN, because the assertion above passes by coincidence otherwise:
+  // a four-digit ratio would be 18 characters and would overflow the seat the two lines above are
+  // checking against. Four digits needs less than a whole point left, which `wall` now rounds away
+  assert.equal(F.overBy(168 * HOUR, 0.24 * HOUR).length, 3, 'the fastest believable week: three digits');
+  assert.equal(F.overBy(5 * HOUR, 0.0072 * HOUR).length, 3, 'and the fastest believable session');
   // THE PANEL'S FIGURE AND THE STATUS BAR'S ARE NOT THE SAME STRING. The panel's line sits under
   // the bar that says Weekly, so naming the week there would be the second time; the status bar
   // has nothing above it and carries both windows, so there the week is named or the figure reads
   // as whichever percentage sits beside it. The tooltip is the bar's, so it is named too
   assert.equal(w.bar, 'wk wall ~1d4h', w.bar);
-  assert.equal(w.text, 'wk wall ~1d4h at this pace');
+  // The tooltip joins them with the separator the status bar already joins its own segments with,
+  // because a multiple with nothing between it and a percentage reads as that percentage's
+  assert.equal(w.text, 'wk wall ~1d4h · 1.8× too fast', w.text);
 
   // the same pace and the same percentage, but the window reopens in twelve hours
   fresh();
@@ -247,7 +264,7 @@ test('resting does not drain the pace towards zero', () => {
   const was = F.paceOf('seven_day', reset).rate;
   const atWork = forecast.wall(wk(c.pct, reset), c.t);
   assert.ok(atWork && !atWork.frozen, 'while it is still moving: this pace');
-  assert.match(atWork.text, /at this pace$/);
+  assert.match(atWork.text, /· 1\.8× too fast$/, atWork.text);
 
   // twelve hours of polling with nothing happening: 360 readings, not one of them a rise
   let rest = c.t;
@@ -257,7 +274,47 @@ test('resting does not drain the pace towards zero', () => {
   assert.ok(after, 'and the sentence is still there');
   assert.equal(after.hours, atWork.hours, 'with the same answer in it');
   assert.ok(after.frozen, 'but it no longer claims to be the current pace');
-  assert.match(after.text, /at your last pace$/);
+  assert.match(after.text, /· was /, after.text);
+  // THE RATIO MOVED AND THE FIGURE DID NOT, and both of those are right: nothing was spent, so the
+  // wall is still 28 hours out, while the window drained twelve hours closer to a reset that will
+  // arrive with the limit unspent, so the pace this reader stopped at is less excessive than it
+  // was. 36 hours of window over the same 28 hour wall is 1.29, which rounds up to 1.3
+  assert.equal(after.pace, 'was 1.3× too fast', after.pace);
+  assert.ok(after.pace.length <= 17, 'the longest form still fits the seat: ' + after.pace);
+});
+
+test('the ratio walks down while the reader rests, and is gone before it can say 1.0', () => {
+  const H = HOUR;
+  // A WALL 28 HOURS OUT, read against a window that is draining. Not the module's own series:
+  // overBy is the whole of this and takes the two clocks, which is what keeps it checkable
+  assert.equal(F.overBy(48 * H, 28 * H), '1.8');
+  assert.equal(F.overBy(40 * H, 28 * H), '1.5');
+  assert.equal(F.overBy(32 * H, 28 * H), '1.2');
+  assert.equal(F.overBy(28.5 * H, 28 * H), '1.1', 'a hair over 1 is not "on budget"');
+  // and one tick past equal there is no wall at all, which `wall` refuses before this is reached
+  assert.equal(F.overBy(28 * H, 28 * H), '1.0', 'the only way to reach 1.0 is to be handed it');
+
+  // ROUNDED UP TO A TENTH UNDER 2, TO A WHOLE NUMBER FROM THERE, and the test is made after the
+  // rounding so that 1.91 and 1.96 agree
+  assert.equal(F.overBy(1.9 * H, 1 * H), '1.9');
+  assert.equal(F.overBy(1.91 * H, 1 * H), '2');
+  assert.equal(F.overBy(1.96 * H, 1 * H), '2');
+  assert.equal(F.overBy(11.6 * H, 1 * H), '12', 'nobody acts on the tenth at twelve times over');
+  assert.equal(F.overBy(28 * H, 1 * H), '28', 'and there is no cap: the seat has room for three');
+
+  // AND FROM 2 UP IT ROUNDS, WHICH MEANS IT CAN SAY LESS THAN THE TRUTH. Pinned on purpose, with
+  // its own name, because the paragraph in forecast.js about rounding UP is about 1.x only and a
+  // reader who carried that promise up here would find these two and call them bugs. They are the
+  // trade: the reading that must not look safe is the one near 1, and 2.4 against 2 does not
+  // change what anybody does about it
+  assert.equal(F.overBy(2.04 * H, 1 * H), '2', 'understated by 2%');
+  assert.equal(F.overBy(2.4 * H, 1 * H), '2', 'understated by 17%, and "halve it" either way');
+  assert.equal(F.overBy(11.4 * H, 1 * H), '11', 'understated by 3.5%');
+
+  // IT WILL NOT HELP WRITE A SENTENCE WITH A HOLE IN IT. `wall` cannot hand it any of these
+  assert.equal(F.overBy(48 * H, 0), null);
+  assert.equal(F.overBy(NaN, 28 * H), null);
+  assert.equal(F.overBy(Infinity, 28 * H), null);
 });
 
 test('the wording turns over at twice the measured time per point, not at a fixed clock', () => {

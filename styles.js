@@ -680,14 +680,23 @@ module.exports = `
      a theme underneath that may repaint neither. 10.5px is the supporting line's own size, which
      the type gate counts (test/panel-css.test.js, section 1). */
   .msub.wall{color:var(--text);opacity:1;font-weight:600;}
-  /* THE CONDITION, ON ITS OWN ROW. Measured: this seat is 70px wide at a 250px sidebar, which is
-     about twelve characters, so the whole sentence on one line wraps where the box runs out and
-     leaves "at" alone at the end of the first row. A block here puts the break between the figure
-     and the condition instead, which is the one place it reads. The burn-rate banner's second line
-     is the same idiom in the same file. It is lighter than the figure because the figure is the
-     answer and this is the terms of it, and it is never empty: the panel removes it with the
-     sentence (webview.js, paintWeeklySub). */
-  .msub .wq{display:block;font-weight:400;color:var(--muted);}
+  /* HOW MANY TIMES THE AFFORDABLE PACE THIS ONE IS, ON ITS OWN ROW. Measured: the seat is 172px at
+     a 250px sidebar and 92px at the 170px this repo stress-tests, against 78px for the longest
+     piece the host can send (forecast.js has the table and how it was taken; the 70px that stood
+     here until 1.51.0 was a wide layout squeezed into a narrow box). Narrow enough and the
+     sentence on one line wraps wherever the box runs out; a block here puts the break between the
+     figure and the ratio instead, which is the one place it reads.
+     IT IS A BLOCK AND NOT THE BANNER'S IDIOM, which is the opposite choice to .warnbar .wbq three
+     hundred lines up: that one is nowrap with an ellipsis. Here the row would ellipsis to
+     "was 697x too f...", and a ratio with its digits cut off is worse than a ratio on two rows, so
+     this one is allowed to wrap. It does that below about 158px of sidebar and nowhere the repo
+     stress-tests.
+     IT DOES NOT STEP BACK DOWN TO --muted, and that is not a preference: it inherits --text from
+     the rule above, where muted on the light card is 4.38:1 against #ffffff and this is 10.5px
+     body text, so it was under 4.5:1 for as long as it was a footnote nobody had to act on. This
+     row now carries the only thing on the line a reader can do something about. The weight does
+     the hierarchy on its own, 400 against the figure's 600, and no new colour is introduced. */
+  .msub .wq{display:block;font-weight:400;}
   .ringbox{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;}
   .ringside{display:flex;flex-direction:column;align-items:center;}
   .ringwrap{position:relative;width:88px;height:88px;}
