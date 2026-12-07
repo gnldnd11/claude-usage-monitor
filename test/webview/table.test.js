@@ -27,6 +27,11 @@ const START = (CASE.start && CASE.start[MODE]) || 1000;
 // is rendered during activate() and the host reads the record then, so which panel themes' CSS the
 // page carries at all is decided before a mode's first line runs (themes/registry.js, wanted)
 const SHOP_REC = (CASE.shop && CASE.shop[MODE]) || null;
+// ...and the WEEKLY LETTERS already written, for the same reason: the header's bubble is drawn from
+// what the host pushes, and the host counts the letters out of storage. A mode cannot write one from
+// inside run() either, because a letter is written at a weekly RESET (recap.js) and a reset is not a
+// thing a push can fake
+const LETTERS = (CASE.letters && CASE.letters[MODE]) || null;
 const TIMERS = !!(CASE.timers && CASE.timers[MODE]);   // see modes.js: opted into, never default
 const HOME = fs.mkdtempSync(path.join(process.env.CUC_TABLE_TMPDIR || os.tmpdir(), 'cuc-table-')); // run.js passes a parent it cleans up
 
@@ -55,14 +60,46 @@ try {
   const noop = () => ({ dispose() {} });
   let provider = null;
   const config = {};
+  // EVERY EDITOR TAB THE HOST OPENED, in order. There was no such thing until the weekly letter
+  // (recap.js): this extension had one sidebar view and no createWebviewPanel at all, so a mode
+  // that pressed the header's bubble used to reach an undefined function. The fake panel records
+  // what a real one would have been told -- its title, the messages posted to it, whether it was
+  // revealed again -- which is how a mode asks the two questions that matter about a tab that is
+  // meant to be the ONLY one: that a second press reveals it instead of opening another, and that
+  // a date button redraws the same panel object.
+  const panels = [];
+  const commands = {};
+  function fakePanel(viewType, title, column, options) {
+    const panel = {
+      viewType, title, column, options,
+      posted: [], revealed: 0, disposed: false, _onMsg: null, _onDispose: null,
+      webview: {
+        cspSource: 'csp', asWebviewUri: (u) => u, html: '',
+        onDidReceiveMessage: (f) => { panel._onMsg = f; return noop(); },
+        postMessage: (m) => { panel.posted.push(JSON.parse(JSON.stringify(m))); return Promise.resolve(true); }
+      },
+      reveal: () => { panel.revealed++; },
+      onDidDispose: (f) => { panel._onDispose = f; return noop(); },
+      dispose: () => { panel.disposed = true; if (panel._onDispose) panel._onDispose(); }
+    };
+    panels.push(panel);
+    return panel;
+  }
   const vscodeStub = {
     window: {
       createOutputChannel: () => ({ appendLine() {}, show() {}, dispose() {} }),
       createStatusBarItem: () => ({ show() {}, hide() {}, dispose() {} }),
       registerWebviewViewProvider: (id, p) => { provider = p; return noop(); },
+      createWebviewPanel: fakePanel,
       onDidChangeWindowState: noop, setStatusBarMessage() {}, showInformationMessage() {}, showWarningMessage() {}
     },
-    commands: { executeCommand: () => Promise.resolve(), registerCommand: noop },
+    // ...and the commands are KEPT now rather than dropped, so a mode can run the one the command
+    // palette would run. They were a noop while nothing but the host itself called one
+    commands: {
+      executeCommand: () => Promise.resolve(),
+      registerCommand: (id, fn) => { commands[id] = fn; return { dispose() {} }; }
+    },
+    ViewColumn: { Active: -1, One: 1 },
     workspace: { onDidChangeConfiguration: noop, getConfiguration: () => ({ get: (k, d) => (k in config ? config[k] : d), update: () => Promise.resolve() }), workspaceFolders: undefined },
     Uri: { joinPath: (base, ...p) => ({ fsPath: path.join(base.fsPath, ...p), toString() { return 'file://' + this.fsPath; } }) },
     StatusBarAlignment: { Left: 1 }, ConfigurationTarget: { Global: 1 }, ThemeColor: function () {}
@@ -75,6 +112,7 @@ try {
       { days: { '2026-09-01': { input: START * 10000, output: 0, cache_creation: 0, cache_read: 0 } }, backfilled: true, sweptAt: Date.now() },
       SHOP_REC ? { shop: SHOP_REC } : null)
   });
+  if (LETTERS) gs.data.recapLettersV1 = JSON.parse(JSON.stringify(LETTERS));
   const origLoad = Module._load;
   Module._load = function (req) { return req === 'vscode' ? vscodeStub : origLoad.apply(this, arguments); };
   const ext = require(path.join(EXT, 'extension.js'));
@@ -327,7 +365,14 @@ try {
     pageNow: () => Date.now() + dateSkew,
     toWebview: (m) => toWebview(m),
     hostSend: (m) => hostOnMessage(m),
-    ext, bj, credits, registry, gs, config
+    ext, bj, credits, registry, gs, config,
+    // the editor tabs the host opened, oldest first, and the commands it registered by id
+    panels, commands,
+    // WHAT THE EXTENSION PUT ON THE UNLOAD PILE. A mode that opened a window of its own (an editor
+    // tab: see the note above on createWebviewPanel) is the only thing that can ask whether the
+    // unload closes it again, and nothing else closes a webview panel. Call it LAST in a mode: the
+    // same pile holds the watchers and the timers this harness is standing on
+    unload: () => { if (context) context.subscriptions.forEach((s) => { try { s.dispose(); } catch (e) { /* teardown only */ } }); }
   };
   // the viewport the responsive thresholds read, as two numbers a mode can move independently: the
   // sidebar's width, and the gutter a scrollbar is taking out of it right now

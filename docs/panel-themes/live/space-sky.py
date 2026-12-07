@@ -126,6 +126,93 @@ def star_tile(w, h, axis, depth, count, seed, glints=0):
     return svg(w, h, body)
 
 
+# --- the sky BEHIND the card (the scene) --------------------------------------------------------
+#
+# THE SAME IDIOM AND THE SAME DEPTHS as the side bands above, with exactly two differences, and
+# both of them are because this field is a SKY rather than an EDGE:
+#
+#   1. THE DENSITY CLUSTERS ON BOTH AXES, with the horizontal period fixed at 110 rather than at
+#      the tile width.  A side band is 23px across and has no room for a cluster to run sideways,
+#      so `density` above is periodic down the band only.  Here the tile is 330 wide and a 170px
+#      sidebar sees about the middle 148px of it, so a field clustered down one axis alone gives
+#      every narrow window the SAME horizontal distribution.  110 divides 330 three times, so the
+#      horizontal wave is periodic over the tile and the seam stays invisible.
+#   2. NO INWARD THINNING.  `density` above multiplies by (1 - .58 * u/across) so a band fades
+#      toward the card and goes on reading as an edge.  A sky does not thin: the same factor here
+#      would put a bright left half and an empty right half behind every card.
+#
+# WHY TWO TILES AND NOT ONE.  Both are 330 wide and they differ in height, so the repeat a reader
+# can SEE is the bright one's: 330x480 alone was rendered at 2000px tall and the left-hand cluster
+# came back at y~530, 1010 and 1490, which was legible as a repeat.  It is the bright stars that
+# give it away, so `near` moved to a tile of its own at 1120px -- longer than almost any sidebar --
+# and the two dim depths kept the short tile nobody can trace.  The composite period is
+# lcm(480, 1120) = 3360px.
+SCENE_W = 330
+SCENE_XPERIOD = 110
+
+
+def scene_wave(t, period, p1, p2):
+    # density above, with the phases handed in rather than drawn from a Random of its own: one
+    # field needs four of them (two per axis) and they have to come off the same stream
+    a = .5 + .5 * math.sin(math.tau * t / period + p1)
+    b = .5 + .5 * math.sin(2 * math.tau * t / period + p2)
+    return .18 + .82 * (a ** 1.7) * (.55 + .45 * b)
+
+
+def scene_field(w, h, depth, count, seed, glints=0, xperiod=None):
+    """One depth of the scene's sky.  Returns (svg body, star count)."""
+    rnd = random.Random(seed)
+    d = DEPTHS[depth]
+    xp = xperiod or w
+    ph = [rnd.uniform(0, math.tau) for _ in range(4)]
+    buckets = [[] for _ in d['alphas']]
+    pts = []
+    guard = 0
+    while len(pts) < count and guard < count * 400:
+        guard += 1
+        x = rnd.uniform(0, w)
+        y = rnd.uniform(0, h)
+        # the two axes multiply, and the horizontal one keeps a floor of .45: at .0 a vertical thin
+        # place and a horizontal one would cross and leave a hole the size of a quarter of the tile
+        if rnd.random() > scene_wave(y, h, ph[0], ph[1]) * (.45 + .55 * scene_wave(x, xp, ph[2], ph[3])):
+            continue
+        pts.append((x, y, rnd.uniform(*d['rr']), rnd.randrange(len(buckets))))
+    # A MARK WHOSE DISC CROSSES AN EDGE IS DRAWN AGAIN AT THE OTHER ONE, on both axes now, so the
+    # corners need the cross product rather than two lists
+    for x, y, r, b in pts:
+        xs = [x] + ([x + w] if x - r < 0 else []) + ([x - w] if x + r > w else [])
+        ys = [y] + ([y + h] if y - r < 0 else []) + ([y - h] if y + r > h else [])
+        for xc in xs:
+            for yc in ys:
+                buckets[b].append(circle(xc, yc, r))
+    body = ''.join(group(d['fill'], a, buckets[i]) for i, a in enumerate(d['alphas']))
+    if glints:
+        spikes = []
+        for x, y, r, _b in [p for p in pts if p[2] > sum(d['rr']) / 2][:glints]:
+            L = 2.6 + r
+            spikes.append("<path d='M%s,%s L%s,%s L%s,%s L%s,%s Z M%s,%s L%s,%s L%s,%s L%s,%s Z'/>"
+                          % (fmt(x), fmt(y - L), fmt(x + .3), fmt(y), fmt(x), fmt(y + L), fmt(x - .3), fmt(y),
+                             fmt(x - L), fmt(y), fmt(x), fmt(y - .3), fmt(x + L), fmt(y), fmt(x), fmt(y + .3)))
+        body += group('#eef0ff', .5, spikes)
+    return body, len(pts)
+
+
+def scene_dim(h=480):
+    """The two quiet depths, on the short tile.  Nobody can trace a repeat of these."""
+    bodies, n = [], 0
+    for depth, count, seed in (('far', 150, 5101), ('mid', 60, 5102)):
+        b, c = scene_field(SCENE_W, h, depth, count, seed, xperiod=SCENE_XPERIOD)
+        bodies.append(b)
+        n += c
+    return svg(SCENE_W, h, ''.join(bodies)), n
+
+
+def scene_lit(h=1120):
+    """The bright depth, on the long tile, because this is the one a repeat is read off."""
+    body, n = scene_field(SCENE_W, h, 'near', 52, 5203, glints=5, xperiod=SCENE_XPERIOD)
+    return svg(SCENE_W, h, body), n
+
+
 # --- the two corners ----------------------------------------------------------------------------
 #
 # HAND-PLACED AND NOT GENERATED, because two pieces are a composition rather than a field: the
@@ -389,6 +476,10 @@ def main():
         uri = star_tile(w, h, axis, depth, n, seed, g)
         out[key] = uri
         counts[key] = uri.count('<circle')
+    # the sky behind the card. Two tiles, and the height is the whole reason there are two
+    for key, made in (('scene_dim', scene_dim()), ('scene_lit', scene_lit())):
+        out[key] = made[0]
+        counts[key] = made[0].count('<circle')
     out['moon'] = moon_tl()
     out['planet'] = planet_tr()
     out['ground'] = regolith()

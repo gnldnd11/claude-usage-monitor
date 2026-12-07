@@ -34,6 +34,32 @@ function ok(name, cond, extra) { console.log((cond ? 'PASS ' : 'FAIL ') + name +
 // the two files, as data
 // ---------------------------------------------------------------------------------------------
 
+// *** THE WHOLE OF styles.js IS ONE TEMPLATE LITERAL, and a stray backtick in it closes that
+// literal early. The way it gets in is always the same: a comment naming a declaration or a
+// selector in backticks, which is how prose reads everywhere else in this codebase. It has now
+// happened three times (twice in this file's subject, once in html.js while the weekly letter was
+// being built), and the third was 2026-12-06, in a comment explaining the font shorthand.
+//
+// IT IS READ AS TEXT, AND BEFORE THE require BELOW, which is the whole point of putting it here.
+// A stray backtick is not a quiet failure -- every suite that loads styles.js dies on it -- but
+// what it dies with is a SyntaxError pointing at a line of English in an unrelated file, which is
+// a diagnostic that has cost three debugging sessions. One line, read off the bytes and in front of
+// the load, says it in words instead. It also covers the half that IS quiet: an EVEN number of
+// stray backticks can close the literal and open another, leaving a module that loads fine with
+// rules missing out of the middle of a 138KB string nobody reads end to end.
+// This is the rule test/letter.test.js keeps over letterstyles.js, for the same file shape.
+//
+// THE CHECK STOPS THE SUITE, because everything under it is a property of a stylesheet that could
+// not be loaded. This is the one bail in the file, and it is here rather than at the end for that
+// reason. ***
+const STYLES_SRC = fs.readFileSync(path.join(ROOT, 'styles.js'), 'utf8');
+const LITERAL = STYLES_SRC.slice(STYLES_SRC.indexOf('module.exports')).replace(/\\`/g, '');
+ok('the stylesheet is one literal: two backticks in it, and every other one escaped',
+  (LITERAL.match(/`/g) || []).length === 2,
+  (LITERAL.match(/`/g) || []).length + ' unescaped backticks after module.exports'
+  + ' -- name a selector or a declaration in plain words, never in backticks');
+if (fails) { console.log('\n' + fails + ' FAILED'); process.exit(1); }
+
 // Comments go first and they have to: a comment is carried into the served stylesheet, so a rule
 // written about "the old 13px" would be found by any check that greps for a number
 const CSS = require(path.join(ROOT, 'styles.js')).replace(/\/\*[\s\S]*?\*\//g, ' ');
@@ -97,6 +123,15 @@ function decls(body) {
   }
   return d;
 }
+// A type size this gate can read, in px, or null. ONE READER FOR ALL OF IT, which is the point:
+// every size below comes through here, so a declaration written in a form this cannot read is
+// invisible everywhere at once rather than in one check. Which forms those are, and what is done
+// about them, is the refusal under the size count (THE FORMS THIS GATE CANNOT READ).
+const SIZE_PX = /^\d+(?:\.\d+)?px$/;
+function sizeOf(body) {
+  const v = (decls(body)['font-size'] || '').trim();
+  return SIZE_PX.test(v) ? parseFloat(v) : null;
+}
 // The declarations written for exactly this selector: every UNCONDITIONAL rule with it, merged in
 // source order with the later one winning, which is what the browser does. .ringbox is declared
 // once for its layout and again where the fold's transitions are collected, and reading only the
@@ -127,7 +162,7 @@ const PAGE = require(path.join(ROOT, 'html.js')).renderHtml({
 const DOC = createDocument(PAGE);
 
 // ---------------------------------------------------------------------------------------------
-// 1. the Usage tab's type sizes
+// 1. the Usage tab's type sizes, and the weekly sheet's with them
 // ---------------------------------------------------------------------------------------------
 // docs/game-panels.md, section 2: six sizes and no more. 22 is the hero figure, 16 the brand,
 // 12.5 a section heading, 12 a value, 11 a label, 10.5 the supporting line.
@@ -139,19 +174,56 @@ const SIZES = [22, 16, 12.5, 12, 11, 10.5];
 // A rule counts if it MATCHES something in there, not if it merely mentions one of those class
 // names: `.d` is the pulsing dot in this header and also a column in the weekly modal, and a name
 // test put the modal's 10px on this tab's bill. So the selector is run against the page.
+//
+// THE WEEKLY SHEET IS NOT IN THIS LIST AND IS GATED ALL THE SAME, by name rather than by
+// structure: see touchesWeekly below for why its markup is not on the page to be matched. Until
+// 2026-12-07 it was gated by neither. It is the Usage tab's own overlay -- the only way in is the
+// Details button inside the weekly meter -- and it was PAINTING NINE sizes, six of them inside one
+// 1.368x band, while this gate passed.
+// NINE PAINTED, TEN DECLARED, and the difference is worth the words because the code right here
+// counts the second number. Run against the source as it stood before that day this gate answers
+// 28 / 16 / 14 / 13 / 12 / 11.5 / 11 / 10.5 / 10 / 9.5 -- ten -- and 11.5px was .wk-row, which at
+// the time lived only inside the four folds the sheet opens closed. Chrome hands a client rect to
+// the children of a closed details, so a probe counting what is laid out saw it and a reader never
+// did. Both figures are right about different questions: nine is what the sheet showed, ten is
+// what it asked for. letterstyles.js's own heading carries the same pair and says which is which.
+// The reason it drifted is the slice: the region stopped at the Agents
+// tab and html.js writes the sheets after it, so the one screen reached from the gated tab was the
+// one screen outside the gate.
 const ROOTS = [DOC.querySelector('.head'), DOC.querySelector('.tabs'), DOC.getElementById('panelUsage')].filter(Boolean);
-const REGION = PAGE.slice(PAGE.indexOf('<div class="head">'), PAGE.indexOf('<div class="inner agents"'));
+// Two slices and not one: the sheets sit after the Agents tab in html.js, so a single span from the
+// header to #weeklyModal would take the Agents tab and the crossroads in with it. Only used for
+// the inline sizes below, where a slice is the whole of what can be read.
+//
+// FOUR MARKERS, AND A SLICE IS ONLY A SLICE WHILE THEY ARE ALL FOUND AND IN THIS ORDER. A marker
+// that has moved does not announce itself: indexOf answers -1, slice(-1, n) is a window one
+// character wide at the end of the page or an empty string, and either way what comes back is a
+// region with nothing in it that no check downstream can tell from a region with nothing wrong.
+// The second pair reads NOTHING today -- html.js writes no inline size inside the weekly shell, so
+// that half contributes zero sizes (measured, 2026-12-07) -- which makes it the half most likely to
+// break silently: a class order changed to <div class="wk-sheet sheet" would leave it empty and
+// nobody would see a difference. So the markers are asserted and the slice is built from the
+// asserted offsets rather than from four more indexOf calls.
+const MARKS = ['<div class="head">', '<div class="inner agents"',
+  '<div class="sheet wk-sheet"', '<div class="sheet" id="agentModal"'].map((s) => PAGE.indexOf(s));
+ok('the page is still written in the order this gate slices it',
+  MARKS.every((i) => i >= 0) && MARKS.every((i, k) => k === 0 || i > MARKS[k - 1]),
+  MARKS.join(' .. '));
+const REGION = PAGE.slice(MARKS[0], MARKS[1]) + PAGE.slice(MARKS[2], MARKS[3]);
 
 let skipped = 0;
-function touchesRegion(sel) {
+function clean(sel) {
   // minidom matches structure, not state: a pseudo-class is dropped (`:not()` it does understand)
   // and a child or sibling combinator is widened to a descendant, which can only ever match MORE
-  const clean = sel
+  return sel
     .replace(/::?(?!not\()[a-z-]+(\([^)]*\))?/gi, '')
     .replace(/[>+~]/g, ' ')
     .trim();
-  if (!clean) return false;
-  for (const g of clean.split(',')) {
+}
+function touchesRegion(sel) {
+  const c = clean(sel);
+  if (!c) return false;
+  for (const g of c.split(',')) {
     let found = [];
     try { found = DOC.querySelectorAll(g.trim()); } catch (e) { skipped += 1; continue; } // minidom cannot read it
     if (found.some((e) => ROOTS.some((r) => r === e || r.contains(e)))) return true;
@@ -159,27 +231,279 @@ function touchesRegion(sel) {
   return false;
 }
 
+// --- the weekly sheet, which is almost none of it on the page ---------------------------------
+// #weeklyModal's markup is a header, a close button and an empty #wkBody: everything this sheet is
+// read for -- the percentage, the account's rows, the totals, the five folds -- is built by
+// webview.js when it opens. So the structural matcher above sees none of it, and putting the modal
+// into ROOTS on its own would have gated six rules out of forty. It is gated by NAME instead, and
+// the names come off the page for the shell and out of webview.js's own strings for the body.
+//
+// WHAT THIS DOES NOT DO IS KEEP A COPY OF THAT MARKUP. The names are read out of webview.js's own
+// strings, from wkRows to the end of renderWeekly, so a class this suite has never heard of is
+// gated the moment that function writes it. The slice matters: `wk-` is TWO families in this
+// stylesheet, the weekly sheet's and the room walkers' (.wk-sprite, .wk-role, .wk-name, which are
+// 8.5px and belong to a tab with its own rules), and the slice is what tells them apart.
+//
+// *** IT IS A POSITION CONTRACT AND NOT A NAME CONTRACT, which is the one thing the sentence above
+// does not say and the thing that has to be said. "Gated the moment that function writes it" holds
+// only while that function is still at that place under that name. The two markers fail in
+// OPPOSITE directions and only one of them is loud:
+//   closeWeekly moved or renamed   -> indexOf is -1 -> the slice runs to the end of the file, which
+//                                     over-attributes and therefore over-gates. Safe, and noisy.
+//   wkRows moved or renamed        -> indexOf is -1 -> slice(-1, B) is the EMPTY STRING. Every name
+//                                     this sheet has disappears, every rule aimed at one of them
+//                                     stops being attributed to anything, and the count below goes
+//                                     DOWN. Nothing says a word.
+// Measured on a sandbox copy with wkRows renamed to wkList (call sites included): 55 names became
+// 16 (the shell's own, which come off the page below), the rules attributed to this sheet dropped
+// from 76 to 18, and the gate printed PASS at 22 / 12.5 / 12 / 11 / 10.5 -- five sizes, one of the
+// six gone, and a 9px planted on .wk-row uncounted.
+// So the markers come first, the floor below says the slice found the sheet and not some other
+// 14KB of this file, and the count is an equality rather than a ceiling. All three are needed:
+// the markers catch a marker that moved, the floor catches a slice that landed somewhere else, and
+// the equality catches whatever gets past both by making the gate's subject smaller. ***
+const WV_SRC = fs.readFileSync(path.join(ROOT, 'webview.js'), 'utf8');
+const WK_FROM = WV_SRC.indexOf('function wkRows(');
+const WK_TO = WV_SRC.indexOf('function closeWeekly(');
+ok('the weekly sheet is still written between the two markers this gate slices on',
+  WK_FROM >= 0 && WK_TO > WK_FROM,
+  'wkRows at ' + WK_FROM + ', closeWeekly at ' + WK_TO
+  + ' -- the code that builds this sheet lives between those two, and a marker that moves takes'
+  + ' the whole of this section with it');
+const WK_SRC = WK_FROM >= 0 && WK_TO > WK_FROM ? WV_SRC.slice(WK_FROM, WK_TO) : '';
+const WK_NAMES = new Set();
+// class="a b" and class="a' + (...), which is how a conditional class is written there: the match
+// stops at either quote, so the static part of a built attribute still comes in
+for (const m of WK_SRC.match(/class="[^"']*/g) || []) for (const c of m.slice(7).split(/\s+/)) if (c) WK_NAMES.add(c);
+for (const m of WK_SRC.match(/id="[^"']*/g) || []) WK_NAMES.add(m.slice(4));
+// ...plus what the shell itself puts on the page, so .sheet-head and .wk-card are this sheet's too
+for (const e of [DOC.getElementById('weeklyModal'), ...DOC.querySelectorAll('#weeklyModal *')]) {
+  if (!e || !e.getAttribute) continue;
+  for (const c of (e.getAttribute('class') || '').split(/\s+/)) if (c) WK_NAMES.add(c);
+  if (e.getAttribute('id')) WK_NAMES.add(e.getAttribute('id'));
+}
+// THE FLOOR, AND IT IS HERE BECAUSE THE COUNT BELOW CANNOT SEE WHAT IT SEES. Ten names the
+// stylesheet aims this sheet's sizes at (.wk-big 22, .wk-tot 16, .wk-host 11, .wk-line and .wk-row
+// 12, .wk-note and .wk-col and .wk-letter 10.5), plus .wk-sheet, which scopes the two shared sheet
+// rules, plus .wk-chart, which carries no size and is the block those sizes sit around.
+// What this is NOT is a list where every entry is load-bearing on its own. Measured, one name
+// dropped at a time: only two of the ten move the count at all (.wk-tot, which is the only rule
+// asking for 16px, and .wk-sheet, whose loss lets the shared 13px and 10px back in). The other
+// eight share their size with another rule on this sheet, so losing one of them is a rule stopping
+// being gated with NOTHING on the screen or in the count to say so -- which is the whole failure
+// this gate is for, one size smaller. That is what the floor catches and the count cannot: the
+// mutation that lifted the sheet's foot out of the slice left the six sizes exactly as they were
+// and was caught here, by wk-letter going missing.
+// And when the slice itself goes, all ten go together: 55 names become the shell's 16, and the
+// rules attributed to this sheet drop from 76 to 18 (both measured).
+const WK_FLOOR = ['wk-sheet', 'wk-big', 'wk-tot', 'wk-host', 'wk-line', 'wk-note',
+  'wk-letter', 'wk-row', 'wk-col', 'wk-chart'];
+ok('and the names it read out of there are that sheet’s',
+  WK_FLOOR.every((n) => WK_NAMES.has(n)),
+  WK_NAMES.size + ' name(s) read, missing: '
+  + (WK_FLOOR.filter((n) => !WK_NAMES.has(n)).join(' ') || '(none)'));
+// ...AND NO OTHER PART OF THIS SCRIPT WRITES A NAME OUT OF THIS FAMILY. The hole the checks above
+// do not close is EXTRACTION: a helper parked above wkRows is outside the slice, so whatever class
+// it writes is unattributed and any size aimed at that class is uncounted. Three mutations, and
+// what is left of the hole after this check is the third of them:
+//   the foot MOVED into a helper, keeping class="wk-hr"      killed, twice over: wk-letter is no
+//     longer written inside the slice (the floor above), and wk-hr is now written only outside it
+//   the same, renamed out of the family as well                killed by the floor alone
+//   a NEW helper above the slice writing class="lastweek",     SURVIVES
+//     with the foot left where it is
+// So an extraction that CARRIES SOMETHING AWAY is caught, by whichever of the two notices first,
+// and an ADDITION is not. That is the rule to write down for the next person: the code that builds
+// this sheet's markup belongs between those two markers, and a helper above them is outside
+// everything this suite can see.
+// Every wk- name webview.js writes has to be written somewhere inside the slice as well; today two
+// are written outside it too (wk-wait and wk-spin, in openWeekly's spinner) and both appear inside,
+// so the fence is on the NAME and not on the position. It reads class="..." markup and
+// nothing else, which is the same form WK_NAMES is collected from: a name set through className
+// escapes both, as the room walkers' own three do (webview.js, .wk-sprite .wk-role .wk-name), and
+// that is correct here -- those belong to another tab and must not be gated as this sheet's. If
+// those ever grow a fourth name written as markup rather than through className, this check will
+// name it, and the answer is not to loosen the check: two families sharing a prefix is what made
+// the slice necessary in the first place, and the walkers are the ones with somewhere else to go.
+// Membership of WK_NAMES is the whole of the fence, which is why there is no position test here:
+// a name written inside the slice is in that set already, and one written only outside it is not.
+const WK_OUTSIDE = new Set();
+for (const m of WV_SRC.match(/class="[^"']*/g) || []) {
+  for (const c of m.slice(7).split(/\s+/)) if (/^wk-/.test(c) && !WK_NAMES.has(c)) WK_OUTSIDE.add(c);
+}
+ok('and every name in this sheet’s family is written inside those markers',
+  WK_OUTSIDE.size === 0, [...WK_OUTSIDE].join(' ') || '(none outside)');
+
+// A selector belongs to this sheet when every NAMED compound in it is one of those names and at
+// least one is. A bare tag (`small` in .wk-big small, `input` in .wk-team-form input) carries no
+// name and is let through on its ancestor's word; `.head .d` is refused, because .head is not this
+// sheet's, which is the same distinction the structural matcher above makes.
+//
+// ELEVEN OF THOSE NAMES ARE ORDINARY WORDS -- big, d, ghost, main, n, nm, pc, sheet, sub, tr, val
+// -- because that is what this sheet calls its own cells, and a one-letter class is read as this
+// sheet's wherever else it is written. THAT IS THE SAFE DIRECTION and it is deliberate: a name
+// claimed too widely gates a rule that did not need gating, which can only make the count above
+// higher, and the count is the thing being held down. False positives today: NONE, measured by
+// listing every group this function accepts that carries no wk- name at all. There are eight and
+// all eight are the shared sheet chrome (.sheet, .sheet[hidden], .sheet-card, .sheet-head,
+// .sheet-x, .sheet-x:hover, .sheet-x svg, .sheet-sec), which this sheet really does wear. Not one
+// rule reaches this sheet through any of the other ten words. Outside the wk- family those ten are
+// the last compound of exactly three groups in the whole stylesheet (#uhead .d, #uhead.loading .d,
+// .upd .d, measured), every one of them carries a foreign name in front, and a foreign name
+// anywhere in a group refuses the whole group. Do not narrow this without re-running that list:
+// the narrow version drops rules, and dropping rules is how this gate failed in the first place.
+function touchesWeekly(sel) {
+  const c = clean(sel);
+  if (!c) return false;
+  for (const g of c.split(',')) {
+    let owned = false, foreign = false;
+    for (const comp of g.trim().split(/\s+/)) {
+      const names = comp.match(/[.#][A-Za-z0-9_-]+/g);
+      if (!names) continue;                       // a bare tag: its ancestor decides
+      for (const n of names) {
+        if (WK_NAMES.has(n.slice(1))) owned = true; else foreign = true;
+      }
+    }
+    if (owned && !foreign) return true;
+  }
+  return false;
+}
+
+// --- the one place this gate has to know about the cascade -------------------------------------
+// .sheet-head and .sheet-sec are the settings sheet's, the room sheet's, the agent sheet's AND the
+// weekly sheet's: four overlays, one pair of rules, and only one of the four is inside this gate.
+// So the weekly sheet's two sizes are written as .wk-sheet .sheet-head and .wk-sheet .sheet-sec,
+// which is what the design asks for -- lowering the shared rule would fire wider than the defect.
+// Structurally both rules match, and reading only the matcher the sheet renders 13px and 10px that
+// nothing on it paints. This is the file's rule about undercounting read the other way round, and
+// it is kept NARROW on purpose. THE OVERRIDING RULE IS STILL COUNTED, so scoping is not a way out
+// of the gate: a .wk-sheet-scoped 9px fails here exactly as a bare one does (checked by mutation).
+// What scoping buys is which of two sizes gets counted, and nothing else.
+//
+// *** HOW NARROW, AND WHY IT HAD TO GET NARROWER. This read "aims at the same last compound through
+// MORE NAMES" until 2026-12-07, and counting names is an escape hatch, because the beaten rule and
+// the beating one never have to be about the same elements. Two rules, planted on a sandbox copy
+// with a <span class="n"> added inside .wk-line, and the gate stayed green:
+//     .wk-rows .wk-chart .n{font-size:10.5px;}   three names, a size the gate allows, paints nothing
+//     .wk-line .n{font-size:9px;}                two names, and it is what the reader sees
+// The first "beats" the second on the count, so the second is dropped and a tenth size walks in
+// under a decoy. It is also just wrong about the cascade: .wk-rows .wk-chart .n cannot override
+// anything on a .n inside .wk-line, because it does not match it.
+// So the test is PREFIX EXTENSION: g2 beats g only when g2 IS g with more ancestors in front of
+// it, compound for compound. That is exactly the case where the browser agrees -- extra ancestor
+// compounds only ever add to specificity, and the elements g2 matches are a subset of g's -- and it
+// is the shape the two real cases have (.wk-sheet .sheet-head over .sheet-head, .wk-sheet .sheet-sec
+// over .sheet-sec, which is why those two are still the only rules dropped here). The decoy above
+// is not a prefix extension of .wk-line .n and is refused. Measured both ways on the shipped source:
+// names and prefix give the same six sizes and the same two drops. ***
+const sizeRules = RULES.filter((r) => !r.at && sizeOf(r.body) != null);
+const compoundsOf = (group) => group.trim().split(/\s+/).filter(Boolean);
+function isPrefixExtension(outer, inner) {
+  const a = compoundsOf(outer), b = compoundsOf(inner);
+  if (a.length <= b.length || !b.length) return false;
+  const off = a.length - b.length;
+  for (let i = 0; i < b.length; i++) if (a[off + i] !== b[i]) return false;
+  return true;
+}
+function beatenOnThisSheet(sel) {
+  for (const g of clean(sel).split(',')) {
+    if (!lastCompound(g)) continue;
+    const beaten = sizeRules.some((r2) => r2.sel !== sel && clean(r2.sel).split(',').some((g2) => (
+      isPrefixExtension(g2, g) && touchesWeekly(g2)
+    )));
+    if (!beaten) return false;   // one group of it still paints, so the size is on the sheet
+  }
+  return true;
+}
+
 const sizesSeen = new Map();   // px -> the selectors that ask for it
+const gated = (sel) => touchesRegion(sel) || touchesWeekly(sel);
 for (const r of RULES) {
-  const fs2 = decls(r.body)['font-size'];
-  if (!fs2 || !/px$/.test(fs2)) continue;
-  if (!touchesRegion(r.sel)) continue;
-  const px = parseFloat(fs2);
+  const px = sizeOf(r.body);
+  if (px == null) continue;
+  const inTab = touchesRegion(r.sel);
+  if (!inTab && !touchesWeekly(r.sel)) continue;
+  if (!inTab && beatenOnThisSheet(r.sel)) continue;
   (sizesSeen.get(px) || sizesSeen.set(px, []).get(px)).push(r.sel);
 }
 // html.js writes two sizes inline (the sign-in bar), which no stylesheet rule would catch
 const inlineSizes = (REGION.match(/font-size:\s*[\d.]+px/g) || []).map((s) => parseFloat(s.replace(/[^\d.]/g, '')));
 for (const px of inlineSizes) (sizesSeen.get(px) || sizesSeen.set(px, []).get(px)).push('(inline, html.js)');
+// ...and so does webview.js, in the markup it builds for this sheet. A LITERAL AND NOTHING ELSE:
+// style="font-size:' + n + 'px" is a size this regex cannot read, and a mutation that writes one
+// survives (checked). It is left as a limitation rather than guessed at, because the figure in such
+// an attribute is not in the source at all -- only the browser has it, which is the probe's job.
+const wkInline = (WK_SRC.match(/font-size:\s*[\d.]+px/g) || []).map((s) => parseFloat(s.replace(/[^\d.]/g, '')));
+for (const px of wkInline) (sizesSeen.get(px) || sizesSeen.set(px, []).get(px)).push('(inline, webview.js)');
 
 const kinds = [...sizesSeen.keys()].sort((a, b) => b - a);
 const strays = kinds.filter((px) => SIZES.indexOf(px) < 0);
-// This count can only be LOW, never high: a rule the matcher cannot read is left out, and so is a
-// rule that loses the cascade. A size it names is therefore really on the tab and a size it misses
-// may not be, which is why the browser is the authority (see the header) and this is the gate.
+// A SIZE THIS COUNT NAMES IS REALLY ON THE TAB; a size it misses may not be, which is why the
+// browser is the authority (see the header) and this is the gate. What it is NOT is a count that
+// can only err low in a way nobody has to care about, which is how it was read until 2026-12-07:
+// everything that makes it miss a rule -- a marker that moved, an attribution that stopped
+// matching, a declaration in a form it cannot parse -- makes it miss SEVERAL at once and prints a
+// greener answer than before. So the drop is refused in the three places it can happen (the
+// markers and the floor above, the forms below) and the count is an EQUALITY.
+//
+// WHY SIX AND NOT "SIX OR FEWER". The six are a fixed set and not a ceiling (docs/game-panels.md,
+// section 2): this tab prints a hero figure, a brand, a section heading, a value, a label and a
+// supporting line, and all six are on the screen. Five is therefore not a tidier tab, it is this
+// gate having lost one of them, and that is the shape every mutation above takes. Measured on the
+// shipped source: 22 / 16 / 12.5 / 12 / 11 / 10.5, all six, no strays.
 if (skipped) console.log('note: ' + skipped + ' selector(s) the matcher could not read were left out');
-ok('the Usage tab renders six type sizes or fewer', kinds.length <= SIZES.length, kinds.join(' / '));
+ok('the Usage tab and its weekly sheet render the panel’s six type sizes, no more and no fewer',
+  kinds.length === SIZES.length, kinds.join(' / ') + ' vs ' + SIZES.join(' / '));
 ok('and every one of them is one of the six the panels agree on',
   strays.length === 0, strays.map((px) => px + 'px: ' + sizesSeen.get(px).join(', ')).join(' | '));
+
+// --- THE FORMS THIS GATE CANNOT READ, refused instead of skipped -------------------------------
+// sizeOf takes a bare px length and nothing else, and until 2026-12-07 everything else was simply
+// not counted. Four ways of writing a size got past it, all four confirmed by mutation:
+//   font-size:9px !important    the value does not end in px
+//   font:700 9px/1.2 inherit    a shorthand, so there is no font-size key to read
+//   font-size:0.5625rem         9px at this page's 16px root, in a unit sizeOf refuses
+//   [data-fold]{font-size:9px}  no class and no id, so neither matcher can attribute it -- and on
+//                               THIS sheet there is no structure to fall back on either, because
+//                               every element of it is built at runtime (see touchesWeekly)
+// The first three are refused by the two checks below: a gated rule's font-size has to be a bare px
+// length, and a gated rule's `font` shorthand may not carry a size at all. Measured on the shipped
+// stylesheet -- the three rules that use the shorthand all say font:inherit, which carries no size,
+// and no gated rule has a font-size this reader cannot parse -- so both checks are at zero today.
+// `inherit` is allowed through on purpose: it is not a size, it is the absence of one.
+const unreadable = [];
+for (const r of RULES) {
+  const d = decls(r.body);
+  const v = (d['font-size'] || '').trim();
+  if (v && v !== 'inherit' && !SIZE_PX.test(v) && gated(r.sel)) {
+    unreadable.push(r.sel + ' -> font-size:' + v);
+  }
+  const sh = (d.font || '').trim();
+  if (sh && /(^|[\s/])\d*\.?\d+(px|rem|em|%|pt|ex|ch|vh|vw)\b/.test(sh) && gated(r.sel)) {
+    unreadable.push(r.sel + ' -> font:' + sh);
+  }
+}
+ok('every size on this tab and its sheet is written in a form this gate can read',
+  unreadable.length === 0,
+  unreadable.join(' | ') || 'no !important, no non-px unit, no size inside a font shorthand');
+// ...AND THE FOURTH, which is not about a form but about ATTRIBUTION. A rule that names no class
+// and no id is a rule neither matcher can place, and it applies to everything: on a sheet whose
+// whole body is built at runtime there is no element on the page for the structural matcher to
+// find and no name for the other one to recognise, so such a rule reaches this sheet with nothing
+// in this file able to say it did. This stylesheet has exactly ONE and it is the page's own root
+// (measured: body, 12px). A second one is either a global size nobody asked for or this hole being
+// used, and both are worth stopping at. A size scoped to an attribute UNDER a named ancestor is a
+// different thing and already handled: .wk-rows[data-fold] carries a name, so it is attributed and
+// counted. body.no-session [data-fold] is the residual -- it names something, and something
+// foreign, so it is attributed to neither side.
+const nameless = [];
+for (const r of RULES) {
+  if (!/font-size/.test(r.body)) continue;
+  for (const g of groups(clean(r.sel))) {
+    if (!/[.#][A-Za-z0-9_-]/.test(g)) nameless.push(g.trim() + ' -> font-size:' + (decls(r.body)['font-size'] || '?'));
+  }
+}
+ok('and the one rule that sets a size without naming anything is the page’s own root',
+  nameless.length === 1 && /^body\b/.test(nameless[0]), nameless.join(' | '));
 
 // ---------------------------------------------------------------------------------------------
 // 2. the mascot: four pictures, one height

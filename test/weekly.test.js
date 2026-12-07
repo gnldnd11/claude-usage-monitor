@@ -228,6 +228,78 @@ test('report covers the weekly window since the reset, not the last seven days',
   assert.equal(r7.projects.find((p) => p.name === 'window').tokens, 7777 + 44);
 });
 
+// A page about a FINISHED window used to run to the newest hour on disk, because the hour filter
+// had a bottom and no top. Nothing showed it while the only caller asked about the window it was
+// standing in; recap.js asks about the week that just ended and writes the answer down for good, so
+// a machine that came back three hours into the new week would have had those three hours spent in
+// the old week's permanent record.
+test('report: `until` is the ceiling on the hours, and the default is no ceiling at all', async () => {
+  // its own projects root, so the only hours in `total` are this fixture's
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cuc-until-'));
+  const proj = path.join(root, '-work-until');
+  fs.mkdirSync(proj, { recursive: true });
+  const now = Date.now();
+  // A reset twenty minutes into its hour, three hours ago: so one request sits in an earlier hour,
+  // one in the hour the reset itself falls in, and one two hours after it
+  const base = now - 3 * HOUR;
+  const R = base - (base % HOUR) + 20 * 60 * 1000;
+  fs.writeFileSync(path.join(proj, 'u1.jsonl'), [
+    line('u-old', 'r-old', R - 3 * HOUR, 'claude-opus-5-5', [1000, 0, 0, 0]),
+    line('u-edge', 'r-edge', R - 10 * 60 * 1000, 'claude-opus-5-5', [300, 0, 0, 0]),
+    line('u-next', 'r-next', R + 2 * HOUR, 'claude-opus-5-5', [70, 0, 0, 0]),
+    ''
+  ].join('\n'));
+  weekly.setProjectsDir(root);
+  const sevenDay = { used_percentage: 61, resets_at: Math.floor(R / 1000) };
+
+  const bounded = await weekly.report(sevenDay, R, 'max_20x', R);
+  assert.equal(bounded.total.input, 1300, 'the next week\'s request is not this week\'s');
+  // THE HOUR THE RESET FALLS IN BELONGS TO THE OLDER WINDOW, which is the same rule `from` already
+  // follows at the other end (`h < from` drops the hour the window opened inside), so no hour is
+  // counted in two letters
+  assert.equal(bounded.projects[0].tokens, 1300);
+  assert.equal(bounded.models[0].tokens, 1300);
+  assert.equal(bounded.days.reduce((a, d) => a + d.tokens, 0), 1300);
+
+  // ...and with no ceiling, which is every existing caller, the figure does not move
+  const open = await weekly.report(sevenDay, R, 'max_20x');
+  assert.equal(open.total.input, 1370);
+  assert.equal(open.projects[0].tokens, 1370);
+  // a ceiling that is not a number is no ceiling either
+  const junk = await weekly.report(sevenDay, R, 'max_20x', null);
+  assert.equal(junk.total.input, 1370);
+});
+
+// THE BOUNDARY, WHICH THE FIXTURE ABOVE CANNOT SEE. Its reset is twenty minutes into its hour, and
+// there `h >= until` and `h > until` agree on every bucket there is: weakening the comparison left
+// the whole suite green. A reset ON the hour is what tells the two apart, and it is the commoner of
+// the two cases. The rule being pinned is that the hour the reset opens belongs to the NEW window,
+// which is the same rule `from` follows at the other end, so no hour is counted in two reports and
+// none in zero.
+test('report: a reset on the hour puts that hour in the new window, exactly once', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cuc-until-hh-'));
+  const proj = path.join(root, '-work-exact');
+  fs.mkdirSync(proj, { recursive: true });
+  const now = Date.now();
+  const R = now - (now % HOUR) - 3 * HOUR;        // a reset exactly on the hour, three hours ago
+  fs.writeFileSync(path.join(proj, 'u1.jsonl'), [
+    line('u-old', 'r-old', R - 2 * HOUR, 'claude-opus-5-5', [1000, 0, 0, 0]),
+    line('u-edge', 'r-edge', R + 10 * 60 * 1000, 'claude-opus-5-5', [500, 0, 0, 0]),
+    ''
+  ].join('\n'));
+  weekly.setProjectsDir(root);
+
+  // the window that ENDED at R
+  const older = await weekly.report({ used_percentage: 61, resets_at: Math.floor(R / 1000) }, R, 'max_20x', R);
+  assert.equal(older.total.input, 1000, 'the hour the reset opens is not the finished week\'s');
+
+  // ...and the window that STARTS at R, whose own reset is seven days later: it has that hour, so
+  // the bucket is in one report rather than in both or in neither
+  const newer = await weekly.report(
+    { used_percentage: 3, resets_at: Math.floor((R + 7 * DAY) / 1000) }, R + 3 * HOUR, 'max_20x', R + 3 * HOUR);
+  assert.equal(newer.total.input, 500);
+});
+
 test('reference rate: one account, both PCs over one window, comes out as its plan percent', () => {
   // 2026-11-12: $212.17 + $117.32 over one weekly window on a Max 20x account at 12%
   assert.equal(W.tierKey('default_claude_max_20x'), 'max_20x');

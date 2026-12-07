@@ -1932,6 +1932,155 @@ test('drive: an empty machine reads zero rather than nothing', () => {
   assert.equal(lastPush().drive, 0, 'and the push says zero, which the crab reads as quiet');
 });
 
+// ---------------------------------------------------------------------------------------------
+// the week that ended (recap.js)
+// ---------------------------------------------------------------------------------------------
+// WHAT THIS GUARDS IS AN ORDER, AND AN ORDER IS INVISIBLE FROM INSIDE EITHER MODULE. recap.js
+// copies the finished week's rise out of forecast.js, and forecast.observe() throws that series
+// away one line later and for good: swap the two lines in processTapped and the copy finds nothing.
+// The refusal recap.js logs for an empty curve is written SYNCHRONOUSLY, before its aggregation is
+// awaited, so a synchronous test can see it; what it cannot see is the letter itself, which lands a
+// transcript scan later and is what test/recap.test.js reads field by field.
+//
+// LAST IN THE FILE ON PURPOSE: a tap replaces usageCache and, because these readings are of another
+// window, forecast.js's restored pace series with it. Nothing after this would be reading what it
+// was given at the top.
+const recapSec = (ms) => Math.floor(ms / 1000);
+const recapTap = (pct, resetMs) => ext._test.processTapped(JSON.stringify({
+  five_hour: { utilization: 20, resets_at: recapSec(Date.now() + 3600 * 1000) },
+  seven_day: { utilization: pct, resets_at: recapSec(resetMs) }
+}));
+// TWO READINGS IN ONE MILLISECOND ARE ONE READING. processTapped stamps with Date.now() and both
+// recap.js and forecast.js drop an answer that is not newer than the one they hold (an answer CAN
+// arrive behind one already taken, through the tap, the poll or a restored value). Two taps in a
+// row take well under a millisecond here, so the clock is stepped between them rather than hoped
+// for. Without this wait the same code passed in one checkout and failed "the roll was not
+// noticed" in a copy of it, which is the only kind of failure that cannot be read off a diff
+const recapStepClock = () => { const until = Date.now() + 2; while (Date.now() < until) { /* spin */ } };
+
+test('a weekly reset is noticed through the tap, and the curve is still there when it is', () => {
+  // a window whose reset has just gone by, and the one that replaces it. A real reading reports a
+  // reset in the future right up to the roll and the next one reports the new window, so a second
+  // past the old reset is where this transition always happens
+  const A = Date.now() - 1000;
+  const B = A + 7 * 86400 * 1000;
+  const sec = recapSec;
+  const tap = recapTap;
+  const from = logged.length;
+  const stepClock = recapStepClock;
+
+  tap(61, A);
+  stepClock();
+  // the mark, under the key the letters are stored beside: this is the wiring, not the module
+  assert.ok(gs.data.recapSeenV1, 'no mark was stored, so no reset can ever be noticed');
+  assert.equal(gs.data.recapSeenV1.reset, sec(A) * 1000);
+  assert.equal(gs.data.recapSeenV1.p, 61);
+  const before = ext._test.forecast.curve('seven_day', A);
+  assert.equal(before.length, 1, 'and the window has a curve to be copied');
+  assert.equal(before[0][0], 61);
+
+  tap(2, B);
+  assert.equal(gs.data.recapSeenV1.reset, sec(B) * 1000, 'the roll was not noticed at all');
+  // THE HAZARD IS LIVE, which is what keeps the assertion below from passing vacuously: by the time
+  // the tap returns, the week that ended does not exist in forecast.js any more
+  assert.equal(ext._test.forecast.curve('seven_day', A), null);
+  // ...so had the copy been taken after that line, this refusal would be in the log
+  const said = logged.slice(from).join('\n');
+  assert.ok(said.indexOf('no curve left to copy') < 0, said);
+});
+
+// THE CHANNEL THE TEST ABOVE LEANS ON, PROVED IN THE ONE DIRECTION ABSENCE CANNOT PROVE. That test
+// asserts a line is MISSING, and a log that was never wired up satisfies that for nothing: replacing
+// `log: logLine` in activate's recap.init with `log: null` left it green. So one refusal has to be
+// seen to ARRIVE. The one used here is the cheapest to provoke through a real tap: a reading that
+// reports a different window while this one's reset is still hours away is a limit being
+// reconfigured rather than a week ending, and recap.js says so in the caller's own tick.
+test('a refusal recap.js writes reaches the output channel', () => {
+  const F = Date.now() + 2 * 3600 * 1000;      // a reset two hours out: no week has ended
+  const G = F + 7 * 86400 * 1000;
+  recapStepClock();                            // the test above tapped in this millisecond
+  recapTap(10, F);
+  recapStepClock();
+  assert.equal(gs.data.recapSeenV1.reset, recapSec(F) * 1000, 'the mark did not follow the reading');
+  const from = logged.length;
+  recapTap(11, G);                             // a different window, with the first still ahead
+  const said = logged.slice(from).join('\n');
+  assert.ok(/recap: the window ending .* has not ended yet/.test(said), said);
+});
+
+// THE OTHER READING PATH IS refreshUsage, AND NO TEST CAN DRIVE IT: it makes an HTTPS call for its
+// answer. The test above covers the tap behaviourally and this covers both of them as text, which
+// is the weaker guard of the two and the only one available for the half that cannot be run. It
+// fails loudly rather than quietly if a third reading path appears, which is the point: a path that
+// takes a reading and does not copy the week first is a path that eats a letter once a week.
+test('both reading paths copy the week before forecast.js forgets it', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'extension.js'), 'utf8');
+  // BOTH KINDS OF COMMENT, because only one of them was being dropped: the prose around these two
+  // lines names them, so a `//` line had to go, and a call commented out with `/* */` was then
+  // counted as a live one. A reading path that has been commented out is exactly the thing this
+  // assertion is for
+  const order = src.replace(/\/\*[\s\S]*?\*\//g, '').split('\n')
+    .filter((l) => !/^\s*\/\//.test(l))
+    .map((l) => (/\b(recap|forecast)\.observe\(/.exec(l) || [])[1])
+    .filter(Boolean);
+  assert.deepEqual(order, ['recap', 'forecast', 'recap', 'forecast'],
+    'extension.js takes its readings as: ' + order.join(', '));
+  // AND THE KEY THE LETTERS GO IN, which the test above cannot reach: the write lands a transcript
+  // scan after the tap returns, and nothing reads the key yet (the page comes later), so a rename
+  // or a typo there would be found by nobody at all. The mark's key IS reached, in that test
+  assert.ok(/recapLettersV1/.test(src), 'the letters are no longer stored under the name the design fixed');
+  // AND NEITHER PATH READS A PERCENTAGE RAW, which is the same weak guard for the same unrunnable
+  // half: the fetch path read `u.seven_day.utilization` straight off the body, so the door that was
+  // put on the tap would have been one wire out of two. Every line in this file that builds a limit
+  // reading is listed, and each is either handed pctOf's answer or is the one exception, named here
+  // so the gap is on the record: extractFable reads `l.percent`, whose figure is live only (the
+  // Fable meter) and never reaches the letter, forecast.js or weekly.js
+  const limits = src.split('\n').filter((l) => /used_percentage: /.test(l) && /resets_at:/.test(l));
+  assert.equal(limits.length, 5, 'the lines that build a limit reading: ' + limits.length);
+  assert.equal(limits.filter((l) => /pctOf\(/.test(l)).length, 4, 'four of them go through the door');
+  assert.equal(limits.filter((l) => /l\.percent/.test(l)).length, 1, 'and the fifth is extractFable');
+});
+
+// WHAT A READING HAS TO BE BEFORE ANY OF THE ABOVE RUNS, which is the door both wires into
+// usageCache go through (extension.js, pctOf). It belongs in this file and not in recap.test.js
+// because the value is refused in extension.js and the damage was to four readers at once: the
+// panel's own meter, the pace series, the weekly sample and the letter.
+test('a percentage that is not a figure is no reading at all, and the log says so', () => {
+  // THE FAULT. `Number('')` is nought, so a body answering an empty percentage used to be a
+  // reading of nought everywhere at once: the weekly bar drew 0% over a reader's real week,
+  // forecast.js filed a row at nought and read the window as freshly reset, and recap.js wrote
+  // "The week ended at 0%." into a record that is permanent and cannot be corrected
+  const H = Date.now() + 5 * 86400 * 1000;      // a window of its own, well clear of the ones above
+  recapStepClock();
+  const mark = JSON.stringify(gs.data.recapSeenV1);
+  const from = logged.length;
+  ext._test.processTapped(JSON.stringify({
+    five_hour: { utilization: 20, resets_at: recapSec(Date.now() + 3600 * 1000) },
+    seven_day: { used_percentage: '', resets_at: recapSec(H) }
+  }));
+  const d = lastPush();
+  // WHAT IT BECOMES IS AN EMPTY FIELD AND NOT A DROPPED WINDOW: the meters already draw an em dash
+  // for a null and the panel reads a MISSING five_hour as an account with no session limit at all
+  assert.equal(d.sd.used_percentage, null, 'the weekly meter reads as unknown rather than as 0%');
+  assert.equal(d.sd.resets_at, recapSec(H), 'and the window is still there: one field went, not the limit');
+  assert.equal(d.fh.used_percentage, 20, 'the limit that did answer is untouched');
+  assert.equal(JSON.stringify(gs.data.recapSeenV1), mark, 'no mark moved: nought is not a reading of the week');
+  assert.equal(ext._test.forecast.curve('seven_day', H), null, 'and the pace series has no row at nought');
+  const said = logged.slice(from).join('\n');
+  assert.ok(/seven_day answer carried no percentage \(string:\)/.test(said), said);
+  // ...AND A NUMERAL IN QUOTES IS STILL A READING. Nothing here has ever seen one, but every
+  // consumer puts this field through Math.round or Number, so a string percentage draws a correct
+  // panel today: refusing it would throw a working reading away to catch a defect
+  recapStepClock();
+  ext._test.processTapped(JSON.stringify({
+    five_hour: null,
+    seven_day: { utilization: '44', resets_at: recapSec(H) }
+  }));
+  assert.equal(lastPush().sd.used_percentage, 44, 'a string numeral is converted, not refused');
+  const curve = ext._test.forecast.curve('seven_day', H);
+  assert.ok(curve && curve.length === 1 && curve[0][0] === 44, 'and it reaches the pace series as a number');
+});
+
 function closeRounds() {
   try {
     ext._test.setHlSeeds(null);

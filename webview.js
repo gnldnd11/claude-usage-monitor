@@ -121,6 +121,26 @@
   // somebody picked a sprite for keeps it across this change. An agent nobody picked for was
   // never promised a particular sprite: it is dealt from this list every time the panel draws.
   var NPC_ORDER = ['crab_astro_red', 'crab_float', 'crab_astro_yellow', 'crab_astro_green', 'crab_astro_blue', 'crab_astro_navy', 'crab_astro_purple'];
+  // WHICH CRAB SHEETS A PANEL THEME MAY DRAW WITH. The roster's own free deal above, published as
+  // custom properties, so a theme can paint one of them without this file learning a theme's name.
+  //
+  // THE DEAL IS ALSO THE OWNERSHIP ANSWER, which is why no question is asked of the host. A priced
+  // drawing is not in this list (shop.js, CREW, holds the nebula and the gradient, and
+  // test/registry.test.js holds the list to that), so nothing a reader would have to buy can be
+  // advertised to them for nothing. No new field on the push, no `owns` call from a stylesheet, and
+  // the boundary this product is built on (the host decides, the webview draws) is not touched.
+  //
+  // IT IS THE ASTRONAUTS AND NOT THE WHOLE DEAL: `crab_float` is the mascot's own body and is drawn
+  // on this panel already, so a theme sending it off across the sky would be sending the crab the
+  // reader is looking at.
+  //
+  // A HOST THAT DOES NOT SEND THESE DRAWS NOTHING, with no rule anywhere to say so: a theme's
+  // `background-image:var(--crew-1)` is simply invalid when the property is absent, and the piece
+  // stays the 0x0 box html.js gave it. Same idiom as the shell's data-near-* attributes.
+  var CREW_VARS = NPC_ORDER.filter(function (k) { return /^crab_astro_/.test(k) && ASSETS.npcs[k]; });
+  for (var _cv = 0; _cv < CREW_VARS.length; _cv++) {
+    document.body.style.setProperty('--crew-' + (_cv + 1), 'url("' + ASSETS.npcs[CREW_VARS[_cv]].u + '")');
+  }
   var SHEET_MAP = {};                // agentName -> npc key (built from the full roster, collision-free)
   function buildSheetMap(agents) {
     if (!NPC_KEYS.length) return;
@@ -1017,6 +1037,70 @@
     var open = PANELS[curGame()];
     if (open && open.node && open.credits) open.credits();
     if (curDoor() === 'shop') renderShop();
+  }
+
+  // --- the header's bubble: a heart, and the week a letter is waiting in it -------------------
+  //
+  // THE FIRST THING THIS DOES IS NOTHING, and it is the most important line in the block. With no
+  // letter in the record the bubble is not touched at all: not a class, not an attribute, not the
+  // glyph. Fifty-one weeks out of fifty-two, and the whole of a fresh install's first seven days,
+  // this panel's header has to be the header it has always been, which is also why no placeholder
+  // letter is written (recap.js refuses one).
+  //
+  // THREE STATES AND ONE OF THEM IS THE OTHER ONE AGAIN. No letter and every letter read are both
+  // the heart; what sits between them is the week a letter has arrived and not been opened. So a
+  // letter that has been read takes the mark AWAY rather than dimming it, which is what makes the
+  // next arrival a change of SHAPE and not a change of colour: a mark that is permanently in a
+  // header is a mark nobody sees by the second week.
+  //
+  // WHAT THE HOST SAID IS TWO NUMBERS (recap.counts), and this works nothing out from them beyond
+  // which of two glyphs to draw. Nothing here knows what a week was, which letter is newest, or
+  // whether one is worth reading.
+  var BUBBLE_LETTER = (el('cucLetter') || {}).innerHTML || '';
+  var BUBBLE_HEART = (el('bubble') || {}).innerHTML || '';
+  var BUBBLE_SAYS = 'Open the weekly letter';
+  var _bubble = '';                  // '' until a letter exists at all, then 'letter' or 'heart'
+  function renderBubble(r) {
+    var b = el('bubble'); if (!b) return;
+    if (!r || !r.n) return;          // see above: there is no letter, so there is nothing to say
+    var want = r.unread > 0 ? 'letter' : 'heart';
+    if (want === _bubble) return;    // a push every ten seconds may not replay the pop
+    _bubble = want;
+    if (want === 'letter') {
+      if (BUBBLE_LETTER) b.innerHTML = BUBBLE_LETTER;
+      b.classList.add('letter');
+      b.disabled = false;
+      b.removeAttribute('aria-hidden');
+      b.setAttribute('aria-label', BUBBLE_SAYS);
+      b.title = BUBBLE_SAYS;
+      // one pop, on the first paint after it arrived. The class is dropped on animationend below,
+      // so it is the arrival that plays it and never a later push
+      if (!_reduceMotion) { b.classList.remove('pop'); void b.getBoundingClientRect(); b.classList.add('pop'); }
+    } else {
+      if (BUBBLE_HEART) b.innerHTML = BUBBLE_HEART;
+      b.classList.remove('letter');
+      b.classList.remove('pop');
+      // ...and the tab stop goes with it. A heart does nothing, and a control that does nothing is
+      // a stop a keyboard reader has to pass through to get to the credits button
+      b.disabled = true;
+      b.setAttribute('aria-hidden', 'true');
+      b.removeAttribute('aria-label');
+      b.removeAttribute('title');
+    }
+  }
+  var _bubbleEl = el('bubble');
+  if (_bubbleEl) {
+    _bubbleEl.addEventListener('animationend', function (e) {
+      if (e.animationName === 'bubPop') _bubbleEl.classList.remove('pop');
+    });
+    // The press asks the HOST to open the letter and says nothing about which one: the newest
+    // unread is the host's answer (extension.js), and a page that named an id would be the panel
+    // deciding which week the reader wanted. Guarded on the state as well as on `disabled`,
+    // because a disabled button is the browser's refusal and this is the product's
+    _bubbleEl.addEventListener('click', function () {
+      if (_bubble !== 'letter') return;
+      vscode.postMessage({ type: 'openLetter' });
+    });
   }
 
   // ===========================================================================
@@ -3118,6 +3202,9 @@
     prev.req = rq;
 
     renderCredits(d.credits);
+    // the one mark on this panel that is about a week that is OVER (recap.js). Two numbers, and
+    // with no letter in the record it changes nothing at all
+    renderBubble(d.recap);
 
     renderFreshness(d);
 
@@ -3650,30 +3737,74 @@
     }).join('') + '</div><div class="wk-tip" hidden></div></div>';
     if (!tm) h += '<div class="wk-legend"><span><b style="background:#e8895a"></b>This PC</span><span><b style="background:var(--other)"></b>Other PCs</span></div>';
     h += teamBlock(r);
-    // totals
-    h += '<div class="wk-stats">'
-      + '<div class="wk-stat"><div class="v">' + fmtBig((t.input || 0) + (t.output || 0) + (t.cache_creation || 0) + (t.cache_read || 0)) + '</div><div class="l">tokens</div></div>'
-      + '<div class="wk-stat"><div class="v">' + fmtBig(t.req || 0) + '</div><div class="l">requests</div></div>'
-      + '<div class="wk-stat" title="What the same tokens would cost at API prices. A plan is not billed this way; it is here to compare PCs."><div class="v">$' + Math.round(t.cost || 0).toLocaleString() + '</div><div class="l">API-equivalent</div></div>'
+    // THE THREE TOTALS, ON ONE LINE. Three plates with a background each stood here and the letter
+    // had already settled the same three numbers as a row of words (letterstyles.js, .lt-foot): the
+    // figure is the ink and the noun is the label. The title moves with the figure it belongs to
+    h += '<div class="wk-line">'
+      + '<div>' + fmtBig((t.input || 0) + (t.output || 0) + (t.cache_creation || 0) + (t.cache_read || 0)) + ' <span>tokens</span></div>'
+      + '<div>' + fmtBig(t.req || 0) + ' <span>requests</span></div>'
+      + '<div title="What the same tokens would cost at API prices. A plan is not billed this way; it is here to compare PCs.">$' + Math.round(t.cost || 0).toLocaleString() + ' <span>API-equivalent</span></div>'
       + '</div>';
-    // daily chart
-    var days = r.days || [], max = 0;
-    for (var i = 0; i < days.length; i++) if (days[i].tokens > max) max = days[i].tokens;
-    h += '<div class="sheet-sec">Tokens per day</div><div class="wk-chart">' + days.map(function (d, k) {
-      var p = d.day.split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]);
-      var hh = max ? Math.round(d.tokens / max * 70) : 0;
-      var hm = d.tokens ? Math.round(hh * d.main / d.tokens) : 0;
-      return '<div class="wk-col' + (k === days.length - 1 ? ' today' : '') + '" title="' + d.day + ': ' + fmtBig(d.tokens) + ' tokens (main ' + fmtBig(d.main) + ', subagents ' + fmtBig(d.sub) + ')">'
-        + '<span class="n">' + (d.tokens ? fmtBig(d.tokens) : '') + '</span>'
-        + '<div class="wk-bar" style="height:' + Math.max(d.tokens ? 2 : 0, hh) + 'px"><div class="sub" style="height:' + (hh - hm) + 'px"></div><div class="main" style="height:' + hm + 'px"></div></div>'
-        + '<span class="d">' + WD[dt.getDay()] + '</span></div>';
-    }).join('') + '</div>';
-    h += '<div class="wk-legend" style="margin-top:6px"><span><b style="background:#e8895a"></b>main sessions</span><span><b style="background:rgba(232,137,90,.45)"></b>subagents</span></div>';
+    // THE DAYS, AS THE FIFTH FOLD. It was an open block of 148.00px, the single largest thing on a
+    // 571.17px sheet, and it does not answer the question this screen is opened with (how much of
+    // the limit is gone). Folded it is 34.00, which is what the four lists beside it already cost.
+    // All four figures are measured in Chrome on the real sheet at the house width of 351
+    // (tools/shoot-panels.mjs --only weekly, probed edge to edge).
+    // Folding it also makes one rule out of the five folds and what is above them: unfolded is
+    // where the week stands now, folded is what the week added up to.
+    //
+    // IT IS NOT THE LETTER'S CHART. That one is a week that is over, seven fixed cells, scaled to
+    // its own largest day; this one grows from one cell to eight while the week runs. So it is
+    // folded rather than dropped.
+    //
+    // WRAPPED IN .wk-rows, which is what the other four folds put their content in: the unfold
+    // animation is written against that class only (styles.js, .wk-fold[open] > .wk-rows), so a
+    // fold whose content is anything else is the one fold on the sheet that appears without it.
+    var days = r.days || [], max = 0, maxDay = null;
+    for (var i = 0; i < days.length; i++) if (days[i].tokens > max) { max = days[i].tokens; maxDay = days[i]; }
+    // ...and no fold at all for a week with nothing in it, which is what wkRows does with an empty
+    // list. An empty chart is seven labelled columns of no bars
+    if (max > 0) {
+      var mp = maxDay.day.split('-'), mdt = new Date(+mp[0], +mp[1] - 1, +mp[2]);
+      // the summary line's right-hand side: the week's biggest day. The host sent the days and this
+      // already divides by the largest of them to get every bar's height, so naming it is a label
+      // on a figure the chart is drawn from and not a second reading of the record
+      h += '<details class="wk-fold" data-fold="Tokens per day"' + (wkOpenFolds['Tokens per day'] ? ' open' : '') + '>'
+        + '<summary class="sheet-sec">Tokens per day<span class="wk-fold-top">' + WD[mdt.getDay()] + ' ' + fmtBig(max) + '</span></summary>'
+        + '<div class="wk-rows"><div class="wk-chart">' + days.map(function (d, k) {
+          var p = d.day.split('-'), dt = new Date(+p[0], +p[1] - 1, +p[2]);
+          // no guard on max here: the fold is only built when it is above nought
+          var hh = Math.round(d.tokens / max * 70);
+          var hm = d.tokens ? Math.round(hh * d.main / d.tokens) : 0;
+          return '<div class="wk-col' + (k === days.length - 1 ? ' today' : '') + '" title="' + d.day + ': ' + fmtBig(d.tokens) + ' tokens (main ' + fmtBig(d.main) + ', subagents ' + fmtBig(d.sub) + ')">'
+            + '<span class="n">' + (d.tokens ? fmtBig(d.tokens) : '') + '</span>'
+            + '<div class="wk-bar" style="height:' + Math.max(d.tokens ? 2 : 0, hh) + 'px"><div class="sub" style="height:' + (hh - hm) + 'px"></div><div class="main" style="height:' + hm + 'px"></div></div>'
+            + '<span class="d">' + WD[dt.getDay()] + '</span></div>';
+        }).join('') + '</div>'
+        + '<div class="wk-legend"><span><b style="background:#e8895a"></b>main sessions</span><span><b style="background:rgba(232,137,90,.45)"></b>subagents</span></div>'
+        + '</div></details>';
+    }
     // what it went on (ranked by weighted share)
     h += wkRows('By project', r.projects);
     h += wkRows('By model', r.models);
     h += wkRows('By agent', r.kinds);
     h += wkRows('Top sessions', r.sessions, true);
+    // ...AND THE WAY BACK TO THE LETTER, under a hairline. The header's bubble is the only other
+    // door and it closes as soon as the letter has been read (renderBubble turns back into a heart
+    // and disables itself), so without this row a letter that is still in the record has no
+    // entrance at all.
+    //
+    // NOTHING AT ALL IN THE FIRST SEVEN DAYS, which is the same answer the bubble gives: with no
+    // letter written the panel is the panel it has always been (recap.js, counts). A row that
+    // explains a screen that does not exist yet, or a press that opens nothing, would both be worse
+    // than the silence. The two numbers arrive on every push (extension.js, data.recap)
+    var rc = lastData && lastData.recap;
+    if (rc && rc.n) {
+      h += '<div class="wk-hr"></div>'
+        + '<button type="button" class="wk-letter" id="wkLetter" title="Open the weekly letter">'
+        + '<svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M.8 4.5h6.6M4.8 1.9l2.7 2.6-2.7 2.6"/></svg>'
+        + 'Last week\'s letter</button>';
+    }
     var first = !body.querySelector('.wk-share');
     body.innerHTML = first ? '<div class="wk-in">' + h + '</div>' : h;
   }
@@ -3711,6 +3842,14 @@
   }
   if (el('wkBody')) el('wkBody').addEventListener('click', function (e) {
     var id = e.target && e.target.id;
+    // The foot's way into the letter. closest(), because the press may land on the arrow inside the
+    // button. The sheet CLOSES behind it: an editor tab takes the focus, so a sheet left open is a
+    // sheet nobody is looking at, and closeWeekly is also what stops the account's polling
+    // (it sends weeklyClose). No id goes with the ask -- which letter is the host's answer, exactly
+    // as it is for the header's bubble (extension.js, openLetter)
+    if (e.target && e.target.closest && e.target.closest('#wkLetter')) {
+      vscode.postMessage({ type: 'openLetter' }); closeWeekly(); return;
+    }
     if (id === 'wkTeamEdit') { e.preventDefault(); wkEditTeam = true; if (wkLast) renderWeekly(wkLast); return; }
     if (id !== 'wkTeamSave' && id !== 'wkTeamOff') return;
     var name = (el('wkTeamName') ? el('wkTeamName').value : '').trim();

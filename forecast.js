@@ -511,8 +511,31 @@ function wall(usage, now) {
   };
 }
 
+// ONE WINDOW'S SERIES, AS PAIRS, or null when the series kept here is not that window's.
+//
+// WHY THIS IS A REAL EXPORT AND NOT A REACH THROUGH `_internal`. recap.js reads it in PRODUCTION:
+// when a weekly reset is first seen it has to copy the finished window's rise out of here before
+// observe() runs, because take() throws the whole series away the moment the reset moment changes
+// and that curve then does not exist anywhere, ever again. That is a reader of this file, not a test
+// looking in, and the same judgment weekly.js's costOf export is written under.
+//
+// IT TAKES THE WINDOW IT WANTS AND GETS NULL IF THAT IS NOT WHAT IS STORED, so the one-hour drift
+// between two readings of the same reset moment (SAME_WINDOW_MS) stays inside this file. A caller
+// comparing reset moments itself would be the second place that tolerance is written down.
+//
+// PAIRS RATHER THAN ROWS, for two reasons that happen to agree: it is the shape the only reader
+// stores (`[[p, at], ...]`, which is about 40% less JSON than `{p, at}` objects), and building them
+// copies, so no caller can hold a reference into the live series and watch it change underneath.
+function curve(key, resetMs) {
+  const st = state[key];
+  // `Number.isFinite`, which does not coerce: through the global isFinite a reset moment of null
+  // reads as the epoch, and then the answer would be null for the wrong reason
+  if (!st || !Number.isFinite(resetMs) || !sameWindow(st.r, resetMs)) return null;
+  return st.rows.map((r) => [r.p, r.at]);
+}
+
 module.exports = {
-  init, observe, wall,
+  init, observe, wall, curve,
   // exposed for tests
   _internal: {
     SPAN_FRACTION, SPAN_PTS, IDLE_FACTOR, MAX_ROWS, WINDOWS, spanOf, approx, overBy, take, sane,

@@ -14,6 +14,8 @@
 //           this window opened). It has to be here rather than in run(): the host renders the page
 //           during activate() and reads the record then, so what the page carries is already
 //           decided by the time a mode's first line runs
+//   letters optional: the WEEKLY LETTERS already in storage for that mode, by mode name (recap.js
+//           writes one at each weekly reset, so a mode cannot produce one from inside run())
 //   state   optional: the webview's STORED state for that mode, by mode name (a reload resuming)
 //   focused optional: false says the editor's focus was NOT in this webview when the page loaded,
 //           by mode name (a window opening on a stored tab while the user types somewhere else)

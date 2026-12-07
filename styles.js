@@ -572,9 +572,61 @@ module.exports = `
      drawing is. The whole cost is 10px of header. */
   .mascot{position:relative;flex:none;height:44px;display:flex;align-items:flex-end;}
   .mascot img{width:44px;height:100%;object-fit:contain;object-position:bottom;image-rendering:pixelated;display:block;}
+  /* THE SPEECH BUBBLE, AND THE FIVE DECLARATIONS AT THE END OF IT THAT KEEP IT A DIV.
+     It is a button since the weekly letter (html.js says why), and a button arrives with a
+     user-agent sheet: appearance, font, margin and text-align are the four it brings that this
+     rule did not already override. The fifth is this rule's OWN line-height, which the font
+     declaration takes with it: font is a shorthand, so it resets line-height to the shorthand's
+     initial value, and the line-height of 0 written above it was being undone (measured: computed
+     line-height read normal, not 0px). It is declared after font for that reason, not before. The
+     effect was invisible -- the svg is display:block, so the box has no line box to be the height
+     of -- which is exactly why it is written down: what is being promised here is that the heart
+     state renders the pixel it has always rendered (fifty-one weeks out of fifty-two nothing here
+     changes at all), and a declaration that quietly stopped applying is that promise read off a
+     rule that no longer says it. display is not in the list: an absolutely positioned inline-block
+     is blockified by the same rule that blockified the div. */
   .bubble{position:absolute;top:-10px;right:-13px;background:var(--bubble);border:1px solid var(--bubblebd);
-    border-radius:8px;padding:3px 4px;line-height:0;box-shadow:0 2px 5px rgba(0,0,0,.2);}
+    border-radius:8px;padding:3px 4px;box-shadow:0 2px 5px rgba(0,0,0,.2);
+    -webkit-appearance:none;appearance:none;font:inherit;margin:0;text-align:inherit;color:inherit;
+    line-height:0;cursor:default;}
   .bubble svg{width:12px;height:12px;display:block;}
+  /* ...AND WHAT A WAITING LETTER DOES TO IT. The glyph goes from 12 to 14 and the padding from
+     3/4 to 5/6, which takes the bubble from 22x20 to 28x26 (measured in the real panel at 351;
+     the earlier note said 20x18 and 26x24, which is the content and the padding without the 1px
+     border on each side). NOTHING IS PUSHED BY IT: the box is position:absolute, so it is out of
+     the flow, and it is pinned by its RIGHT edge, so the six extra pixels of width grow towards
+     the crab and away from the credits button. The measurement says so -- the box is at x 60..82
+     as a heart and x 54..82 as a letter, and .head, .mascot img and the credits button are at the
+     same place in both.
+     WHAT THE SIX EXTRA PIXELS OF HEIGHT DO IS CROSS THE CREDITS BUTTON, and the earlier note's
+     "it does not overlap" was about the width. Pinned at the top, the box grows DOWN: y 31..51 as
+     a heart, y 31..57 as a letter, and the credits button's box starts at y 54. So the two boxes
+     overlap 5 x 3 px, and the coin's own 16x16 box (at 80,55) by 2 x 2. No ink touches: the 8px
+     radius puts the bubble's bottom-right arc centre at (74,49), and the nearest corner of the
+     coin, (80,55), is 8.49px from it against a radius of 8. The box-shadow (0 2px 5px) does pass
+     over the coin, which is 20% black blurred over a figure that is already there, and it is the
+     only part of this that is drawn outside the box at all.
+     The border is the one colour here that is not a token. --bubblebd is a shadow of the border
+     rather than a colour (rgba black at 6% and 14%), and the point of this state is that it reads
+     as a different OBJECT and not as the same object slightly larger. #c25a34 is the glyph's own
+     measured colour (icons.js) rather than a second one. */
+  .bubble.letter{padding:5px 6px;border-color:#c25a34;cursor:pointer;}
+  .bubble.letter svg{width:14px;height:14px;}
+  /* ONE POP, ON THE FIRST PAINT AFTER IT ARRIVES, AND THEN NOTHING. A pulse would be a loop in the
+     header of a panel that is open all day, which is the one thing the product's own rule about
+     motion refuses (a mark that never stops is a mark the reader stops seeing). transform only, so
+     it runs on the compositor and lays nothing out: a padding animation would be a layout a frame.
+     The class is taken off on animationend (webview.js), so a later push cannot replay it. */
+  .bubble.pop{animation:bubPop .24s cubic-bezier(.2,.8,.2,1);}
+  @keyframes bubPop{0%{transform:scale(.6)}60%{transform:scale(1.14)}100%{transform:none}}
+  /* the ring stands OUTSIDE the bubble, on the card, because the bubble is 26px of white with a
+     glyph filling it and an inset ring would be drawn over the envelope. --focus is measured per
+     editor theme (see the token) and is the one a theme may not move */
+  .bubble:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+  /* ...and the pop is the only part of this that reduced motion takes: the border and the size are
+     what SAYS a letter is waiting, and a reader who asked for less movement did not ask to be told
+     less. The same split every other block in this file makes (.sparkle.beat, .cc-coin.flip). */
+  @media (prefers-reduced-motion:reduce){.bubble.pop{animation:none;}}
   .warnbar{display:flex;align-items:flex-start;gap:8px;padding:9px 11px;margin-bottom:11px;border-radius:9px;background:rgba(229,72,77,.13);border:1px solid rgba(229,72,77,.55);color:var(--text);font-size:11px;line-height:1.35;}
   .warnbar[hidden]{display:none;}
   .warnbar svg{width:15px;height:15px;flex:none;}
@@ -1449,7 +1501,13 @@ module.exports = `
   .wk-more{margin-left:6px;background:var(--track);border:0;color:var(--muted);font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:6px;cursor:pointer;font-family:inherit;vertical-align:1px;}
   .wk-more:hover{color:var(--text);}
   .wk-card{max-width:420px;}
-  .wk-empty{color:var(--muted);font-size:12px;padding:18px 0;text-align:center;}
+  /* .wk-empty was declared here and written nowhere: one rule, no element, in the whole product.
+     It is gone rather than kept for the day somebody needs it, and the reason is where it sat.
+     This sheet is gated by NAME (test/panel-css.test.js, touchesWeekly), and the names come out of
+     the markup webview.js builds -- so a rule for a class nobody writes is attributed to nothing,
+     counted by nothing, and refused by nothing. At 12px it was harmless; at 9px it would have been
+     a size this panel does not have, on a sheet the gate reads, passing. Dead code in the one
+     blind spot of the check that covers this sheet is worse than dead code. */
   .wk-sheet{animation:wkFadeIn .2s ease-out;}
   .wk-sheet .sheet-card{animation:wkCardIn .26s cubic-bezier(.2,.8,.2,1);}
   .wk-sheet.closing{animation:wkFadeOut .18s ease-in forwards;}
@@ -1478,10 +1536,29 @@ module.exports = `
   .sheet-x.wk-refresh svg{transform:none;width:14px;height:14px;}
   .sheet-x.wk-refresh.busy svg{animation:wkSpin .8s linear infinite;}
   @media (prefers-reduced-motion:reduce){.wk-sheet,.wk-sheet .sheet-card,.wk-sheet.closing,.wk-sheet.closing .sheet-card,.wk-in,.wk-fold[open] > .wk-rows{animation:none;}}
+  /* --- THE WEEKLY SHEET'S TYPE, WHICH IS THE PANEL'S SIX AND NOT A SCALE OF ITS OWN -------------
+     This sheet is an overlay of the Usage tab, so the six sizes docs/game-panels.md section 2 fixed
+     (22 / 16 / 12.5 / 12 / 11 / 10.5) are the six it gets. It PAINTED NINE until 2026-12-07 --
+     28 / 16 / 14 / 13 / 12 / 11 / 10.5 / 10 / 9.5, with six of them inside one 1.368x band -- which
+     is a sheet of one undifferentiated size with a 28 on top of it.
+     NINE PAINTED AND TEN DECLARED, because the two questions have two answers and both get asked
+     about this sheet. The tenth was 11.5px on .wk-row, and that class lived only inside the four
+     folds this sheet opens closed, so no reader ever saw it: a count taken off the laid-out page
+     says nine, and a count taken off these declarations says ten. test/panel-css.test.js reads
+     declarations and therefore answers ten on that source; letterstyles.js carries the same pair.
+     The reason it drifted is that
+     test/panel-css.test.js only looked at the Usage tab's own markup, and #weeklyModal is written
+     after it in html.js, so this sheet was the one screen outside the gate. The gate reads it now.
+     THE 22 IS A CEILING AND NOT A TASTE: it is the Usage tab's own hero figure, and a sheet reached
+     FROM that tab may not print a bigger number than the tab it came out of.
+     .sheet-head and .sheet-sec are shared with the settings sheet, the room sheet and the agent
+     sheet, so this sheet's two overrides are scoped to it rather than taken off those rules. */
+  .wk-sheet .sheet-head{font-size:12.5px;}
+  .wk-sheet .sheet-sec{font-size:10.5px;}
   .wk-host{color:var(--muted);font-size:11px;margin:-6px 0 12px;}
   .wk-share{display:flex;align-items:baseline;gap:8px;}
-  .wk-big{font-size:28px;font-weight:800;color:var(--text);line-height:1;}
-  .wk-big small{font-size:14px;font-weight:700;}
+  .wk-big{font-size:22px;font-weight:800;color:var(--text);line-height:1;}
+  .wk-big small{font-size:12px;font-weight:700;}
   .wk-tot{color:var(--muted);font-size:16px;font-weight:700;}
   .wk-mwrap{position:relative;--other:rgba(140,140,140,.45);}
   .wk-legend{--other:rgba(140,140,140,.45);}
@@ -1493,20 +1570,32 @@ module.exports = `
   .wk-legend{display:flex;gap:12px;color:var(--muted);font-size:10.5px;}
   .wk-legend b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0;}
   .wk-note{color:var(--muted);font-size:10.5px;margin-top:6px;line-height:1.35;}
-  .wk-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px;}
-  .wk-stat{background:var(--track);border-radius:8px;padding:7px 8px;}
-  .wk-stat .v{font-size:14px;font-weight:700;color:var(--text);}
-  .wk-stat .l{font-size:10px;color:var(--muted);margin-top:1px;}
-  .wk-chart{display:flex;align-items:flex-end;gap:5px;height:96px;margin-top:6px;}
+  /* THE THREE TOTALS ON ONE LINE, AND NOT IN THREE PLATES. Three filled boxes with a figure and a
+     noun in each stood here until 2026-12-07 (.wk-stats and .wk-stat, deleted with this rule's
+     arrival) and they came to 56px of the sheet. They were also three grey blocks arguing with the
+     percentage above them for the first thing read, which is a contest a total should not enter.
+     The letter's own foot had already settled it for the same three numbers (letterstyles.js,
+     .lt-foot): the figure is the ink and the noun is the label.
+     BOTH FIGURES ARE THE BLOCK, measured in Chrome on the real sheet at the house width of 351
+     (tools/shoot-panels.mjs --only weekly, probed from the element above's bottom edge to this
+     one's, so the collapsed margin is counted once): the plates ran 231.17 to 287.17, and this
+     runs 225.17 to 255.17. 56.00 against 30.00. */
+  .wk-line{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:15px;font-size:12px;color:var(--text);}
+  .wk-line span{color:var(--muted);font-size:10.5px;}
+  /* NO margin-top, because this chart is a fold's content now and the summary above it carries the
+     7px every other fold on this sheet has (.sheet-sec's own margin). It had 6 of its own while it
+     was a bare block under a heading, where the two collapsed to 7; inside a flex .wk-rows nothing
+     collapses and the same 6 would have added to the 7 on this fold alone. */
+  .wk-chart{display:flex;align-items:flex-end;gap:5px;height:96px;}
   .wk-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;height:100%;justify-content:flex-end;}
   .wk-bar{width:100%;max-width:30px;display:flex;flex-direction:column;justify-content:flex-end;border-radius:4px 4px 2px 2px;overflow:hidden;background:transparent;}
   .wk-bar .sub{background:rgba(232,137,90,.45);}
   .wk-bar .main{background:#e8895a;}
-  .wk-col .n{font-size:9.5px;color:var(--muted);white-space:nowrap;}
-  .wk-col .d{font-size:10px;color:var(--muted);}
+  .wk-col .n{font-size:10.5px;color:var(--muted);white-space:nowrap;}
+  .wk-col .d{font-size:10.5px;color:var(--muted);}
   .wk-col.today .d{color:var(--text);font-weight:700;}
   .wk-rows{display:flex;flex-direction:column;gap:6px;}
-  .wk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:11.5px;color:var(--text);}
+  .wk-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;font-size:12px;color:var(--text);}
   .wk-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .wk-row .val{color:var(--muted);font-size:10.5px;white-space:nowrap;}
   .wk-row .tr{grid-column:1 / -1;height:4px;border-radius:3px;background:var(--track);overflow:hidden;}
@@ -1525,6 +1614,33 @@ module.exports = `
   .wk-trow.me .nm{font-weight:700;}
   .wk-trow.stale{opacity:.55;}
   .wk-note a{color:#e8895a;}
+  /* --- THE WAY BACK TO THE LETTER, AT THE FOOT OF THE SHEET ------------------------------------
+     The header's bubble is the only other door and it is open for one week out of the two: it goes
+     back to a heart the moment the letter has been read (webview.js, renderBubble), and after that
+     there is no entrance to a letter that is still in the record. This is that entrance.
+     THE HAIRLINE IS NOT DECORATION. Under five folds, a sixth line in a fold's own type is read as
+     a sixth fold; the rule is what ends the list before this row starts. It is the same --border
+     the card's own edge is drawn in.
+     font:inherit COMES FIRST ON PURPOSE. It is a shorthand, so it resets font-size, font-weight and
+     line-height to the body's values: written after them it silently undoes all three. That has
+     already happened once in this file, to .bubble's line-height.
+     AND IT IS FIRST IN THE QUEUE FOR THE LIGHT --muted, which is not a defect of this rule and is
+     not being fixed here. Light --muted is #78787f, and it measures 4.38:1 on the light --card
+     (#ffffff) and 4.06:1 on --inner (#f6f6f7); this sheet's body sits on --card, so 4.38 is the
+     figure for this row. Both are under the 4.5:1 that 10.5px text asks for, and the token is worn
+     by every muted line on every screen, so moving it is a whole-panel change with its own
+     measurements. What puts this row at the head of that queue is that it is a DOOR and not a
+     label: once the header's bubble has gone back to a heart (webview.js, renderBubble), this is
+     the only way into a letter that is still in the record. Dark is clear either way
+     (#8b8b90: 4.62:1 on --card, 5.19:1 on --inner). Measured 2026-12-07, WCAG relative luminance. */
+  .wk-hr{height:1px;background:var(--border);margin-top:18px;}
+  .wk-letter{display:flex;align-items:center;gap:6px;margin-top:15px;width:100%;
+    font:inherit;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;
+    background:none;border:0;padding:0;color:var(--muted);cursor:pointer;
+    -webkit-appearance:none;appearance:none;}
+  .wk-letter:hover{color:var(--text);}
+  .wk-letter:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:3px;}
+  .wk-letter svg{flex:none;}
   button.cc:focus-visible{outline:none;box-shadow:inset 0 0 0 1.5px var(--focus);} /* .ttl clips outside outlines */
   /* The header crab used to be hidden in the games area, on the grounds that "the crab climbs down
      to deal". The one that deals is the dealer on the felt, a 16x22 drawing at card scale, and the

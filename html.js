@@ -268,7 +268,20 @@ function renderHtml(vars) {
     <div class="brand">
       <div class="mascot">
         <img src="${crabUri}" alt="claude"/>
-        <div class="bubble" id="bubble">${IC.heart}</div>
+        <!-- A BUTTON THAT IS DISABLED FIFTY-ONE WEEKS A YEAR, and the heart is what it is for the
+             rest of the time. It was a div until the weekly letter existed (recap.js), and nothing
+             read or wrote it: the heart is a decoration. One week in fifty-two it becomes the way
+             into a letter, and a div cannot be reached by a keyboard, so the element is the thing
+             it has to be in its loudest state, and disabled is what it is in its quietest.
+             DISABLED RATHER THAN A DIV THAT GROWS A ROLE, because the alternative is a tab stop
+             that does nothing: a reader cycling the header would land on a heart. aria-hidden goes
+             with it for the same reason -- there is nothing here to announce until there is.
+             THE PIXELS DO NOT MOVE. Every property a button's user-agent sheet would bring (its
+             border, background, padding, font and appearance) is already set by .bubble in
+             styles.js or is reset beside it, and the content is an SVG with its own width and
+             height, so the heart state renders what it has always rendered. webview.js swaps the
+             glyph and the class; the markup here is the state a reader with no letter sees. -->
+        <button type="button" class="bubble" id="bubble" disabled aria-hidden="true">${IC.heart}</button>
       </div>
       <div class="ttl">
         <button type="button" class="t2 cc" id="hdCredits" aria-pressed="false" title="Credits">${IC.coin}<span class="cc-bal" id="ccBal">–</span><span class="cc-unit">credits</span></button>
@@ -523,6 +536,11 @@ ${gameRows(gameList)}
   </div>
 <div id="cuc-assets" data-json='${assetsJson}' style="display:none"></div>
 <template id="cucCoin">${IC.coin}</template>
+<!-- ...and the envelope, by the same route and for the same reason: webview.js cannot require
+     icons.js (it runs in the webview), so a glyph the script has to put somewhere arrives as
+     markup. The heart stays in the button above rather than being a second template, because the
+     heart is the state the page is BUILT in and the script only has to remember it. -->
+<template id="cucLetter">${IC.letter}</template>
 <script src="${scriptUri}"></script>
 ${gameScripts.map((u) => `<script src="${u}"></script>`).join('\n')}
 </body></html>`;

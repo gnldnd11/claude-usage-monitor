@@ -74,6 +74,23 @@ function run(mod) {
     }
   });
 
+  // --- rule 2b: and neither can a letter -------------------------------------------------------
+  // A WEEKLY LETTER IS A PAGE OF PROJECT NAMES. The two lists in the middle of it are named with
+  // the folders the weeks' tokens were spent in (recap.js, `projects`), so a shot of one is a
+  // picture of somebody's directories whichever numbers it carries: invented names are the listing
+  // claiming a week that never happened, and real ones are the reader's own folders on the
+  // marketplace's front page. Both answers are `tools/.measure`, which is why this rule is about
+  // the block and not about where the numbers came from
+  test('every shot of the weekly letter is a measuring shot', () => {
+    const letters = Object.keys(SHOTS).filter((k) => SHOTS[k].letter);
+    assert.ok(letters.length >= 1, 'the letter has a shot at all');
+    for (const id of letters) {
+      assert.equal(SHOTS[id].measure, true,
+        id + ' draws a letter, which names projects, so it may not be a listing shot');
+      assert.ok(!SHOTS[id].live, id + ' does not read this machine either: the fixture is the point');
+    }
+  });
+
   test('no live shot carries an invented reading, and no two shots share a file name', () => {
     const files = {};
     for (const [id, shot] of Object.entries(SHOTS)) {

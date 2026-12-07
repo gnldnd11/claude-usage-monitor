@@ -12,6 +12,7 @@ const credits = require('./credits');
 const weekly = require('./weekly'); // this PC's 7 days + its share of the account's week
 const drive = require('./drive');   // how hard this machine is being worked right now (the crab's axis)
 const forecast = require('./forecast'); // when the nearer of the two limits fills, if it fills at all
+const recap = require('./recap');   // the week that ended, copied down before forecast.js forgets it
 const team = require('./team');     // opt-in: the same account's PCs side by side
 const IC = require('./icons');
 const registry = require('./games/registry');
@@ -1051,10 +1052,22 @@ const shopHandler = shop.createHandler({
 // panel", which is two announcements for one press.
 //
 // NO PUSH OF ITS OWN, for that reason. The caller pushes once, with both halves on it.
+// AND THE LETTER'S TAB IS RE-SERVED, which is the one place in the product where a theme change is
+// not just a class on a live page. letterHtml() builds that document's whole stylesheet once, at
+// creation, so a tab left open across a purchase went on wearing the theme it was born with until
+// it was closed and opened again (hiding it and coming back serves the same string). Setting .html
+// reloads it, which that page can afford and the sidebar could not: it holds no live state at all
+// (no timer, no animation, nothing streaming -- see retainContextWhenHidden), and the reload makes
+// it ask for its letter again, which is what draws it. The cost is a scroll position.
+// A purchase that does NOT wear what was bought changes the owned list without coming through here,
+// so that tab is served one theme's CSS short -- of a theme nobody is wearing, which draws nothing.
 function wearTheme(key) {
   if (mascotSlots[shop.THEME_ID] === key) return;
   mascotSlots = Object.assign({}, mascotSlots, { [shop.THEME_ID]: key });
   if (extContext) extContext.globalState.update('mascotSlotsV1', mascotSlots);
+  if (letterPanel) {
+    try { letterPanel.webview.html = letterHtml(letterPanel.webview); } catch (e) { /* a closed tab */ }
+  }
 }
 
 // Shared state (a market position) can move without any message of ours, so every data push gives
@@ -1362,23 +1375,80 @@ function extractFable(u) {
   return null;
 }
 
+// ONE LIMIT'S PERCENTAGE, FOR BOTH OF THE WIRES THAT FILL usageCache, and it is a gate rather than
+// a read. The field has two names across the shapes this product is answered in (`utilization` from
+// the usage endpoint, `used_percentage` from the statusLine shape), which is the fallback below and
+// is not the point: the point is that EVERY consumer of the value then puts it through Math.round or
+// Number, and `Number('')`, `Number([])` and `Number(true)` are 0, 0 and 1. So a body answering
+// `used_percentage: ''` was a reading of nought that went down every path a reading goes down:
+//
+//     the panel drew a weekly bar at 0% with a reader's 79% week behind it
+//     forecast.js filed a row at nought and read the week as having just reset
+//     recap.js wrote "The week ended at 0%." into a letter, which is PERMANENT and cannot be
+//       corrected -- and guarding that sentence alone does not close it, because the same nought
+//       arrives through the curve as well (recap.js, readingOf, says it at length)
+//
+// WHAT A REFUSED READING BECOMES IS AN EMPTY FIELD AND NOT A DROPPED WINDOW, and the difference is
+// a whole layout. `used_percentage: null` is a state every consumer already handles and was written
+// for: the panel's meters and ring draw an em dash (webview.js, meter), the status bar leaves the
+// figure out, weekly.sample returns, forecast.observe and recap.observe skip the window, team.js
+// sends null. Dropping the window OBJECT would say something else entirely -- `fh == null` is how
+// the panel recognises an account with no five-hour limit at all (webview.js, noSessionWindow), so
+// one bad figure would redraw the tab as a different kind of account.
+//
+// A NUMERAL IN QUOTES IS STILL A READING, so it is converted rather than refused. Nothing in this
+// repository has seen one (the stored usageCacheV1 on this machine holds JSON numbers, and both
+// shapes above are JSON bodies), but every consumer passes the field through Math.round or Number,
+// so a string percentage works today end to end: refusing it here would throw away a reading that
+// is drawing a correct panel in order to catch a defect. Converting it also hands the rest of the
+// product a number, which is what it already assumed it had.
+const badPct = {};
+function pctOf(key, o) {
+  if (o == null) return null;
+  const raw = o.utilization != null ? o.utilization : o.used_percentage;
+  if (Number.isFinite(raw)) { badPct[key] = null; return raw; }
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const n = Number(raw);
+    if (Number.isFinite(n)) { badPct[key] = null; return n; }
+  }
+  // ONE LINE WHEN IT STARTS, NOT ONE PER POLL. The answer arrives every ten seconds, so a body that
+  // goes on saying the same thing would write thousands of identical lines into the Output channel;
+  // what a reader needs is that it happened and what the value was. The most expensive defect this
+  // feature has had was a panel that stopped with nothing anywhere saying why, so this is not
+  // silent either: it is remembered per window, and a different value says so again
+  const tag = typeof raw + ':' + String(raw);
+  if (badPct[key] !== tag) {
+    badPct[key] = tag;
+    if (log) log.appendLine('[' + new Date().toLocaleTimeString() + '] the ' + key
+      + ' answer carried no percentage (' + tag + '): that meter reads as unknown rather than as 0%');
+  }
+  return null;
+}
+
 function processTapped(body) {
   let u;
   try { u = JSON.parse(body); } catch (e) { return; }
   const fh = u.five_hour || (u.rate_limits && u.rate_limits.five_hour);
   const sd = u.seven_day || (u.rate_limits && u.rate_limits.seven_day);
-  const pct = (o) => (o == null ? null : (o.utilization != null ? o.utilization : o.used_percentage));
   if (fh == null && sd == null) return;
   usageCache = {
-    five_hour: fh ? { used_percentage: pct(fh), resets_at: resetsToEpoch(fh.resets_at) } : null,
-    seven_day: sd ? { used_percentage: pct(sd), resets_at: resetsToEpoch(sd.resets_at) } : null,
+    five_hour: fh ? { used_percentage: pctOf('five_hour', fh), resets_at: resetsToEpoch(fh.resets_at) } : null,
+    seven_day: sd ? { used_percentage: pctOf('seven_day', sd), resets_at: resetsToEpoch(sd.resets_at) } : null,
     fable: extractFable(u)
   };
   usageLoaded = true;
   if (usageCache.seven_day) weekly.sample(usageCache.seven_day.used_percentage, usageCache.seven_day.resets_at);
+  // ONE READING, ONE MOMENT: both lines below are handed the same stamp, because they are two
+  // readers of one answer and a reading that arrived at two times is not one reading
+  const readAt = Date.now();
+  // THIS LINE GOES BEFORE THE NEXT ONE AND THE ORDER IS THE WHOLE FEATURE. recap.js copies the
+  // finished week out of forecast.js's series, and forecast.observe() throws that series away the
+  // moment it sees a new reset moment (recap.js says it at length; test/host.test.js fails if these
+  // two are swapped)
+  recap.observe(usageCache, readAt, planTier());
   // ...and the same answer as a reading of HOW FAST each limit is filling (forecast.js). Fed from
   // usageCache rather than from `u`, so both windows arrive in one shape and at one resolution
-  forecast.observe(usageCache, Date.now());
+  forecast.observe(usageCache, readAt);
   lastTapAt = Date.now();
   lastFetch = Date.now();
   if (log) log.appendLine('[' + new Date().toLocaleTimeString() + '] tap (Claude Code) -> '
@@ -1402,14 +1472,20 @@ async function refreshUsage() {
     return r.status;
   }
   const u = r.data;
+  // THE SAME GATE AS THE TAP'S, through the same function (pctOf). This is the second wire into
+  // usageCache and it read `utilization` straight off the body, so fixing the tap alone would have
+  // left the identical nought coming in here whenever the tap is quiet and this fetch is what the
+  // panel, the forecast and the letter are all built from
   usageCache = {
-    five_hour: u.five_hour ? { used_percentage: u.five_hour.utilization, resets_at: isoToEpoch(u.five_hour.resets_at) } : null,
-    seven_day: u.seven_day ? { used_percentage: u.seven_day.utilization, resets_at: isoToEpoch(u.seven_day.resets_at) } : null,
+    five_hour: u.five_hour ? { used_percentage: pctOf('five_hour', u.five_hour), resets_at: isoToEpoch(u.five_hour.resets_at) } : null,
+    seven_day: u.seven_day ? { used_percentage: pctOf('seven_day', u.seven_day), resets_at: isoToEpoch(u.seven_day.resets_at) } : null,
     fable: extractFable(u)
   };
   usageLoaded = true;
   if (usageCache.seven_day) weekly.sample(usageCache.seven_day.used_percentage, usageCache.seven_day.resets_at);
-  forecast.observe(usageCache, Date.now());   // the same reading, as a pace (forecast.js)
+  const readAt = Date.now();                        // one reading, one moment: see the tap
+  recap.observe(usageCache, readAt, planTier()); // BEFORE the next line: see the tap's own copy
+  forecast.observe(usageCache, readAt);       // the same reading, as a pace (forecast.js)
   if (log) log.appendLine('[' + ts + '] fetch -> 200  session=' + (u.five_hour ? u.five_hour.utilization + '%' : '–') + '  weekly=' + (u.seven_day ? u.seven_day.utilization + '%' : '–'));
   saveUsage();
   push();
@@ -1608,6 +1684,8 @@ function renderStatusBar(data) {
 }
 
 const { renderHtml } = require('./html');
+// ...and the weekly letter's page, which is an editor TAB rather than this view (see openLetter)
+const { renderLetter } = require('./letter');
 
 class UsageViewProvider {
   constructor(extensionUri) { this.extensionUri = extensionUri; this.view = null; }
@@ -1636,6 +1714,11 @@ class UsageViewProvider {
       // ...and the shop answers on its own, because it is not a game (see the shop block above)
       else if (m.type === 'shop') shopHandler.handle(m);
       else if (m.type === 'login') vscode.commands.executeCommand('claudeUsage.login');
+      // THE HEADER'S BUBBLE, and it names no letter: which one is waiting is the host's answer
+      // (recap.page), so the press is a request to open the letter rather than an instruction
+      // about which. Called directly rather than through the command, because the command is a
+      // second name for this function and not a second behaviour
+      else if (m.type === 'openLetter') openLetter();
       else if (m.type === 'setConfig' && m.key) {
         vscode.workspace.getConfiguration('claudeUsage').update(m.key, m.value, vscode.ConfigurationTarget.Global)
           .then(function () { push(); }, function (e) { if (log) log.appendLine('[settings] ' + m.key + ' not written: ' + (e && e.message)); });
@@ -1726,13 +1809,17 @@ class UsageViewProvider {
       // only thing that says what is worn now. No reply, for the reason mascotSlot has none.
       // IT IS A VALUE AND NOT A TOGGLE, which matters here as it does for the pool: the window
       // says which theme it wants, so two windows pressing at the same moment land on one of the
-      // two rather than flipping past each other
+      // two rather than flipping past each other.
+      // THE WRITE ITSELF GOES THROUGH wearTheme, which is the other way a theme gets worn (the
+      // shop's own settle, on a purchase). This block had its own copy of the two lines, and the
+      // day wearTheme grew a third thing to do -- re-serving an open letter tab, which holds a
+      // theme's stylesheet as a document and not as a class -- a press on the shelf would have
+      // done two thirds of it. The guard stays out here because `push` belongs to the press
       else if (m.type === 'panelTheme' && typeof m.id === 'string') {
         const why = shop.whyNotTheme(shopHandler.owned(), m.id);
         if (why) logLine('[theme] ' + m.id + ': ' + why);
         else if (mascotSlots[shop.THEME_ID] !== m.id) {
-          mascotSlots = Object.assign({}, mascotSlots, { [shop.THEME_ID]: m.id });
-          if (extContext) extContext.globalState.update('mascotSlotsV1', mascotSlots);
+          wearTheme(m.id);
           push();
         }
       }
@@ -1886,11 +1973,120 @@ class UsageViewProvider {
   }
 }
 
+// ---------------------------------------------------------------------------------------------
+// THE WEEKLY LETTER'S TAB
+// ---------------------------------------------------------------------------------------------
+// recap.js writes a letter at every weekly reset and letter.js is the page it is read on. This is
+// the lifetime of that page, and it is the product's first editor-tab webview: there was one
+// registerWebviewViewProvider and no createWebviewPanel at all before it, so four decisions a
+// sidebar view never has to make are made here. Each is written down because none of them is
+// visible in the code.
+//
+// ONE TAB, EVER. A letter per tab would put eight weeks in the tab strip and leave closing them to
+// the reader. A second press reveals the tab that is already open; the row of dates at the head of
+// the page asks for another letter and the same tab redraws. `reveal` takes `false` for
+// preserveFocus, because a press that opens a letter is a press that wants to read it.
+//
+// retainContextWhenHidden IS OFF, and that is the cheap side of a real trade. Left on, VS Code
+// keeps the hidden page's DOM and its script alive for as long as the tab exists; this page has no
+// live state at all (no timer, no animation, nothing streaming) and is rebuilt from globalState in
+// one message, so what retaining it would buy is a scroll position and what it would cost is a
+// resident webview per letter anybody ever opened. What it costs instead is below: the page is
+// re-created when the tab comes back, so WHICH letter was open has to be remembered out here
+// (`letterShown`) rather than in the page.
+//
+// THERE IS NO WebviewPanelSerializer, so a letter tab does not survive a window reload. That is a
+// decision and not an omission: a serializer is a second way into the same read, with its own
+// failure mode at the one moment the extension has the least state (the restore happens before
+// anything has been read off disk), and what it would restore is a page that is one command press
+// away. The record is on disk either way. If a reader ever asks for the tab to come back, the
+// serializer is six lines and `letterShown` is already the state it would need.
+let letterPanel = null;
+let letterShown = null;     // which letter the open tab is showing: see retainContextWhenHidden
+
+function letterHtml(webview) {
+  // `themeOwned` decides which themes' CSS the page carries at all and `theme` is the one worn,
+  // read exactly as the sidebar reads them (the one place that answers it: shop.js, wornTheme).
+  // No art URIs: the three painted layers are scoped to the Usage tab and are not on this page
+  const owned = shopHandler.owned();
+  return renderLetter({
+    csp: webview.cspSource,
+    scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(extContext.extensionUri, 'letterview.js')),
+    title: 'Weekly letter',
+    theme: shop.wornTheme(owned, mascotSlots),
+    themeOwned: owned
+  });
+}
+
+// What the page draws, and the one write a reader causes.
+//
+// A LETTER IS READ ONCE IT HAS BEEN PUT ON THE SCREEN, and the host is what says so: the page is
+// drawn from this message, so there is nothing for the page to report back. The mark is written
+// only when it moves, and the push that follows it is what takes the envelope off the header.
+function sendLetter(id) {
+  if (!letterPanel) return;
+  const p = recap.page(id);
+  if (!p) {
+    const sd = usageCache ? usageCache.seven_day : null;
+    const next = sd && sd.resets_at ? Number(sd.resets_at) * 1000 : null;
+    const e = recap.emptyPage(next);
+    letterPanel.title = e.title;
+    letterShown = null;
+    try { letterPanel.webview.postMessage({ type: 'empty', text: e.text }); } catch (err) { /* a closed tab */ }
+    return;
+  }
+  letterShown = p.letter.id;
+  // the tab's name is the week, because a tab strip tells two of these apart by nothing else
+  letterPanel.title = p.title;
+  try {
+    // every field recap.page() composed, spelled out: the page is sent the record and the readings
+    // of it that it may not take for itself (the sentences, the labels, the token total)
+    letterPanel.webview.postMessage({
+      type: 'letter', letter: p.letter, head: p.head, note: p.note, range: p.range, nav: p.nav,
+      dayLabels: p.dayLabels, tok: p.tok,
+      // the curve as runs with a gap flag on each, or null with the sentence that stands in for it
+      // (recap.js, heroOf and thinNote): which of the two the page draws is decided there
+      hero: p.hero, thin: p.thin
+    });
+  } catch (err) { /* a closed tab */ }
+  if (recap.markRead(p.letter.id)) push();
+}
+
+// The command, the header's bubble and the date row all arrive here. `id` is null for "whichever
+// one you would show me", which is the newest (recap.page); the page's own date buttons name one
+function openLetter(id) {
+  if (letterPanel) {
+    letterPanel.reveal(vscode.ViewColumn.Active, false);
+    sendLetter(id != null ? id : letterShown);
+    return;
+  }
+  letterPanel = vscode.window.createWebviewPanel('claudeUsage.letter', 'Weekly letter',
+    vscode.ViewColumn.Active,
+    { enableScripts: true, localResourceRoots: [extContext.extensionUri], retainContextWhenHidden: false });
+  const want = id != null ? id : null;
+  letterPanel.webview.html = letterHtml(letterPanel.webview);
+  letterPanel.onDidDispose(() => { letterPanel = null; letterShown = null; });
+  letterPanel.webview.onDidReceiveMessage((m) => {
+    if (!m) return;
+    // the page asks on every load, which is also every time the tab comes back from hidden
+    if (m.type === 'ready') sendLetter(letterShown != null ? letterShown : want);
+    // ...and a date button asks for one by id. An id the record no longer holds falls back to the
+    // newest rather than to an error: eight letters are a FIFO and a tab left open for two months
+    // will ask for one that has gone (recap.page)
+    else if (m.type === 'openLetter') sendLetter(m.id);
+  });
+}
+
 function push() {
   const data = collect();
   data.signedIn = !!(auth && auth.isLoggedIn());
   const _cfg = vscode.workspace.getConfiguration('claudeUsage');
   data.cfg = { statusBar: _cfg.get('statusBar.show', 'session+weekly'), panelHidden: _cfg.get('panel.hidden', []), burnRate: _cfg.get('burnRate.enabled', true) };
+  // HOW MANY LETTERS THERE ARE AND HOW MANY ARE UNREAD, which is two numbers and the whole of what
+  // the header's bubble is told (recap.counts says why it is not the letters themselves). Zero
+  // letters and zero unread are different answers: with no letter the bubble does not change by one
+  // pixel from what fifty-one weeks of this panel have drawn
+  data.recap = recap.counts();
   if (statusItem) renderStatusBar(data);
   if (provider) provider.post(data);
   gamesAfterPush(); // the data push carries no game state, and a market position is shared
@@ -2193,6 +2389,17 @@ function activate(context) {
   // The pace series, which is persisted for one reason: four points of gain take hours to collect
   // (forecast.js), and a reader who reloads the window should not have to earn them again
   forecast.init({ load: () => context.globalState.get('forecastV1', null), save: (v) => context.globalState.update('forecastV1', v) });
+  // The weeks that have ended, written once each at the reset (recap.js). Two keys: the letters
+  // themselves, and the one-line mark of the last weekly reading that is how a reset is noticed at
+  // all. The mark is separate because the letters are an array and 8 letters FIFO is the shape the
+  // page will read; a header field on an array is a shape neither side can state
+  recap.init({
+    letters: { load: () => context.globalState.get('recapLettersV1', []), save: (v) => context.globalState.update('recapLettersV1', v) },
+    seen: { load: () => context.globalState.get('recapSeenV1', null), save: (v) => context.globalState.update('recapSeenV1', v) },
+    // it writes once a week and has no screen yet, so the output channel is the only place a
+    // refusal can be seen from
+    log: logLine
+  });
   const weeklyFirst = setTimeout(() => { weekly.scan().catch(() => {}); }, 20000);
   const weeklyTimer = setInterval(() => { weekly.scan().catch(() => {}); }, 5 * 60 * 1000);
   teamMigrateAndAsk(context);
@@ -2332,6 +2539,20 @@ function activate(context) {
       vscode.window.showWarningMessage('Claude Usage: sign-in did not complete. Open the Claude Usage output to see where it stopped.');
     }
   }));
+  // The fifth command, and the only way to a letter that has already been read: the header's
+  // bubble goes back to a heart once a letter has been opened (that is the design's own rule -- a
+  // mark that stays is a mark nobody sees), so the way back has to be somewhere that does not
+  // depend on a mark. It opens the newest letter, and with no letter at all it opens the tab and
+  // says so: a command that answered nothing would be indistinguishable from one that is broken.
+  context.subscriptions.push(vscode.commands.registerCommand('claudeUsage.openLetter', () => {
+    openLetter();
+  }));
+  // ...AND THE TAB IT OPENS IS DISPOSED WITH THE EXTENSION. A webview panel is the extension's own
+  // object and nothing else closes it, so without this an unload (an update, a disable, a reload)
+  // leaves a letter tab standing with no host behind it. It is registered once and closes whichever
+  // panel is open at the time, rather than pushing the panel itself on every openLetter: that
+  // pushes a dead entry per open and this list is never swept
+  context.subscriptions.push({ dispose: () => { if (letterPanel) letterPanel.dispose(); } });
   context.subscriptions.push(vscode.commands.registerCommand('claudeUsage.logout', async () => {
     await auth.logout();
     vscode.commands.executeCommand('setContext', 'claudeUsage.signedIn', false);
@@ -2353,6 +2574,11 @@ if (process.env.CUC_TEST) module.exports._test = {
   renderStatusBar,
   // the pace series, so a test can feed readings at chosen moments and read the sentence back
   forecast,
+  // THE TAP'S OWN DOOR, so a test can force a weekly reset through the real path rather than
+  // through a reconstruction of it. What that path's ORDER does is the whole of recap.js (the
+  // finished week's curve is gone one line later), and an order is not something a module's own
+  // test can see: this is how test/host.test.js reads the letter back out of globalState
+  processTapped,
   // how old a restored reading is allowed to claim to be. A pure function so the two stamps that
   // cannot be placed (one from the future, one from last month) are testable without a window
   restoredUsageAt,

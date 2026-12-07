@@ -454,9 +454,34 @@ function ranked(map, total, limit) {
     .map((e) => Object.assign(e, { share: total > 0 ? e.cost / total : 0 }));
 }
 
-async function report(sevenDay, now, tier) {
+// `until` BOUNDS THE AGGREGATION AT THE TOP, and it exists because the loop below had no ceiling.
+// The filter was `h < from` alone, so a page asked for a FINISHED window got every hour since, and
+// the only reason that never showed is that the one caller always asked about the window it was
+// standing in, where "since" is empty. recap.js asks about the week that just ended: a machine that
+// was off across the reset and came back three hours later would have had those three hours of a
+// NEW week counted into the totals, the projects and the models of the OLD one, and that lands in
+// storage as a permanent record (recap.js) rather than on a screen that redraws in a minute.
+//
+// DEFAULT INFINITY, so no existing caller moves by a pixel. The bound is opt-in because the present
+// window's page is right to run to the newest hour it has.
+//
+// HOUR BUCKETS ARE PLACED BY THEIR START, which is the same rule `from` already follows (`h < from`
+// drops the bucket the window opened inside), so the two ends are symmetric and one bucket cannot be
+// counted twice: the hour the reset falls in belongs to the OLDER window, because `h < until` keeps
+// it, and the next window's own `from` filter drops it.
+//
+// WHAT IS NOT BOUNDED IS `plan`. costSince(wStart) and the share estimate below are statements about
+// the present moment and about a series of readings, not about hours of transcript, and bounding them
+// would mean a second definition of the same window in the same function. The letter does not keep
+// `plan` for exactly that reason (see recap.js, and the design's "what is left out"), so nothing reads
+// an estimate about a finished week. A FUTURE CALLER THAT PASSES `until` MUST NOT READ `plan`.
+async function report(sevenDay, now, tier, until) {
   await scan(now);
   now = now || Date.now();
+  // `Number.isFinite`, not the global `isFinite`, which coerces: isFinite(null) is true and null
+  // would then be a ceiling at the epoch, which is every hour there has ever been thrown away. A
+  // caller that has no ceiling passes nothing, and nothing has to read as nothing
+  const top = Number.isFinite(until) ? until : Infinity;
   // The page covers the account's current weekly window (since its last reset), the span the
   // weekly % is about. Without a known reset it is the last seven days. A window that started
   // mid-morning spans eight calendar days, the first and last of them partly
@@ -475,7 +500,7 @@ async function report(sevenDay, now, tier) {
   for (const c of files.values()) if (c.title && !titles.has(c.session)) titles.set(c.session, c.title);
   for (const c of files.values()) {
     for (const [h, byModel] of c.hours) {
-      if (h < from) continue;
+      if (h < from || h >= top) continue;
       const day = dayOf.get(U.localDayKey(h));
       for (const [model, v] of byModel) {
         const cost = costOf(model, v);
@@ -541,6 +566,13 @@ module.exports = {
   // `priceOf` stays inside, because nothing outside this file has a use for the per-million rates
   // on their own and an export with no reader is a promise nobody asked for
   costOf,
+  // HOW FAR BACK THE TRANSCRIPTS ARE READ, which recap.js refuses on: a window that ended longer
+  // ago than this cannot have a letter written about it, because the hours it was made of have
+  // already been pruned out of `files` by scan() and no report can bring them back. A real export
+  // rather than a copied constant for the same reason costOf is one: a second `8 * DAY` written
+  // next door is a number that drifts the day this one moves, and drive.js only gets away with
+  // writing its own division out because a test asserts the two agree
+  KEEP_MS,
   // exposed for tests
   _internal: { tierKey, REFERENCE_RATE, CEILING_RATE, MAX_SAMPLES, costOf, priceOf, modelLabel, estimateRate, othersFloor, costSince, files, getSamples: () => samples, setSamples: (s) => { samples = s; } }
 };

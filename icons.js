@@ -5,6 +5,32 @@ module.exports = {
   bolt: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>',
   doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/></svg>',
   heart: '<svg viewBox="0 0 24 24" fill="#e8895a"><path d="M12 21s-8-5-8-11a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z"/></svg>',
+
+  // WHAT THE HEART BECOMES THE WEEK A LETTER ARRIVES (recap.js). The header's bubble is the one
+  // surface in this product that does not follow the theme: --bubble is #ffffff in light and #fff
+  // in dark alike (styles.js), which is why heart, warn and coin all bake a fill in, and this does
+  // the same for one more reason on top of theirs. The bubble becomes a BUTTON while a letter is
+  // waiting, so the glyph is an interactive element's only content and has to clear 3:1 rather than
+  // a decoration's nothing. Measured on white: the panel's ember (#e8895a) is 2.57:1 and misses it;
+  // #c25a34 is 4.37:1. That is not a new colour -- it is the light theme's own --focus (styles.js),
+  // lowered for this exact problem, and the pixel coin's rim above. A var() cannot be used because
+  // --focus flips BACK to ember on the dark theme while the bubble stays white, which would put
+  // 2.57:1 on the one glyph that may not have it.
+  //
+  // READ AT 14 PIXELS, which is 0.583px per unit, so the fold is a HOLE in one evenodd path rather
+  // than a stroke: a 1px line in a baked colour would be the first thing to disappear, and a hole
+  // costs the theme nothing (the coin's rim is drawn the same way).
+  //
+  // AND 3.8 UNITS IS THE VERTICAL GAP, NOT THE THICKNESS, which is the number that matters here
+  // because the fold is a chevron and not a bar. Each arm runs 9.4 across and 6.2 down, so it is
+  // inclined atan(6.2/9.4) = 33.4 degrees, and the band's own width is the vertical gap times the
+  // cosine of that: 3.8 x 0.835 = 3.17 units, which at 14px is 1.85px rather than the 2.22px the
+  // vertical reading gives. That still clears this file's floor -- the block below puts it at about
+  // 2.5 units at 15px, which is 1.56px rendered -- but by 0.29px and not by the 0.66 the wrong
+  // number claims. The hole also stays strictly inside the body on every side (3 units of envelope
+  // below its lowest point), because an evenodd subpath that crossed the outline would paint the
+  // part of it that hangs out.
+  letter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#c25a34" fill-rule="evenodd" d="M3.2 5h17.6a2.2 2.2 0 0 1 2.2 2.2v9.6a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 16.8V7.2A2.2 2.2 0 0 1 3.2 5ZM2.6 6 12 12.2 21.4 6v3.8L12 16 2.6 9.8Z"/></svg>',
   warn: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.2 22 20H2z" fill="#e5484d" stroke="#e5484d" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9.5v4.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.1" fill="#fff"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>',
   chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',

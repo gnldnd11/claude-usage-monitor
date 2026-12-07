@@ -73,13 +73,25 @@ body[data-theme="space"]{
   /* A DARK RAMP ARRIVES AS STAIRS WITHOUT A DITHER. The forest's 32x32 zero-mean noise tile,
      unchanged, 671 bytes. It has to lie on top of the ramp, so it is THE FIRST LAYER in the stack */
   --sp-dither:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAQAAADZc7J/AAACZklEQVR42lVVCXLEMAgT8P83u0aHs20nycY2IIQgOA3caw5OnT51f819zl2d3UOj7n32ec/c//3b+z0zd08LPHDNvNFye9+GV/kUHZziT+5eq8OIqJhi4ysCeATH1z1Ti5BI9n0ti57kl/CVglyWI27M5tsY455ehHYwiUHgG3fdbEoy2/vuFJalRnAN01jqaMZXQgONhrkXguV7bjLEIj6UvVnls0gfftDsvXicWBi5XY2jJMQzC+gVeJX4yLeMSuVl/FYU8r4xGB0I++16dIimJprJ9K6CCS+4gY4l2hy5G6c1jFY8Za0wJK+hARLNFYcAH2UOlzjoyNJRTZjCvmwixCLuU3fIVPUY310pUADUl2OLZQuX8FWsiDo1MT88aQKV/bpRrAf/pOojQZGNUfZkwgfkzXkKGlke9agUeKKJr+Gg6GXA9m01mP1/SH4wOpgLFTlLk3JK9SG0yfhjRuxMJNuKrs5wDbziusDtFLk7afE6aWhFTHfgyYWytvKiVs8Lja9P70dlVbN2EjqVBH06pLZ6wDPpUGPO3S2Fb4BxGkEz9M0K9hzKjfLmAdyLRPKZCtm4W9m9UiIQtt15T/0pVr1BVm6uN51HHfAGZwhU0UwohVOhVU6s3kyfnzGlMo4EbWll9E2+DhptyE0AoU8L0C+JN9RoIp7kGFaG1Z4PhoSqJp+vzV41pFV9dpSIB3cGaqAqCbgOo4nsb1S4yvA96T/DZ41HsymTwXT2a3mnA41V1tlEcjKnVftHj57aEtxRkJL3Vm95OsqJWfC+Gj2dIF7G34lAJah5xv1Ga3hIB3bWRP4ftkkO4dEhKSoAAAAASUVORK5CYII=");
+  /* THE SKY IS TWO SVG TILES AND IT IS UNDER THE DARK RAMPS, which is the whole of why the stars
+     used to read as a grid. Three repeating radial-gradients drew it before: one dot per tile,
+     every dot identical, and -- because the first background layer in CSS is the TOPMOST -- the
+     three sat over all four of the ramps below. Measured on a 351px sidebar, rows 11, 17, 24 and
+     32 came out at 0.7785 luminance against a 0.0050 sky, which is 15.1:1 and more contrast than
+     body text is asked for; row 32 is in the middle of the bottom ramp and did not drop a digit.
+     So the tiles go UNDER the ramps, and the field itself is clustered rather than periodic
+     (docs/panel-themes/live/space-sky.py, scene_field).
+     TWO TILES BECAUSE A REPEAT IS READ OFF THE BRIGHT STARS. 330x480 alone, rendered 2000px tall,
+     showed its left-hand cluster again at y~530, 1010 and 1490. The bright depth therefore has a
+     tile of its own at 1120px, longer than almost any sidebar, and the composite period is
+     lcm(480,1120) = 3360px. Both are 330 wide and CENTRED (50% 0), so a sidebar of any width cuts
+     the same middle out of them. */
   --scene:
-    radial-gradient(circle,#dfe3ff 0 .6px,transparent 1.15px) 0 0/41px 35px,
-    radial-gradient(circle,#a8b0e4 0 .5px,transparent 1px) 19px 23px/59px 49px,
-    radial-gradient(circle,#767fb8 0 .45px,transparent .9px) 33px 11px/79px 67px,
     radial-gradient(ellipse 160px 150px at 30px 100px,rgba(104,74,172,.13),transparent 74%) top/100% 300px no-repeat,
     linear-gradient(0deg,rgba(0,0,0,.58) 0,transparent 170px) bottom/100% 170px no-repeat,
     radial-gradient(ellipse 128% 300px at 50% 0,transparent 30%,rgba(0,0,0,.40) 100%) top/100% 300px no-repeat,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='330' height='1120' viewBox='0 0 330 1120'><g fill='%23eef0ff' fill-opacity='.78'><circle cx='89.38' cy='373.63' r='.93'/><circle cx='101.93' cy='731.82' r='1.48'/><circle cx='124.3' cy='472.43' r='.92'/><circle cx='185.18' cy='278.61' r='1.13'/><circle cx='78.79' cy='726.33' r='1.26'/><circle cx='295.03' cy='970.99' r='.93'/><circle cx='209.9' cy='868.6' r='1'/><circle cx='173.97' cy='212.5' r='1.04'/><circle cx='247.53' cy='707.75' r='1.31'/><circle cx='315.65' cy='1014.45' r='1.4'/><circle cx='327.22' cy='565.29' r='1.25'/><circle cx='166.94' cy='295.33' r='1.15'/><circle cx='104.45' cy='75.57' r='1.2'/><circle cx='202.08' cy='687.02' r='1.35'/><circle cx='87.97' cy='536.05' r='.91'/><circle cx='179.78' cy='525.27' r='1.39'/><circle cx='140.17' cy='387.57' r='1.23'/><circle cx='275.61' cy='354.23' r='.96'/></g><g fill='%23eef0ff' fill-opacity='.92'><circle cx='299.96' cy='470.17' r='.92'/><circle cx='66.84' cy='501.1' r='.85'/><circle cx='239.25' cy='574.28' r='1.22'/><circle cx='52.38' cy='288.17' r='1.21'/><circle cx='193.67' cy='521.93' r='1.22'/><circle cx='281.33' cy='337.6' r='1.22'/><circle cx='68.94' cy='661' r='1.19'/><circle cx='194.73' cy='847.2' r='1.31'/><circle cx='137.97' cy='742.87' r='1.15'/><circle cx='190.92' cy='842.85' r='1.2'/><circle cx='2.44' cy='181.53' r='1.41'/><circle cx='297.22' cy='700.66' r='1.19'/><circle cx='138.57' cy='525.7' r='1'/><circle cx='95.06' cy='1100.51' r='1.14'/><circle cx='189.6' cy='327.64' r='1.27'/><circle cx='199.45' cy='104.14' r='1.22'/><circle cx='156.09' cy='923.95' r='1.49'/><circle cx='44.97' cy='234.63' r='.9'/><circle cx='322.73' cy='849.1' r='.91'/><circle cx='127.61' cy='442.95' r='1.46'/></g><g fill='%23eef0ff' fill-opacity='1'><circle cx='138.25' cy='468.67' r='1.38'/><circle cx='237.85' cy='551.45' r='.92'/><circle cx='13.36' cy='857.05' r='1.32'/><circle cx='286' cy='461.78' r='1.18'/><circle cx='225.14' cy='262.23' r='1.34'/><circle cx='273.32' cy='379.47' r='1.28'/><circle cx='183.96' cy='556.36' r='1.45'/><circle cx='46.19' cy='401.95' r='1.07'/><circle cx='55.18' cy='648.76' r='1.23'/><circle cx='281.62' cy='375.65' r='.91'/><circle cx='317.25' cy='614.5' r='1.28'/><circle cx='196.68' cy='655.4' r='1'/><circle cx='188.74' cy='817.02' r='1.26'/><circle cx='164.81' cy='808.52' r='1.1'/></g><g fill='%23eef0ff' fill-opacity='.5'><path d='M138.25,464.69 L138.55,468.67 L138.25,472.66 L137.95,468.67 Z M134.26,468.67 L138.25,468.37 L142.23,468.67 L138.25,468.97 Z'/><path d='M239.25,570.47 L239.55,574.28 L239.25,578.1 L238.95,574.28 Z M235.44,574.28 L239.25,573.98 L243.07,574.28 L239.25,574.58 Z'/><path d='M52.38,284.36 L52.68,288.17 L52.38,291.98 L52.08,288.17 Z M48.57,288.17 L52.38,287.87 L56.2,288.17 L52.38,288.47 Z'/><path d='M193.67,518.11 L193.97,521.93 L193.67,525.75 L193.37,521.93 Z M189.85,521.93 L193.67,521.63 L197.5,521.93 L193.67,522.23 Z'/><path d='M101.93,727.73 L102.23,731.82 L101.93,735.9 L101.63,731.82 Z M97.85,731.82 L101.93,731.52 L106.01,731.82 L101.93,732.12 Z'/></g></svg>") 50% 0/330px 1120px repeat,
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='330' height='480' viewBox='0 0 330 480'><g fill='%236a73a8' fill-opacity='.34'><circle cx='160.75' cy='345.89' r='.51'/><circle cx='254.19' cy='384.47' r='.46'/><circle cx='100.6' cy='154.27' r='.44'/><circle cx='322.86' cy='35.23' r='.5'/><circle cx='210.59' cy='329.45' r='.6'/><circle cx='15.06' cy='344.3' r='.43'/><circle cx='120.47' cy='333.61' r='.37'/><circle cx='135.48' cy='14.24' r='.45'/><circle cx='56.2' cy='296.67' r='.55'/><circle cx='307.17' cy='318.58' r='.52'/><circle cx='238.27' cy='303.79' r='.38'/><circle cx='50.08' cy='453.78' r='.45'/><circle cx='107.97' cy='8.38' r='.34'/><circle cx='93.35' cy='316.46' r='.44'/><circle cx='274.74' cy='280.5' r='.37'/><circle cx='123.02' cy='216.07' r='.46'/><circle cx='278.06' cy='133.97' r='.33'/><circle cx='138.35' cy='402.84' r='.38'/><circle cx='37.98' cy='294.82' r='.51'/><circle cx='134.73' cy='357.89' r='.33'/><circle cx='81.08' cy='329.27' r='.48'/><circle cx='148.5' cy='345.57' r='.62'/><circle cx='215.62' cy='342.79' r='.46'/><circle cx='230.83' cy='137.54' r='.45'/><circle cx='105.31' cy='327.8' r='.41'/><circle cx='71.5' cy='249.36' r='.58'/><circle cx='29.42' cy='93.11' r='.38'/><circle cx='244.13' cy='295.83' r='.42'/><circle cx='174.89' cy='308.95' r='.44'/><circle cx='277.57' cy='443.08' r='.47'/><circle cx='241.95' cy='398.68' r='.5'/><circle cx='70.7' cy='135.98' r='.62'/><circle cx='314.26' cy='336.96' r='.38'/><circle cx='132.5' cy='233.03' r='.34'/><circle cx='229.9' cy='309.49' r='.54'/><circle cx='303.44' cy='8.2' r='.41'/><circle cx='131.18' cy='262.16' r='.49'/><circle cx='232.19' cy='409.75' r='.42'/><circle cx='72.99' cy='199.46' r='.5'/><circle cx='195.66' cy='373.07' r='.32'/><circle cx='195.72' cy='381.44' r='.42'/><circle cx='211.16' cy='162.12' r='.44'/><circle cx='6.67' cy='201.31' r='.39'/><circle cx='1.12' cy='248.45' r='.5'/><circle cx='162.32' cy='295.68' r='.54'/><circle cx='295.21' cy='385.37' r='.6'/><circle cx='106.93' cy='41.22' r='.37'/><circle cx='76.98' cy='408.32' r='.51'/><circle cx='296.22' cy='60.08' r='.6'/><circle cx='222.72' cy='69.57' r='.47'/><circle cx='225.42' cy='341.73' r='.43'/><circle cx='77.12' cy='56.57' r='.55'/><circle cx='265.77' cy='325.16' r='.6'/><circle cx='307.76' cy='343.28' r='.34'/><circle cx='225.85' cy='405.25' r='.53'/><circle cx='164.98' cy='375.74' r='.52'/></g><g fill='%236a73a8' fill-opacity='.46'><circle cx='152.4' cy='357.81' r='.52'/><circle cx='83.12' cy='386.42' r='.61'/><circle cx='90.24' cy='352.36' r='.56'/><circle cx='31.76' cy='313.03' r='.32'/><circle cx='138.42' cy='336.66' r='.55'/><circle cx='70.95' cy='306.5' r='.48'/><circle cx='100.31' cy='42.41' r='.33'/><circle cx='207.85' cy='345.35' r='.43'/><circle cx='321.68' cy='176.63' r='.41'/><circle cx='254.81' cy='345.79' r='.34'/><circle cx='275.74' cy='332.84' r='.55'/><circle cx='245.38' cy='345.4' r='.5'/><circle cx='143.93' cy='312.12' r='.56'/><circle cx='10.36' cy='383.52' r='.44'/><circle cx='287.39' cy='397.06' r='.5'/><circle cx='126' cy='389.32' r='.34'/><circle cx='110.09' cy='138.57' r='.52'/><circle cx='219.25' cy='105.95' r='.45'/><circle cx='47.08' cy='158.18' r='.61'/><circle cx='171.96' cy='318.77' r='.61'/><circle cx='319.61' cy='279.33' r='.52'/><circle cx='52.14' cy='250.01' r='.51'/><circle cx='39.89' cy='249.12' r='.34'/><circle cx='160.66' cy='385.05' r='.43'/><circle cx='105.11' cy='388.04' r='.48'/><circle cx='190.94' cy='164.95' r='.54'/><circle cx='313.12' cy='88.94' r='.33'/><circle cx='241.89' cy='42.22' r='.57'/><circle cx='121.54' cy='88.35' r='.34'/><circle cx='50.92' cy='409.19' r='.59'/><circle cx='264.37' cy='358.42' r='.48'/><circle cx='292.34' cy='157.6' r='.41'/><circle cx='157.43' cy='273.18' r='.38'/><circle cx='182.72' cy='297.25' r='.57'/><circle cx='79.57' cy='249.17' r='.58'/><circle cx='81.88' cy='330.11' r='.48'/><circle cx='233.29' cy='83.48' r='.62'/><circle cx='224.27' cy='414.76' r='.34'/><circle cx='209.37' cy='190.15' r='.36'/><circle cx='182.64' cy='41.4' r='.54'/><circle cx='102.76' cy='462.29' r='.4'/><circle cx='150.46' cy='309.86' r='.45'/><circle cx='294.56' cy='332.1' r='.41'/><circle cx='130.49' cy='221.77' r='.45'/><circle cx='99.7' cy='360.27' r='.55'/><circle cx='101.75' cy='70.95' r='.41'/><circle cx='49.69' cy='338.23' r='.51'/><circle cx='230.11' cy='120.83' r='.55'/><circle cx='58.94' cy='393.6' r='.49'/><circle cx='166.32' cy='307.38' r='.48'/><circle cx='133.61' cy='252.29' r='.48'/></g><g fill='%236a73a8' fill-opacity='.58'><circle cx='318.55' cy='419.43' r='.36'/><circle cx='171.1' cy='383.23' r='.41'/><circle cx='200.42' cy='169.56' r='.37'/><circle cx='2.13' cy='346.6' r='.42'/><circle cx='203.5' cy='339.29' r='.42'/><circle cx='46.17' cy='453.08' r='.54'/><circle cx='45.34' cy='411.5' r='.6'/><circle cx='258.81' cy='383.14' r='.38'/><circle cx='56.44' cy='391.09' r='.52'/><circle cx='309.56' cy='274.52' r='.53'/><circle cx='78.89' cy='241.1' r='.55'/><circle cx='302.95' cy='331.14' r='.51'/><circle cx='50.62' cy='170.79' r='.61'/><circle cx='284.15' cy='194.1' r='.59'/><circle cx='188.31' cy='467.47' r='.54'/><circle cx='91.31' cy='30.76' r='.52'/><circle cx='129.5' cy='240.48' r='.51'/><circle cx='73.54' cy='265.6' r='.53'/><circle cx='280.55' cy='444.61' r='.59'/><circle cx='109.45' cy='394.42' r='.34'/><circle cx='179.13' cy='338.63' r='.32'/><circle cx='218.98' cy='253.99' r='.33'/><circle cx='81.23' cy='8.88' r='.58'/><circle cx='244.73' cy='270.81' r='.54'/><circle cx='169.54' cy='57.33' r='.44'/><circle cx='326.12' cy='276.13' r='.5'/><circle cx='319.73' cy='162.47' r='.49'/><circle cx='260.69' cy='227.01' r='.58'/><circle cx='282.88' cy='141.98' r='.33'/><circle cx='9.01' cy='392.25' r='.43'/><circle cx='102.89' cy='199.73' r='.47'/><circle cx='142.13' cy='313.5' r='.5'/><circle cx='184.88' cy='332.45' r='.39'/><circle cx='141.06' cy='264.4' r='.38'/><circle cx='25.9' cy='241.83' r='.33'/><circle cx='231.46' cy='296.23' r='.47'/><circle cx='128.9' cy='4.51' r='.4'/><circle cx='98.14' cy='294.74' r='.54'/><circle cx='328.28' cy='458.01' r='.54'/><circle cx='72.65' cy='272.82' r='.39'/><circle cx='112.1' cy='363.33' r='.48'/><circle cx='245.32' cy='268.97' r='.55'/><circle cx='282.66' cy='333.8' r='.54'/></g><g fill='%23aab3e2' fill-opacity='.55'><circle cx='34.92' cy='257.66' r='.65'/><circle cx='273.77' cy='75.87' r='.67'/><circle cx='14.55' cy='413.5' r='.8'/><circle cx='95.77' cy='368.51' r='.93'/><circle cx='329.3' cy='173.71' r='.72'/><circle cx='-.7' cy='173.71' r='.72'/><circle cx='164.19' cy='3.75' r='.78'/><circle cx='17.04' cy='209.01' r='.92'/><circle cx='65.89' cy='423.56' r='.58'/><circle cx='321.11' cy='135.07' r='.67'/><circle cx='41.93' cy='12.05' r='.88'/><circle cx='70.74' cy='94.21' r='.65'/><circle cx='30.74' cy='297.32' r='.55'/><circle cx='18.5' cy='452.18' r='.89'/><circle cx='230.9' cy='460.6' r='.66'/><circle cx='148.39' cy='38.93' r='.62'/><circle cx='86.41' cy='82.56' r='.7'/><circle cx='148.42' cy='35.46' r='.73'/><circle cx='271.23' cy='338.31' r='.94'/><circle cx='217.73' cy='30.9' r='.56'/><circle cx='301.79' cy='176.2' r='.92'/></g><g fill='%23aab3e2' fill-opacity='.7'><circle cx='301.47' cy='92.61' r='.56'/><circle cx='206.56' cy='196.14' r='.71'/><circle cx='43.16' cy='135.71' r='.69'/><circle cx='118.21' cy='468.4' r='.87'/><circle cx='218.73' cy='253.89' r='.76'/><circle cx='20.35' cy='478.19' r='.88'/><circle cx='130.93' cy='181.71' r='.61'/><circle cx='132.12' cy='215.47' r='.89'/><circle cx='175.31' cy='120.54' r='.94'/><circle cx='67.6' cy='106.14' r='.77'/><circle cx='296.62' cy='83.73' r='.74'/><circle cx='241.08' cy='225.3' r='.83'/><circle cx='13.46' cy='163.67' r='.55'/><circle cx='46.95' cy='369.72' r='.87'/><circle cx='58.8' cy='447.82' r='.63'/><circle cx='202.35' cy='151.19' r='.64'/><circle cx='121.7' cy='39.45' r='.58'/><circle cx='298.7' cy='223.13' r='.75'/><circle cx='304.9' cy='55.88' r='.73'/><circle cx='253.14' cy='80.83' r='.57'/><circle cx='114.16' cy='162.62' r='.93'/><circle cx='152.71' cy='39.83' r='.65'/><circle cx='103.26' cy='9.73' r='.85'/><circle cx='299.47' cy='47.7' r='.8'/><circle cx='209.8' cy='470.51' r='.69'/></g><g fill='%23aab3e2' fill-opacity='.86'><circle cx='305.8' cy='33.46' r='.63'/><circle cx='65.28' cy='51.92' r='.81'/><circle cx='192.24' cy='65.79' r='.84'/><circle cx='216.09' cy='28.21' r='.61'/><circle cx='101.56' cy='79.35' r='.8'/><circle cx='83.07' cy='313.28' r='.57'/><circle cx='15.1' cy='54.25' r='.76'/><circle cx='236.5' cy='171.89' r='.76'/><circle cx='278.67' cy='124.56' r='.8'/><circle cx='53.49' cy='67.11' r='.78'/><circle cx='70.69' cy='139.94' r='.87'/><circle cx='248.56' cy='255.08' r='.75'/><circle cx='267.13' cy='129.31' r='.7'/><circle cx='183.16' cy='197.55' r='.7'/><circle cx='289.54' cy='141.79' r='.64'/></g></svg>") 50% 0/330px 480px repeat,
     linear-gradient(180deg,rgba(6,8,20,.5) 0,rgba(4,5,14,.2) 48%,rgba(6,8,20,.5) 100%) 0 0/100% 210px repeat-y;
 }
 /* 2 THE SCENE. One child, and it is the milky lane drifting very slowly. The second child is left
@@ -91,6 +103,105 @@ body[data-theme="space"] .th-scene > i:nth-child(1){
 @keyframes th-space-lane{
   from{transform:rotate(-27deg) translate(-13px,0);opacity:.72}
   to{transform:rotate(-27deg) translate(15px,7px);opacity:1}}
+
+/* 2b A CREW CRAB SWIMS PAST, and the empty second child is where it goes: the comment above
+   says that slot was left unpainted on purpose, and a spacewalk is the one thing a sky with no
+   nebula in it still had room for. USAGE TAB ONLY, because the band it crosses is composed against
+   this screen's mascot (see the short-panel rule at the end of this section).
+   ONE CRAB, AND THE STRUCTURE SAYS SO: html.js gives the scene two children and the lane has the
+   first, so there is nowhere for a second swimmer to stand. The frame's twenty-four are no use --
+   that layer is masked to three bands and a 43x40 crab does not fit through any of them.
+   THE SHEETS COME FROM THE ROSTER'S FREE DEAL, as --crew-1..6 (webview.js, CREW_VARS). Nothing in
+   here names a drawing, and the two patterned astronauts are on the shop's third shelf, so the one
+   thing this could get wrong -- advertising a drawing somebody has to buy -- it cannot reach.
+   A host that sends no such property draws nothing at all: the declaration is invalid and the
+   piece stays the 0x0 box it was given.
+   NINE MINUTES FOR A COLOUR TO COME BACK. 30s across, 60s of empty sky, six colours: 540s a lap,
+   and the sky is empty for two thirds of it. A crab on screen two thirds of the time would be a
+   second moving thing beside the mascot on a panel of readings.
+   IT LEAVES BY BEING CLIPPED AND NOT BY FADING. .th-scene carries overflow:hidden and the card's
+   own 15px radius (styles.js), and the card has a 1px rim light, so the edge reads as a window
+   frame; a crab dissolving in clear sky reads as a bug. The two 0.01% opacity stops (54ms each)
+   are spent outside the card, where the path starts at -14vw and ends past 114vw or above -12vh.
+   AND IT NEVER GOES OUT OF THE BOTTOM, because the regolith is down there. Left, right and up.
+   THE WALK CLOCK IS THE ROSTER'S OWN: 143ms a frame x 4 = .572s (sprites.js, walkFrames 4 on a
+   256x64 sheet of 64px cells). The ink sits at +10 +24 inside each cell and measures 43x40, which
+   is where the two background-position values come from. */
+body.tab-usage[data-theme="space"] .th-scene > i:nth-child(2){
+  left:0;top:0;width:43px;height:40px;opacity:0;z-index:2;
+  background-repeat:no-repeat;background-size:256px 64px;image-rendering:pixelated;
+  animation:th-space-swimfr .572s steps(4) infinite,
+    th-space-swimgo 540s linear infinite,
+    th-space-swimhue 540s linear infinite}
+@keyframes th-space-swimfr{from{background-position:-10px -24px}to{background-position:-266px -24px}}
+/* SIX WAYPOINTS AND A TUMBLE, not a straight line: there is nothing to swim against out here, so
+   the path wanders in y and the body turns +-10 degrees. Every stop is in vw and vh, so the path
+   is the same shape at 170px and at 600px */
+@keyframes th-space-swimgo{
+  0%{opacity:1;transform:translate(calc(-14vw - 21.5px),calc(70vh - 20px))rotate(0deg)}
+  1.1111%{transform:translate(calc(14vw - 21.5px),calc(58vh - 20px))rotate(-8deg)}
+  2.2222%{transform:translate(calc(38vw - 21.5px),calc(64vh - 20px))rotate(6deg)}
+  3.3333%{transform:translate(calc(62vw - 21.5px),calc(46vh - 20px))rotate(-9deg)}
+  4.4444%{transform:translate(calc(88vw - 21.5px),calc(52vh - 20px))rotate(5deg)}
+  5.5556%{opacity:1;transform:translate(calc(114vw - 21.5px),calc(38vh - 20px))rotate(-7deg)}
+  5.5656%{opacity:0}
+  16.6567%{opacity:0}
+  16.6667%{opacity:1;transform:translate(calc(114vw - 21.5px),calc(22vh - 20px))rotate(7deg)}
+  17.7778%{transform:translate(calc(86vw - 21.5px),calc(32vh - 20px))rotate(-6deg)}
+  18.8889%{transform:translate(calc(62vw - 21.5px),calc(26vh - 20px))rotate(9deg)}
+  20%{transform:translate(calc(38vw - 21.5px),calc(42vh - 20px))rotate(-5deg)}
+  21.1111%{transform:translate(calc(12vw - 21.5px),calc(36vh - 20px))rotate(8deg)}
+  22.2222%{opacity:1;transform:translate(calc(-14vw - 21.5px),calc(54vh - 20px))rotate(-6deg)}
+  22.2322%{opacity:0}
+  33.3233%{opacity:0}
+  33.3333%{opacity:1;transform:translate(calc(-14vw - 21.5px),calc(26vh - 20px))rotate(-6deg)}
+  34.4444%{transform:translate(calc(12vw - 21.5px),calc(38vh - 20px))rotate(8deg)}
+  35.5556%{transform:translate(calc(40vw - 21.5px),calc(30vh - 20px))rotate(-9deg)}
+  36.6667%{transform:translate(calc(66vw - 21.5px),calc(48vh - 20px))rotate(6deg)}
+  37.7778%{transform:translate(calc(90vw - 21.5px),calc(42vh - 20px))rotate(-8deg)}
+  38.8889%{opacity:1;transform:translate(calc(114vw - 21.5px),calc(62vh - 20px))rotate(5deg)}
+  38.8989%{opacity:0}
+  49.99%{opacity:0}
+  50%{opacity:1;transform:translate(calc(34vw - 21.5px),calc(-12vh - 20px))rotate(4deg)}
+  51.1111%{transform:translate(calc(46vw - 21.5px),calc(8vh - 20px))rotate(-7deg)}
+  52.2222%{transform:translate(calc(62vw - 21.5px),calc(4vh - 20px))rotate(9deg)}
+  53.3333%{transform:translate(calc(78vw - 21.5px),calc(26vh - 20px))rotate(-5deg)}
+  54.4444%{transform:translate(calc(96vw - 21.5px),calc(20vh - 20px))rotate(7deg)}
+  55.5556%{opacity:1;transform:translate(calc(114vw - 21.5px),calc(42vh - 20px))rotate(-6deg)}
+  55.5656%{opacity:0}
+  66.6567%{opacity:0}
+  66.6667%{opacity:1;transform:translate(calc(114vw - 21.5px),calc(64vh - 20px))rotate(-5deg)}
+  67.7778%{transform:translate(calc(88vw - 21.5px),calc(52vh - 20px))rotate(8deg)}
+  68.8889%{transform:translate(calc(64vw - 21.5px),calc(58vh - 20px))rotate(-9deg)}
+  70%{transform:translate(calc(40vw - 21.5px),calc(42vh - 20px))rotate(6deg)}
+  71.1111%{transform:translate(calc(14vw - 21.5px),calc(48vh - 20px))rotate(-7deg)}
+  72.2222%{opacity:1;transform:translate(calc(-14vw - 21.5px),calc(34vh - 20px))rotate(5deg)}
+  72.2322%{opacity:0}
+  83.3233%{opacity:0}
+  83.3333%{opacity:1;transform:translate(calc(-14vw - 21.5px),calc(48vh - 20px))rotate(6deg)}
+  84.4444%{transform:translate(calc(10vw - 21.5px),calc(36vh - 20px))rotate(-8deg)}
+  85.5556%{transform:translate(calc(28vw - 21.5px),calc(40vh - 20px))rotate(7deg)}
+  86.6667%{transform:translate(calc(42vw - 21.5px),calc(18vh - 20px))rotate(-6deg)}
+  87.7778%{transform:translate(calc(50vw - 21.5px),calc(10vh - 20px))rotate(9deg)}
+  88.8889%{opacity:1;transform:translate(calc(52vw - 21.5px),calc(-12vh - 20px))rotate(-4deg)}
+  88.8989%{opacity:0}
+  100%{opacity:0;transform:translate(calc(-14vw - 21.5px),calc(70vh - 20px))rotate(0deg)}}
+@keyframes th-space-swimhue{
+  0%,5.5556%{background-image:var(--crew-1)}
+  14.6667%,22.2222%{background-image:var(--crew-2)}
+  31.3333%,38.8889%{background-image:var(--crew-3)}
+  48%,55.5556%{background-image:var(--crew-4)}
+  64.6667%,72.2222%{background-image:var(--crew-5)}
+  81.3333%,88.8889%{background-image:var(--crew-6)}
+  100%{background-image:var(--crew-1)}}
+/* A SHORT PANEL HAS NO ROOM FOR IT. The band bottoms out at 70vh, and the mascot's ink starts
+   28.55px above the card's floor and stands about 41px tall (the figure the regolith was composed
+   against, at the top of this file). At 700px that leaves 90px of clear sky; at 420px the lowest
+   point of the swim is 342px and the mascot's head is at 340, so the crab lands on it. It comes
+   off rather than being re-pathed: a band that clears a 420px panel is 20px of sky at 700px */
+@media (max-height:520px){
+  body.tab-usage[data-theme="space"] .th-scene > i:nth-child(2){display:none}
+}
 
 /* 3a THE WINDOW THIS FRAME PAINTS THROUGH. Three bands, and they override the shell's four
    strips. There is no bottom band because the bottom is where the regolith stands: a strip of sky
@@ -331,9 +442,11 @@ body.tab-usage[data-theme="space"] .stats{
 body.tab-usage[data-theme="space"] .stat + .stat{box-shadow:inset 1px 0 0 rgba(255,255,255,.06)}
 body.tab-usage[data-theme="space"] .wk-more{background:rgba(255,255,255,.09)}
 
-/* 8 A NARROW SIDEBAR. Turn the dome, the mount and the dish off, and pull the side bands in to
-   16px */
+/* 8 A NARROW SIDEBAR. Turn the dome, the mount and the dish off, pull the side bands in to 16px,
+   and take the swimmer off too: the card is 150px wide down here and a 43px crab is 29% of it.
+   What reads as a figure crossing a sky at 250px reads as an object filling the panel at 150 */
 @media (max-width:232px){
+  body.tab-usage[data-theme="space"] .th-scene > i:nth-child(2){display:none}
   body.tab-usage[data-theme="space"] .th-floor > i:nth-child(4),
   body.tab-usage[data-theme="space"] .th-floor > i:nth-child(5),
   body.tab-usage[data-theme="space"] .th-floor > i:nth-child(6){display:none}

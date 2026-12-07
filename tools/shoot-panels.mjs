@@ -391,6 +391,35 @@ export const SHOTS = {
     tab: 'usage',
     weekly: true
   },
+  // ...AND THE SAME SHEET WITH A LETTER IN THE RECORD, which is a different screen and not a
+  // dressed-up version of this one: a hairline and a row appear at the foot of it (styles.js,
+  // .wk-hr and .wk-letter), and that row is the only entrance to a letter once the header's
+  // envelope has gone back to a heart. It was in NO picture until 2026-12-07, because the push this
+  // harness sends carried no letter count at all (usageData, `recap`), and the shot above sends no
+  // push whatever.
+  // MEASURING SHOTS, both of them, for the reason the shot above is not one: they carry a `usage`
+  // block, which is invented readings, so test/shots.test.js refuses them media/. The sheet itself
+  // is the real builder's output in all three.
+  // TWO AND NOT ONE. The pair is the same sheet with the row and without it, everything else held:
+  // the absent state is a state -- a fresh install's first week has no letter and must not grow a
+  // row that opens nothing -- and a picture of the row alone cannot show that the rest of the foot
+  // is unchanged. 1 unread is what draws the envelope on the header too, so the shot that carries
+  // it is also the one place this harness can measure that mark.
+  // AND NOT THREE. The third state of `recap` is a letter that has been READ (n of 1, 0 unread):
+  // the foot keeps its row and the header's mark turns back into a heart, so it is these two
+  // pictures' geometry and nothing new between them. Probed on the pair below: the envelope is
+  // 28x26 around a 14x14 glyph and the heart 22x20 around a 12x12 one, and that is the whole of
+  // the difference the header has (styles.js, .bubble.letter).
+  // `still` because these two push READINGS and the shot above pushes none: every bar on the Usage
+  // tab is a width transition, and the sheet does not cover the whole of the card it opens over.
+  'weekly-letter': {
+    file: 'measure-weekly-letter', tab: 'usage', weekly: true, measure: true, still: true,
+    usage: { pct: 42, weekly: 61, recap: { n: 1, unread: 1 } }
+  },
+  'weekly-plain': {
+    file: 'measure-weekly-plain', tab: 'usage', weekly: true, measure: true, still: true,
+    usage: { pct: 42, weekly: 61, recap: { n: 0, unread: 0 } }
+  },
   // --- THE DASHBOARD, WITH THIS MACHINE'S OWN READINGS --------------------------------------
   // THE ONE SHOT THAT IS NOT THE SAME PICTURE TWICE, and the only one allowed to write
   // media/usage-panel.png. Every figure in it was read off this disk by tools/live-readings.cjs
@@ -619,6 +648,38 @@ export const SHOTS = {
   'mine-rest': {
     file: 'measure-mine-rest', tab: 'games', door: 'mine', measure: true,
     quiet: true, mine: { tok: 13000000, step: 1, depth: 1301 }
+  },
+  // --- THE WEEKLY LETTER, WHICH IS NOT THE SIDEBAR -------------------------------------------
+  // A different document (letter.js, an editor tab) and the only shots in this file that do not go
+  // through renderPage. Both are MEASURING shots and both have to be, for two reasons that agree:
+  // the letter behind them is invented, which is rule 2 of this file; and a real one's project rows
+  // are the reader's own FOLDER NAMES, so a picture of this screen taken from a record would
+  // publish somebody's directory tree. Nothing about this screen may reach media/.
+  //
+  // WIDTH IS THE SHOT'S OWN, which nothing else here needs: every other picture is a 351px sidebar
+  // and this is a 720px sheet centred in an editor group. 880 leaves 80 either side, which is what
+  // the sheet is measured against. --width still overrides it.
+  // `still` because every bar on the page is a block with a height, and a transition caught
+  // mid-flight under the virtual clock is the defect that shipped a listing picture of an empty
+  // bar once already (see `usage-live`).
+  recap: {
+    file: 'measure-recap', letter: true, measure: true, still: true,
+    width: 880, bg: { light: '#ffffff', dark: '#1f1f1f' }
+  },
+  // ...and the first seven days of every install, which is a screen and not an absence: no letter
+  // is written until a week has ended (recap.js refuses a made-up one), so the command opens the
+  // tab and the page says so. It is the one state of this screen a letter cannot produce.
+  'recap-empty': {
+    file: 'measure-recap-empty', letter: 'empty', measure: true, still: true,
+    width: 880, bg: { light: '#ffffff', dark: '#1f1f1f' }
+  },
+  // ...and the week this PC was only on for an hour of, which is the design's THIN state: under
+  // four readings the curve is not drawn at all, the day bars take its height, and the head gains
+  // a line saying how many readings there were (recap.js, MIN_HERO_PTS and thinNote). It is a
+  // layout only a short curve produces, and the fixture above cannot be short and long at once
+  'recap-thin': {
+    file: 'measure-recap-thin', letter: 'thin', measure: true, still: true,
+    width: 880, bg: { light: '#ffffff', dark: '#1f1f1f' }
   }
 };
 
@@ -654,7 +715,7 @@ function shopPush(owned, pref) {
   });
   return shop.push(rec, pref || {});
 }
-function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow, wall }) {
+function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow, wall, recap }) {
   const now = Date.now(), sec = Math.floor(now / 1000);
   const agents = [
     { name: 'code-reviewer', model: 'opus', description: 'Reviews a change.' },
@@ -736,14 +797,72 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     // drawing in it (the quiet one, since the sleeping crab arrived) cannot be measured any other
     // way, because the drawing it falls back to is the one that was always there.
     // --panel-theme buys the theme and chooses it, which is the only way to reach a repainted
-    // card here: the free theme wins every other way, the same as a scene's fallback does
-    shop: shop || shopPush((bought ? ['mascot:float'] : []).concat(PANEL_THEME ? ['theme:' + PANEL_THEME] : []),
+    // card here: the free theme wins every other way, the same as a scene's fallback does.
+    //
+    // THE CATALOG KEY, NOT THE SLOT. `shopPush` buys by KEY and reads the price off `itemOf`
+    // (shop.js), and a theme's key is its bare id: `itemOf('theme:space')` is null and the `.price`
+    // behind it threw, so --panel-theme threw on every theme in the register. The `owned` map it
+    // builds was never wrong, because `slotOf('space')` answers `theme:space` either way, which is
+    // why this only ever showed up as a crash and never as a mis-drawn card.
+    shop: shop || shopPush((bought ? ['mascot:float'] : []).concat(PANEL_THEME ? [PANEL_THEME] : []),
       Object.assign(bought ? { burn: 'float' } : {}, PANEL_THEME ? { theme: PANEL_THEME } : {}, worn || {})),
     credits: { balance: 1240, today: 86, frac: 3, perCredit: 10000, counting: false },
     // the weather as the host sends it, and only when it is asked for: a push with no `snow` on it
     // leaves the panel exactly as a push from an older host does (webview.js, applySnow)
     snow: snow ? { on: true } : undefined,
+    // HOW MANY WEEKLY LETTERS ARE IN THE RECORD, AND HOW MANY ARE UNREAD (extension.js, which reads
+    // recap.counts). Two numbers on every push, and the only two the panel has about the weeks that
+    // are over. They draw two things and this harness drew NEITHER of them until 2026-12-07,
+    // because the field was simply absent: the header's envelope (webview.js, renderBubble -- the
+    // bubble is left untouched at n of 0, becomes a heart at n with nothing unread, and an envelope
+    // with a pop when one is waiting) and the row at the foot of the weekly sheet (renderWeekly,
+    // #wkLetter, the only entrance to a letter once the bubble has gone back to a heart).
+    // ZERO IS THE DEFAULT AND THAT IS A DECISION. It is a fresh install's first seven days, the one
+    // state in which neither mark exists, and it is what every shot in this file was already
+    // drawing -- so the default changes no picture, and the states that DO draw something are
+    // reached by a shot asking for them (weekly-letter below). The other way round would have put
+    // an envelope on the header of every measuring shot and made the ordinary panel the odd one.
+    recap: { n: (recap && recap.n) || 0, unread: (recap && recap.unread) || 0 },
     cfg: { statusBar: 'session+weekly', panelHidden: hide || [], burnRate: true }
+  };
+}
+
+// One shot's `usage` block and the flags that override it, as the push and the line printed
+// beside it. IT IS A FUNCTION BECAUSE TWO BRANCHES NEED IT: the plain Usage-tab shots, and the
+// weekly sheet, which is drawn over a panel and reads that panel's last push for the one thing on
+// it the sheet's own message does not carry (the letter count; see `recap` above).
+function usagePush(shot, f) {
+  // --worn quiet=sleep,typing=working: which drawing is in which scene, as the reader's own
+  // stored choice. Unknown scenes and drawings are dropped by shop.js, not here
+  const worn = String(f.worn || '').split(',').filter(Boolean).reduce((o, pair) => {
+    const [k, v] = pair.split('=');
+    if (k && v) o[k.trim()] = v.trim();
+    return o;
+  }, {});
+  // --hide weekly,tiles: THE READER'S OWN HIDDEN LIST, which no other flag can reach. Every
+  // one of these switches takes a BOX off the Usage tab, and a box that is gone is the one
+  // thing a stylesheet written against the boxes that are there cannot be checked against.
+  // 1.47.0 shipped a defect on exactly such a screen (2026-12-03, reported off a real install)
+  // and this harness had no way to draw it.
+  // --snow: DECEMBER FORCED ON. The host only ever sends the weather in December, so eleven
+  // months of the year the falling snow is unreachable here and cannot be shot at all.
+  const hide = String(f.hide || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow, wall: f.wall != null ? f.wall : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
+  const r = want.recap || {};
+  return {
+    data: usageData(want),
+    note: (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
+      + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
+      + (want.stale ? ', usage 18m old' : '') + (want.quiet ? ', last reply 10m ago' : '')
+      + (want.bought ? ', the floating crab bought and worn' : '')
+      + (hide.length ? ', hidden: ' + hide.join('+') : '')
+      + (want.snow ? ', December, snow falling' : '')
+      + (want.wall != null ? ', the forecast line at ' + String(want.wall).split(',')[0] + 'h' : '')
+      // the letter count is printed whichever way it falls, because "no letter yet" is a state of
+      // this panel and not a missing field: a report that only mentioned it when it was non-zero
+      // would read exactly like the harness that never sent it at all
+      + ', letters ' + (r.n || 0) + (r.n ? ' (' + (r.unread || 0) + ' unread)' : '')
+      + ' (invented readings)'
   };
 }
 
@@ -937,6 +1056,107 @@ function playUntil(id, shot, balance) {
   return out;
 }
 
+// THE PROBE'S OWN FUNCTIONS, AS ONE STRING, because there are two pages to measure now and only
+// one probe grammar. The sidebar's page (renderPage) and the weekly letter's (renderLetterPage) are
+// different documents with different boots, and a selector that answered one thing on one of them
+// and another on the other would make every figure in a report ambiguous about which page it came
+// off. Injected into both boots after each has defined its own PROBE list.
+const PROBE_JS = `
+  // how many LINES a flex row wrapped into, by grouping its children on vertical overlap. The
+  // question "is the amount row two lines or three" is not answerable from the stylesheet
+  function lines(box) {
+    var ks = [].slice.call(box.children).map(function (c) { var r = c.getBoundingClientRect(); return [r.top, r.bottom]; });
+    var rows = [];
+    ks.forEach(function (k) {
+      for (var i = 0; i < rows.length; i++) if (k[0] < rows[i][1] && k[1] > rows[i][0]) {
+        rows[i][0] = Math.min(rows[i][0], k[0]); rows[i][1] = Math.max(rows[i][1], k[1]); return;
+      }
+      rows.push([k[0], k[1]]);
+    });
+    return rows.length;
+  }
+  // Every type size one root RENDERS, and what asks for it. A stylesheet cannot be counted by
+  // hand: a rule may be overridden, may never match anything, or may sit in a subtree that is
+  // not on screen, and none of those is a size the reader sees.
+  function fontsUnder(sel) {
+    var root = document.querySelector(sel);
+    if (!root) return null;
+    var seen = {};
+    [root].concat([].slice.call(root.querySelectorAll('*'))).forEach(function (e) {
+      if (!e.getClientRects().length) return;      // hidden, or inside something hidden
+      var own = [].slice.call(e.childNodes).some(function (n) { return n.nodeType === 3 && n.data.trim(); });
+      if (!own) return;                            // a wrapper's size is not on screen
+      var k = getComputedStyle(e).fontSize;
+      var cls = e.getAttribute && e.getAttribute('class');
+      var who = e.id ? '#' + e.id : (cls ? '.' + String(cls).split(/\\s+/)[0] : e.localName);
+      if (!seen[k]) seen[k] = [];
+      if (seen[k].indexOf(who) < 0) seen[k].push(who);
+    });
+    return seen;
+  }
+  function probe() {
+    // SETTLED GEOMETRY, not a frame of an animation. The panel's fold runs 450ms of transition and
+    // this harness runs under Chrome's virtual clock, where a transition sometimes advances with
+    // the clock and sometimes makes no progress at all: measured over four runs of the same
+    // command at a 700ms delay, one came back with the ring column still at its full 88x180 and
+    // the card 141px taller than its folded height, while the properties that are NOT animated
+    // (the meter margins) were already final. Waiting longer does not fix that, because the frames
+    // the transition needs may never be produced.
+    // So the measurement pins the page's own no-animation class first (styles.js, .notrans, which
+    // the product uses for its first paint): transition:none resolves every property to its target
+    // at once, which is the value a reader ends up looking at and the only value worth printing.
+    try { document.body.classList.add('notrans'); void document.body.offsetWidth; } catch (e) {}
+    var out = {};
+    PROBE.forEach(function (sel) {
+      if (sel.indexOf('fonts:') === 0) { out[sel] = fontsUnder(sel.slice(6)); return; }
+      // "ink:<sel>" is the PAINTED size of an object-fit:contain image, which is not its box.
+      // Once a picture is given a box of its own (.cr-art), getBoundingClientRect answers with the
+      // box for every ratio alike and the drawing's real size on screen becomes invisible to a
+      // probe. This is the one question those rows of docs/shop-spec.md are actually asking.
+      // "rect:<sel>" is the plain box of an element, in CSS pixels of the page. It is what a
+      // PIXEL measurement needs: the contrast of a figure against a theme's landscape cannot be
+      // computed from tokens (the landscape is a stack of gradients), so it is read off the
+      // rendered PNG, and the crop has to come from the page rather than from a guess
+      if (sel.indexOf('rect:') === 0) {
+        var re = document.querySelector(sel.slice(5));
+        if (!re) { out[sel] = null; return; }
+        var rb = re.getBoundingClientRect();
+        out[sel] = { w: +rb.width.toFixed(2), h: +rb.height.toFixed(2),
+          x: +rb.left.toFixed(2), y: +rb.top.toFixed(2), lines: 1, font: '', color: '',
+          clipped: false, text: '' };
+        return;
+      }
+      if (sel.indexOf('ink:') === 0) {
+        var im = document.querySelector(sel.slice(4));
+        if (!im || !im.naturalWidth) { out[sel] = null; return; }
+        var ib = im.getBoundingClientRect(), ar = im.naturalWidth / im.naturalHeight;
+        var iw = Math.min(ib.width, ib.height * ar), ih = Math.min(ib.height, ib.width / ar);
+        out[sel] = { w: +iw.toFixed(2), h: +ih.toFixed(2), x: +ib.left.toFixed(2), y: +ib.top.toFixed(2),
+          lines: 1, font: im.naturalWidth + 'x' + im.naturalHeight, color: '', clipped: false,
+          text: 'ratio ' + ar.toFixed(3) + ', box ' + ib.width.toFixed(2) + ' x ' + ib.height.toFixed(2) };
+        return;
+      }
+      var e = document.querySelector(sel);
+      if (!e) { out[sel] = null; return; }
+      var r = e.getBoundingClientRect(), cs = getComputedStyle(e);
+      out[sel] = {
+        w: +r.width.toFixed(2), h: +r.height.toFixed(2),
+        // page coordinates too: a question like "does this bubble point at that head" is about
+        // where two boxes are relative to each other, which a width and a height cannot answer
+        x: +r.left.toFixed(2), y: +r.top.toFixed(2),
+        lines: e.children.length ? lines(e) : 1,
+        font: cs.fontSize + '/' + cs.fontWeight, color: cs.color,
+        clipped: e.scrollWidth > e.clientWidth + 1,
+        text: (e.textContent || '').trim().slice(0, 60)
+      };
+    });
+    var tag = document.createElement('script');
+    tag.type = 'application/json'; tag.id = 'cuc-probe';
+    tag.textContent = JSON.stringify(out);
+    document.body.appendChild(tag);
+  }
+`;
+
 function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, click, probe, tall, plain, still }) {
   const html = require(path.join(ROOT, 'html.js'));
   const registry = require(path.join(ROOT, 'games/registry.js'));
@@ -1054,99 +1274,7 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
   // always a list, so the page has one shape to drive: one press and three are the same loop
   var CLICK = ${JSON.stringify([].concat(click || []))};
   var PROBE = ${JSON.stringify(probe || null)};
-  // how many LINES a flex row wrapped into, by grouping its children on vertical overlap. The
-  // question "is the amount row two lines or three" is not answerable from the stylesheet
-  function lines(box) {
-    var ks = [].slice.call(box.children).map(function (c) { var r = c.getBoundingClientRect(); return [r.top, r.bottom]; });
-    var rows = [];
-    ks.forEach(function (k) {
-      for (var i = 0; i < rows.length; i++) if (k[0] < rows[i][1] && k[1] > rows[i][0]) {
-        rows[i][0] = Math.min(rows[i][0], k[0]); rows[i][1] = Math.max(rows[i][1], k[1]); return;
-      }
-      rows.push([k[0], k[1]]);
-    });
-    return rows.length;
-  }
-  // Every type size one root RENDERS, and what asks for it. A stylesheet cannot be counted by
-  // hand: a rule may be overridden, may never match anything, or may sit in a subtree that is
-  // not on screen, and none of those is a size the reader sees.
-  function fontsUnder(sel) {
-    var root = document.querySelector(sel);
-    if (!root) return null;
-    var seen = {};
-    [root].concat([].slice.call(root.querySelectorAll('*'))).forEach(function (e) {
-      if (!e.getClientRects().length) return;      // hidden, or inside something hidden
-      var own = [].slice.call(e.childNodes).some(function (n) { return n.nodeType === 3 && n.data.trim(); });
-      if (!own) return;                            // a wrapper's size is not on screen
-      var k = getComputedStyle(e).fontSize;
-      var cls = e.getAttribute && e.getAttribute('class');
-      var who = e.id ? '#' + e.id : (cls ? '.' + String(cls).split(/\\s+/)[0] : e.localName);
-      if (!seen[k]) seen[k] = [];
-      if (seen[k].indexOf(who) < 0) seen[k].push(who);
-    });
-    return seen;
-  }
-  function probe() {
-    // SETTLED GEOMETRY, not a frame of an animation. The panel's fold runs 450ms of transition and
-    // this harness runs under Chrome's virtual clock, where a transition sometimes advances with
-    // the clock and sometimes makes no progress at all: measured over four runs of the same
-    // command at a 700ms delay, one came back with the ring column still at its full 88x180 and
-    // the card 141px taller than its folded height, while the properties that are NOT animated
-    // (the meter margins) were already final. Waiting longer does not fix that, because the frames
-    // the transition needs may never be produced.
-    // So the measurement pins the page's own no-animation class first (styles.js, .notrans, which
-    // the product uses for its first paint): transition:none resolves every property to its target
-    // at once, which is the value a reader ends up looking at and the only value worth printing.
-    try { document.body.classList.add('notrans'); void document.body.offsetWidth; } catch (e) {}
-    var out = {};
-    PROBE.forEach(function (sel) {
-      if (sel.indexOf('fonts:') === 0) { out[sel] = fontsUnder(sel.slice(6)); return; }
-      // "ink:<sel>" is the PAINTED size of an object-fit:contain image, which is not its box.
-      // Once a picture is given a box of its own (.cr-art), getBoundingClientRect answers with the
-      // box for every ratio alike and the drawing's real size on screen becomes invisible to a
-      // probe. This is the one question those rows of docs/shop-spec.md are actually asking.
-      // "rect:<sel>" is the plain box of an element, in CSS pixels of the page. It is what a
-      // PIXEL measurement needs: the contrast of a figure against a theme's landscape cannot be
-      // computed from tokens (the landscape is a stack of gradients), so it is read off the
-      // rendered PNG, and the crop has to come from the page rather than from a guess
-      if (sel.indexOf('rect:') === 0) {
-        var re = document.querySelector(sel.slice(5));
-        if (!re) { out[sel] = null; return; }
-        var rb = re.getBoundingClientRect();
-        out[sel] = { w: +rb.width.toFixed(2), h: +rb.height.toFixed(2),
-          x: +rb.left.toFixed(2), y: +rb.top.toFixed(2), lines: 1, font: '', color: '',
-          clipped: false, text: '' };
-        return;
-      }
-      if (sel.indexOf('ink:') === 0) {
-        var im = document.querySelector(sel.slice(4));
-        if (!im || !im.naturalWidth) { out[sel] = null; return; }
-        var ib = im.getBoundingClientRect(), ar = im.naturalWidth / im.naturalHeight;
-        var iw = Math.min(ib.width, ib.height * ar), ih = Math.min(ib.height, ib.width / ar);
-        out[sel] = { w: +iw.toFixed(2), h: +ih.toFixed(2), x: +ib.left.toFixed(2), y: +ib.top.toFixed(2),
-          lines: 1, font: im.naturalWidth + 'x' + im.naturalHeight, color: '', clipped: false,
-          text: 'ratio ' + ar.toFixed(3) + ', box ' + ib.width.toFixed(2) + ' x ' + ib.height.toFixed(2) };
-        return;
-      }
-      var e = document.querySelector(sel);
-      if (!e) { out[sel] = null; return; }
-      var r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-      out[sel] = {
-        w: +r.width.toFixed(2), h: +r.height.toFixed(2),
-        // page coordinates too: a question like "does this bubble point at that head" is about
-        // where two boxes are relative to each other, which a width and a height cannot answer
-        x: +r.left.toFixed(2), y: +r.top.toFixed(2),
-        lines: e.children.length ? lines(e) : 1,
-        font: cs.fontSize + '/' + cs.fontWeight, color: cs.color,
-        clipped: e.scrollWidth > e.clientWidth + 1,
-        text: (e.textContent || '').trim().slice(0, 60)
-      };
-    });
-    var tag = document.createElement('script');
-    tag.type = 'application/json'; tag.id = 'cuc-probe';
-    tag.textContent = JSON.stringify(out);
-    document.body.appendChild(tag);
-  }
+${PROBE_JS}
   window.addEventListener('load', function () {
     // the replies the host would have sent, in the order it would have sent them. A panel tells its
     // own reply from a late one by \`n\`, and the numbers here are the ones the driver answered with
@@ -1275,6 +1403,200 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
 }
 
 // ---------------------------------------------------------------------------------------------
+// the weekly letter's page, which is a DIFFERENT DOCUMENT
+// ---------------------------------------------------------------------------------------------
+// letter.js serves an editor TAB and not the sidebar (recap.js writes what is on it), so it has
+// its own markup, its own stylesheet and its own client. It is shot the same way everything else
+// here is -- the real page, the real script, Chrome, with acquireVsCodeApi stubbed -- and the boot
+// below is the small half of renderPage's: there is no stored view to restore, no game to open and
+// nothing to press on the way in, so what is left is the locale, the API stub, one message and the
+// height.
+//
+// THE VIEWPORT IS NOT PRETENDED HERE, and that is the one real difference from the page above. The
+// sidebar's width is faked because this platform will not make a Chrome window narrower than about
+// 500px and the panel's own responsive rule reads window.innerWidth. The letter's one breakpoint is
+// a MEDIA QUERY (letterstyles.js, 560px), which the browser answers off the real viewport and no
+// script can lie to. So a letter is measured at whatever --width the window really is, and the
+// folded layout cannot be shot below about 500px at all. Said rather than worked around: a faked
+// innerWidth would move nothing here and would read as though it had.
+function renderLetterPage({ message, theme, width, bg, probe, still }) {
+  const letter = require(path.join(ROOT, 'letter.js'));
+  let page = letter.renderLetter({
+    csp: '*', scriptUri: 'letterview.js', title: 'Weekly letter',
+    // the same resolution the host makes, from the same flag the sidebar's shots use: --panel-theme
+    theme: PANEL_THEME, themeOwned: null
+  });
+  // the shipped CSP is written for a vscode-webview:// origin and refuses file:// scripts. The one
+  // line of the page this harness removes, exactly as above
+  page = page.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
+  const boot = `
+<base href="${pathToFileURL(ROOT + path.sep).href}">
+<style>
+  /* the editor's background, which this page does not own: body is transparent in styles.js and
+     what is beside the 720px sheet belongs to the editor theme */
+  html,body{background:${bg};margin:0;}
+  html{-webkit-font-smoothing:antialiased;}
+  #shot-vp{position:relative;}
+</style>
+<script>
+(function () {
+  ['toLocaleTimeString', 'toLocaleDateString', 'toLocaleString'].forEach(function (k) {
+    var orig = Date.prototype[k];
+    Date.prototype[k] = function (loc, opt) { return orig.call(this, loc && loc.length ? loc : 'en-US', opt); };
+  });
+  window.acquireVsCodeApi = function () {
+    return {
+      getState: function () { return {}; },
+      setState: function (s) { return s; },
+      postMessage: function (m) { (window.__posted = window.__posted || []).push(m); }
+    };
+  };
+  var MSG = ${JSON.stringify(message)};
+  var PROBE = ${JSON.stringify(probe || null)};
+${PROBE_JS}
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      // the one message the host would have sent, which is what the page asked for on load
+      window.postMessage(MSG, '*');
+      setTimeout(function () {
+        if (PROBE) probe();
+        var w = document.querySelector('#shot-vp');
+        document.title = 'CUCH:' + Math.ceil(w.getBoundingClientRect().height + 2);
+      }, 400);
+    }, 60);
+  });
+})();
+</script>`;
+  if (still) {
+    page = page.replace('</head>',
+      '<style>*,*::before,*::after{transition:none !important;}</style></head>');
+  }
+  page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8">' + boot);
+  page = page.replace(/<body([^>]*)>/, (_m, attrs) =>
+    '<body' + attrs + (theme === 'light' ? ' class="vscode-light"' : '') + '><div id="shot-vp">')
+             .replace('</body>', '</div></body>');
+  if (page.indexOf('id="shot-vp"') < 0) throw new Error('the letter page has no <body> to wrap');
+  return page;
+}
+
+// ONE FIXED LETTER, BUILT THROUGH THE REAL READER. The four letters below are invented (which is
+// why the shots that use them are measuring shots and may never write into media/), but the page
+// is not assembled here: they are handed to recap.init as the record, and recap.page() produces
+// the title, the date range, the row of older dates and EVERY SENTENCE. So this shot measures the
+// shipped prose composer and not a copy of its output, which is the same discipline every game
+// shot in this file keeps about its engine.
+//
+// WHY FOUR. The head sentence is a comparison with the week before, so one letter cannot produce
+// it; the date row is the OTHER letters, so it cannot be seen with fewer than two. Four is the
+// design's own example (NOV 28 - DEC 5, with Nov 21, Nov 14 and Nov 7 behind it) and the one that
+// shows the row wrapping or not.
+//
+// THE NAMES ARE MADE UP ON PURPOSE. A real letter's project rows are the reader's own folder names,
+// which is the second reason these shots are fenced off from the listing: a picture of this screen
+// taken from a real record would publish somebody's directory tree.
+//
+// AND MADE UP MEANS CHECKED AGAINST THE FOLDERS NEXT TO THIS ONE, because this file is the one part
+// of the fence that goes out either way: the shots stay in tools/.measure/, but tools/ is in the
+// subtree that is pushed to the public mirror, so a name invented out of the room it was written in
+// ships as source whether or not a picture of it does. One of these was `room-planner`, which is a
+// real sibling of this checkout, sitting directly under a comment declaring that none of them are.
+const LETTER_WEEKS = [
+  // [from, end %, tokens, requests, cost] -- oldest first, one week apart
+  { from: Date.UTC(2026, 10, 7, 9, 0), end: 58 },
+  { from: Date.UTC(2026, 10, 14, 9, 0), end: 71 },
+  { from: Date.UTC(2026, 10, 21, 9, 0), end: 75 },
+  { from: Date.UTC(2026, 10, 28, 9, 0), end: 64 }
+];
+// The newest week in full. Its day rows sum to the token total above them, because they are two
+// readings of one aggregation in a real letter and a picture in which they disagree is a picture of
+// a bug nobody has
+const LETTER_DAYS = [
+  ['2026-11-28', 420000, 300000], ['2026-11-29', 180000, 180000],
+  ['2026-11-30', 1250000, 820000], ['2026-12-01', 980000, 610000],
+  ['2026-12-02', 1540000, 960000], ['2026-12-03', 1120000, 780000],
+  ['2026-12-04', 1310000, 870000], ['2026-12-05', 300000, 240000]
+];
+function letterFixture(kind) {
+  const empty = kind === 'empty';
+  const thin = kind === 'thin';
+  const recap = require(path.join(ROOT, 'recap.js'));
+  const DAY_MS = 24 * 3600 * 1000;
+  const HOUR = 3600 * 1000;
+  const letters = LETTER_WEEKS.map((w, i) => {
+    const to = w.from + 7 * DAY_MS;
+    const newest = i === LETTER_WEEKS.length - 1;
+    // one pair per whole point, which is what forecast.js hands over (recap.js, snapshot)
+    //
+    // AND ONE OVERNIGHT GAP IN THE WEEK THAT IS DRAWN, because the dashed segment is a state of
+    // this screen that an evenly spaced curve cannot show. Everything past the halfway point is
+    // pushed eight hours later, which leaves one gap of about ten hours and every other gap at
+    // about two and a half: the same shape as the longest real gap measured on the author's own
+    // machine (9.76 h, recap.js MAX_GAP_MS). The span is 6.0 days rather than 6.6 so the shifted
+    // tail still lands inside the window
+    const curve = [];
+    const span = newest ? 6.0 * DAY_MS : 6.6 * DAY_MS;
+    for (let p = 2; p <= w.end; p++) {
+      const f = (p - 2) / (w.end - 2);
+      curve.push([p, w.from + 2 * HOUR + Math.round(f * span) + (newest && f > 0.5 ? 8 * HOUR : 0)]);
+    }
+    // ...and the window this PC was on for an hour of: three readings, which is under the floor a
+    // curve is drawn at, so the page says so in a sentence instead (recap.js, thinNote)
+    if (newest && thin) curve.splice(3, curve.length - 3);
+    const days = newest ? LETTER_DAYS.map(([d, t, m]) => ({ d, t, m }))
+      : [{ d: '2026-11-21', t: 1000, m: 1000 }];
+    return {
+      v: 1, id: to, from: w.from, to, takenAt: to + 60000, read: true,
+      // the right end read off the curve's own tail rather than off the week's figure, so that the
+      // cut-down curve above cannot end at a percentage its last point never reached
+      curve, end: { p: curve[curve.length - 1][0], at: curve[curve.length - 1][1] },
+      tokens: newest ? { input: 420000, output: 310000, cache_creation: 1120000, cache_read: 5250000 }
+        : { input: 1000, output: 0, cache_creation: 0, cache_read: 0 },
+      req: newest ? 1605 : 12,
+      cost: newest ? 4.0218 : 0.004,
+      days,
+      projects: newest ? [
+        { n: 'usage-crab', t: 2610000, c: 1.5208 },
+        { n: 'ledger-api', t: 1480000, c: 0.8602 },
+        { n: 'atlas-viewer', t: 1060000, c: 0.6141 },
+        { n: 'pixel-town', t: 790000, c: 0.4433 },
+        { n: 'bench-runner', t: 620000, c: 0.3507 },
+        { n: 'notes', t: 310000, c: 0.1802 }
+      ] : [],
+      models: newest ? [
+        { n: 'claude-opus-5-5', t: 3900000, c: 2.7104 },
+        { n: 'claude-sonnet-4-6', t: 2350000, c: 0.9811 },
+        { n: 'claude-haiku-4-5', t: 850000, c: 0.2103 }
+      ] : [],
+      cover: { pts: curve.length, firstAt: curve[0][1], lastAt: curve[curve.length - 1][1], days: days.length },
+      tier: 'max_20x'
+    };
+  });
+  const record = empty ? [] : letters;
+  recap.init({
+    letters: { load: () => record, save() {} },
+    seen: { load: () => null, save() {} },
+    log() {}
+  });
+  if (empty) {
+    // the host's own empty page, with the next reset it would have read off usageCache
+    const e = recap.emptyPage(Date.UTC(2026, 11, 12, 9, 0));
+    return { message: { type: 'empty', text: e.text }, note: 'no letter in the record: ' + e.text };
+  }
+  const p = recap.page();
+  return {
+    message: {
+      type: 'letter', letter: p.letter, head: p.head, note: p.note, range: p.range, nav: p.nav,
+      dayLabels: p.dayLabels, tok: p.tok, hero: p.hero, thin: p.thin
+    },
+    note: p.title + ' / ' + p.range + ' / ' + JSON.stringify(p.head)
+      + ' / ' + p.nav.length + ' older (invented letters)'
+      + (p.hero ? ' / curve ' + p.hero.runs.length + ' run(s), '
+        + p.hero.runs.filter((r) => r.gap).length + ' dashed, ends at ' + p.hero.last.label
+        : ' / no curve: ' + JSON.stringify(p.thin))
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
 // chrome
 // ---------------------------------------------------------------------------------------------
 // WHY ONE FLAG IS ALLOWED TO TAKE THE REDUCED-MOTION FORCE AWAY. Every run of this harness is
@@ -1398,6 +1720,24 @@ export function destination(only, f) {
   const inside = outDir === media || outDir.indexOf(media + path.sep) === 0;
   return { outDir, measuring, intoMedia: { inside, allowed: !(measuring && inside) } };
 }
+// One measurement, printed. Written once because there are two pages to measure (the sidebar's and
+// the weekly letter's) and a report whose columns depend on which page it came off is a report
+// nobody can compare across the two
+function printProbe(got) {
+  for (const [sel, v] of Object.entries(got)) {
+    // a fonts: probe answers with a size -> who-asked-for-it map, not one box
+    if (sel.startsWith('fonts:')) {
+      if (!v) { console.log('   ' + sel + '  not in the page'); continue; }
+      const sizes = Object.keys(v).sort((a, b) => parseFloat(b) - parseFloat(a));
+      console.log('   ' + sel + '  ' + sizes.length + ' size(s) rendered');
+      for (const s of sizes) console.log('      ' + s.padEnd(9) + v[s].join(' '));
+      continue;
+    }
+    console.log('   ' + sel.padEnd(18) + (v ? (v.w + ' x ' + v.h).padEnd(16) + ('at ' + v.x + ',' + v.y).padEnd(18)
+      + v.lines + ' line(s)  ' + v.font.padEnd(10) + (v.clipped ? 'CLIPPED  ' : '') + v.text : 'not in the page'));
+  }
+}
+
 const USAGE = [
   'node tools/shoot-panels.mjs [--only <shot,shot>] [--theme light|dark|both] [--probe <sel,sel>]',
   '',
@@ -1515,10 +1855,46 @@ async function main() {
     const shot = SHOTS[id];
     if (!shot) { console.log('skip ' + id + ': no such shot (try --list)'); continue; }
     let messages = [], note = '';
+    // THE LETTER IS A PAGE OF ITS OWN and leaves this loop early: it is a different document with
+    // a different boot (renderLetterPage), so it shares the theme loop and the shoot below and
+    // nothing else. Everything the page draws comes out of the real reader (letterFixture)
+    if (shot.letter) {
+      const fx = letterFixture(shot.letter);
+      const lw = f.width ? Number(f.width) : (shot.width || width);
+      for (const theme of themes) {
+        const page = renderLetterPage({
+          message: fx.message, theme, width: lw,
+          bg: f.bg || (shot.bg || HOUSE.bg)[theme],
+          probe: probeSel, still: !!f.still || !!shot.still
+        });
+        const pagePath = path.join(work, shot.file + '-' + theme + '.html');
+        fs.writeFileSync(pagePath, page);
+        const name = shot.file + (theme === 'dark' ? '-dark' : '') + '.png';
+        const r = shoot(pagePath, path.join(outDir, name), { width: lw, dpr, profile, probe: probeSel });
+        if (probeSel) {
+          console.log('\n-- ' + id + ' / ' + theme + ' / letter ' + lw + ' / ' + fx.note);
+          printProbe(r.probe);
+          continue;
+        }
+        made.push({ name, theme, h: r.height, note: fx.note });
+        console.log(name.padEnd(26) + ' ' + lw + 'x' + r.height + ' css @' + dpr + 'x  ' + fx.note);
+      }
+      continue;
+    }
     if (shot.weekly) {
       const r = await buildWeekly();
-      messages = [{ type: 'weekly', data: r }];
-      note = r.days.length + ' days, ' + r.team.rows.length + ' PCs, account ' + r.plan.pct + '%';
+      // ...AND THE PANEL UNDERNEATH IT, when the shot asks for one. The sheet is an overlay of the
+      // Usage tab and its foot is drawn from the PUSH and not from this message: `recap` says
+      // whether a letter is in the record, and without a push there is none, so the row that is the
+      // only way back to a letter was in no picture this harness could take (webview.js,
+      // renderWeekly, #wkLetter). THE PUSH GOES FIRST -- renderWeekly reads the last one it was
+      // handed, so a sheet built before the push arrived draws the no-letter foot whatever the shot
+      // asked for. A shot with no `usage` block is unchanged: it sends the sheet's message alone,
+      // which is what media/weekly-details.png was shot with.
+      const p = shot.usage ? usagePush(shot, f) : null;
+      messages = (p ? [{ type: 'data', data: p.data }] : []).concat([{ type: 'weekly', data: r }]);
+      note = r.days.length + ' days, ' + r.team.rows.length + ' PCs, account ' + r.plan.pct + '%'
+        + (p ? '\n     ' + p.note : '');
     } else if (shot.live) {
       // THE READING, TAKEN IN A CHILD PROCESS. The reader boots the real extension, and the real
       // extension owns timers: a credit sweep over the whole of ~/.claude three seconds after
@@ -1560,31 +1936,9 @@ async function main() {
       messages = [{ type: 'data', data }];
       note = live.describe(data) + (shot.folder ? '\n     ' + live.describeCrew(data) : '');
     } else if (shot.usage) {
-      // --worn quiet=sleep,typing=working: which drawing is in which scene, as the reader's own
-      // stored choice. Unknown scenes and drawings are dropped by shop.js, not here
-      const worn = String(f.worn || '').split(',').filter(Boolean).reduce((o, pair) => {
-        const [k, v] = pair.split('=');
-        if (k && v) o[k.trim()] = v.trim();
-        return o;
-      }, {});
-      // --hide weekly,tiles: THE READER'S OWN HIDDEN LIST, which no other flag can reach. Every
-      // one of these switches takes a BOX off the Usage tab, and a box that is gone is the one
-      // thing a stylesheet written against the boxes that are there cannot be checked against.
-      // 1.47.0 shipped a defect on exactly such a screen (2026-12-03, reported off a real install)
-      // and this harness had no way to draw it.
-      // --snow: DECEMBER FORCED ON. The host only ever sends the weather in December, so eleven
-      // months of the year the falling snow is unreachable here and cannot be shot at all.
-      const hide = String(f.hide || '').split(',').map((s) => s.trim()).filter(Boolean);
-      const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow, wall: f.wall != null ? f.wall : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
-      messages = [{ type: 'data', data: usageData(want) }];
-      note = (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
-        + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
-        + (want.stale ? ', usage 18m old' : '') + (want.quiet ? ', last reply 10m ago' : '')
-        + (want.bought ? ', the floating crab bought and worn' : '')
-        + (hide.length ? ', hidden: ' + hide.join('+') : '')
-        + (want.snow ? ', December, snow falling' : '')
-        + (want.wall != null ? ', the forecast line at ' + String(want.wall).split(',')[0] + 'h' : '')
-        + ' (invented readings)';
+      const p = usagePush(shot, f);
+      messages = [{ type: 'data', data: p.data }];
+      note = p.note;
     } else if (shot.market) {
       const m = playMarket(Object.assign({ purse }, shot.market));
       messages = m.sent;
@@ -1641,18 +1995,7 @@ async function main() {
       const r = shoot(pagePath, outPath, { width, dpr, profile, probe: probeSel });
       if (probeSel) {
         console.log('\n-- ' + id + ' / ' + theme + ' / sidebar ' + width + (note ? ' / ' + note : ''));
-        for (const [sel, v] of Object.entries(r.probe)) {
-          // a fonts: probe answers with a size -> who-asked-for-it map, not one box
-          if (sel.startsWith('fonts:')) {
-            if (!v) { console.log('   ' + sel + '  not in the page'); continue; }
-            const sizes = Object.keys(v).sort((a, b) => parseFloat(b) - parseFloat(a));
-            console.log('   ' + sel + '  ' + sizes.length + ' size(s) rendered');
-            for (const s of sizes) console.log('      ' + s.padEnd(9) + v[s].join(' '));
-            continue;
-          }
-          console.log('   ' + sel.padEnd(18) + (v ? (v.w + ' x ' + v.h).padEnd(16) + ('at ' + v.x + ',' + v.y).padEnd(18)
-            + v.lines + ' line(s)  ' + v.font.padEnd(10) + (v.clipped ? 'CLIPPED  ' : '') + v.text : 'not in the page'));
-        }
+        printProbe(r.probe);
         continue;
       }
       made.push({ name, theme, h: r.height, note });

@@ -512,6 +512,35 @@ test('the series is one row per percentage point, not one per reading', () => {
   assert.ok(F.rows('seven_day').length <= F.MAX_ROWS, 'and the guard is above that: ' + F.MAX_ROWS);
 });
 
+// The series read from OUTSIDE this file, which recap.js does in production: it copies a finished
+// window's rise out before observe() throws it away for good. What it is given has to be pairs, a
+// copy, and nothing at all when the window asked for is not the window stored
+test('curve: one window as pairs, a copy, and null for any other window', () => {
+  fresh();
+  const reset = T0 + 4 * DAY;
+  const c = climb(wk, 30, T0, 6, 4 * HOUR, reset);
+  const rows = F.rows('seven_day');
+  const got = forecast.curve('seven_day', reset);
+  assert.equal(got.length, rows.length, 'seven rises, seven pairs');
+  assert.deepEqual(got, rows.map((r) => [r.p, r.at]), 'oldest first, [p, at], no objects');
+  assert.deepEqual(got[got.length - 1], [c.pct, c.t]);
+
+  // A COPY. A caller that held a reference into the live series would watch it change underneath,
+  // and the one caller there is stores what it is given for eight weeks
+  got[0][0] = 999;
+  got.push([1, 2]);
+  assert.equal(forecast.curve('seven_day', reset)[0][0], 30, 'the series is untouched');
+  assert.equal(forecast.curve('seven_day', reset).length, rows.length);
+
+  // THE WINDOW IS ASKED FOR, AND THE ONE-HOUR DRIFT STAYS IN THIS FILE: two readings of one reset
+  // can differ by a second, so a caller must not have to compare reset moments itself
+  assert.ok(forecast.curve('seven_day', reset + 1000), 'a second of drift is the same window');
+  assert.equal(forecast.curve('seven_day', reset + 7 * DAY), null, 'another week is not this one');
+  assert.equal(forecast.curve('five_hour', reset), null, 'no readings under that key at all');
+  assert.equal(forecast.curve('seven_day', NaN), null);
+  assert.equal(forecast.curve('seven_day', null), null, 'and null is not the epoch');
+});
+
 test('a reading that arrives out of order is dropped, not filed where it landed', () => {
   // Two readings of the real series are stamped three milliseconds apart and the tap, the poll and
   // the restored value all write through the same door, so an answer CAN arrive behind one already
