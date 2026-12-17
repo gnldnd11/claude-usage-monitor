@@ -196,7 +196,7 @@ function playMarket({ purse, ticker, amount, agoMs }) {
 // section 4-5), so it has a driver of its own here, the way the market does. Like the market's, the
 // record is seeded through the STORAGE boundary rather than bought on the spot, so that both states
 // of the screen are reachable: `owned: []` is the one with something to buy and a button, and
-// `owned: ['float']` is the one with neither.
+// `owned: ['sleep']` is the one with neither.
 function playShop({ purse, owned, slots, ownAll }) {
   const shop = require(path.join(ROOT, 'shop.js'));
   // `ownAll` is every priced drawing there is, read off the catalog, so a drawing added on
@@ -792,8 +792,9 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     nicknames: {}, roles: {}, appearance: {}, hidden: {}, favGames: [],
     // WHAT THE SHOP HAS SOLD AND WHICH CRAB IS IN WHICH SCENE. A push carries this whether the
     // shop has ever been opened or not (extension.js), and every drawing but one is chosen by it.
-    // --bought buys the floating crab and puts it in the scene it is sold for, which is the only
-    // way to reach that drawing here. --worn reaches the rest: a scene with more than one FREE
+    // --bought buys the sleeping Claude and puts it in the scene it is sold for, which is the only
+    // way to reach that drawing here (the floating one it bought until 1.53.1 is free now, and
+    // asking `shopPush` for 'mascot:float' threw: it buys by KEY, as the block below says). --worn reaches the rest: a scene with more than one FREE
     // drawing in it (the quiet one, since the sleeping crab arrived) cannot be measured any other
     // way, because the drawing it falls back to is the one that was always there.
     // --panel-theme buys the theme and chooses it, which is the only way to reach a repainted
@@ -804,8 +805,8 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     // behind it threw, so --panel-theme threw on every theme in the register. The `owned` map it
     // builds was never wrong, because `slotOf('space')` answers `theme:space` either way, which is
     // why this only ever showed up as a crash and never as a mis-drawn card.
-    shop: shop || shopPush((bought ? ['mascot:float'] : []).concat(PANEL_THEME ? [PANEL_THEME] : []),
-      Object.assign(bought ? { burn: 'float' } : {}, PANEL_THEME ? { theme: PANEL_THEME } : {}, worn || {})),
+    shop: shop || shopPush((bought ? ['sleep'] : []).concat(PANEL_THEME ? [PANEL_THEME] : []),
+      Object.assign(bought ? { quiet: 'sleep' } : {}, PANEL_THEME ? { theme: PANEL_THEME } : {}, worn || {})),
     credits: { balance: 1240, today: 86, frac: 3, perCredit: 10000, counting: false },
     // the weather as the host sends it, and only when it is asked for: a push with no `snow` on it
     // leaves the panel exactly as a push from an older host does (webview.js, applySnow)
@@ -1764,7 +1765,7 @@ const USAGE = [
   '                   where the window would reopen first, which the product draws no line for',
   '  --stale          push a usage reading 18 minutes old, which shows the freshness row',
   '  --quiet          push the last reply as ten minutes old, which is the mascot\'s quiet drawing',
-  '  --bought         the floating crab has been bought and is in the scene it is sold for',
+  '  --bought         the sleeping Claude has been bought and is in the scene it is sold for',
   '  --plain          the scene with every reading taken off it, which is how a theme\u2019s',
   '                   contrast is measured: what a figure sits on is a stack of gradients and',
   '                   has to be read off the render rather than computed from tokens',

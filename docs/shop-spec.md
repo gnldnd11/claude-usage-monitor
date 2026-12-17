@@ -7,9 +7,9 @@
 >
 > | 장면 | 언제 | 기본(공짜) | 그 밖에 |
 > |---|---|---|---|
-> | Quiet | 아무 응답 없음 | `mascot-idle` | **`mascot-sleep` 1K (11-20)** |
+> | Quiet | 아무 응답 없음 | `mascot-float` (12-17, 1.53.1 부터. 전에는 `mascot-idle`) | **`mascot-sleep` 1K (11-20)** |
 > | Typing | 응답이 오는 중 | `mascot-coding` | `mascot-working` (공짜, 처음부터) |
-> | Burning | 한도를 거의 씀 | `mascot-despair` | **`mascot-float` 1K** |
+> | Burning | 한도를 거의 씀 | `mascot-despair` | `mascot-float` (공짜, 1.53.1 까지 1K) |
 > | Spent | 한도 다 씀 | `mascot-stunned` | (없음) |
 > | **(장면 아님) Random** | **조건 없음. 가끔** | (없음) | **`mascot-blackhole` 10K (11-20)** |
 >

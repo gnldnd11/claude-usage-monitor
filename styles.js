@@ -500,7 +500,10 @@ module.exports = `
      the eight drawings (the burn-rate bubble needs eight offsets for exactly that, every one
      computed from the file -- .mascot-wrap[data-state] below, and test/panel-css.test.js), and a
      hat that floats beside the head is worse than no hat. So the other seven states switch it off
-     below rather than wearing it in the wrong place. */
+     below rather than wearing it in the wrong place. SINCE 1.53.1 NOTHING DRAWS THE QUIET SCENE AS
+     idle (the floating Claude took that place), so this is not seen at all: kept rather than
+     removed because the retired themes still paint it, and it is right again the day idle is (shop.js,
+     the note where its row was). */
   /* NOT a .th-l: that class is the four boxes the Usage tab switches on, and this one lives inside
      the mascot's box, which only exists on that tab anyway */
   .th-badge{position:absolute;pointer-events:none;left:0;top:0;width:88px;height:74px;z-index:6;}

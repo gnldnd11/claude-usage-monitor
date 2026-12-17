@@ -410,7 +410,7 @@ function renderHtml(vars) {
          crab's own geometry and nothing outside it knows that -->
     <div class="th-badge" aria-hidden="true"></div>
     <div class="mwarn" id="mwarn" hidden>${IC.warn}</div>
-    <img id="mascot" class="sparkle" src="${mascotIdleUri}" data-idle="${mascotIdleUri}" data-working="${mascotWorkingUri}" data-despair="${mascotDespairUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-digging="${mascotDiggingUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
+    <img id="mascot" class="sparkle" src="${mascotFloatUri}" data-idle="${mascotIdleUri}" data-working="${mascotWorkingUri}" data-despair="${mascotDespairUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-digging="${mascotDiggingUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
   </div>
   <div class="inner agents" id="panelAgents" style="display:none">
     <div class="ws-head">

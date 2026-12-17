@@ -52,7 +52,7 @@ const DAY = 86400;
 // THE RUNGS, as the page names them, and what each one draws when the reader has chosen nothing
 // (webview.js, MASCOT_ART). The names are the shop's scene ids, which is the whole point of them
 const RUNGS = ['quiet', 'typing', 'work', 'burn', 'spent'];
-const FALLBACK = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+const FALLBACK = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
 // A drive that lands on each rung FROM ANYWHERE, deadband included: 2.5 is above 2.0 and below
 // 2.64, 3.5 is above 3.3 and below 4.0, and 6 is above 5.0. So a rung can be asked for without the
 // asking depending on which rung the page was standing on, which is what keeps the scenes section
@@ -118,7 +118,7 @@ function ladder(h, push, shown, mascot) {
     { drive: 4.1, want: 'stunned', why: 'the top rung holds at 0.8 of its own line' },
     { drive: 3.9, want: 'despair' },
     { drive: 0, want: 'coding', why: 'the work stopped, but a reply landed a moment ago' },
-    { drive: 0, quiet: true, want: 'idle', why: 'and five minutes on, none has' }
+    { drive: 0, quiet: true, want: 'float', why: 'and five minutes on, none has' }
   ];
   // WHERE A BEAT BELONGS IS DERIVED, not listed: it is exactly where the drawing changes, which is
   // the rule, and a listed flag would be a second copy of this table that could disagree with it.
@@ -195,7 +195,7 @@ function ladder(h, push, shown, mascot) {
   // which is the same asymmetry the quiet threshold itself is built on: a reader who comes back to
   // the keyboard must not watch a minute of the wrong crab
   skipAhead(DWELL); push(0.4, { quiet: true }); advance(400);
-  ok('nothing answering for five minutes is the bottom rung', shown() === 'idle', shown());
+  ok('nothing answering for five minutes is the bottom rung', shown() === 'float', shown());
   push(0.4);
   ok('and a reply landing a second later is not made to wait out the floor',
     shown() === 'coding' && beating(), shown() + (beating() ? ' (beat)' : ' (no beat)'));
@@ -206,8 +206,8 @@ function ladder(h, push, shown, mascot) {
   const edge = [
     { quietFor: 0, want: 'coding', why: 'a reply just landed' },
     { quietFor: QUIET - 1000, want: 'coding', why: 'a second inside the threshold is still working' },
-    { quietFor: QUIET + 1000, want: 'idle', why: 'and a second past it is not' },
-    { quietFor: null, want: 'idle', why: 'a day with no reply at all is quiet' },
+    { quietFor: QUIET + 1000, want: 'float', why: 'and a second past it is not' },
+    { quietFor: null, want: 'float', why: 'a day with no reply at all is quiet' },
     { quietFor: 0, want: 'coding', why: 'and typing again is an event, not a wait' }
   ];
   for (const s of edge) {
@@ -224,7 +224,7 @@ function ladder(h, push, shown, mascot) {
   ok('a machine flat out is the top rung', shown() === 'stunned', shown());
   step(6, { quiet: true });
   ok('and the same reading with nothing answering is quiet, which the old table could not say',
-    shown() === 'idle', shown());
+    shown() === 'float', shown());
   advance(400);
 
   // A HOST OLDER THAN THIS PAGE pushes no drive at all, and the page may not then draw whatever it
@@ -233,7 +233,7 @@ function ladder(h, push, shown, mascot) {
   step(0.4, { noDrive: true }); advance(400);
   ok('a push with no drive in it still answers the clock', shown() === 'coding', shown());
   step(0.4, { noDrive: true, quiet: true }); advance(400);
-  ok('and still goes quiet when nothing is answering', shown() === 'idle', shown());
+  ok('and still goes quiet when nothing is answering', shown() === 'float', shown());
 
   // 9. THE SCENES. Each rung IS a scene (shop.js, SLOTS) and the map between them is the identity,
   // so what is walked is every scene against every rung: the probe drawing shows on the one rung
@@ -241,18 +241,22 @@ function ladder(h, push, shown, mascot) {
   // see; one that reached two rungs is a choice that flattens them together, which is what the
   // table this replaced actually did for a release.
   //
-  // The probe is `float`, which is no rung's own drawing, so there is never a rung where "it showed"
-  // and "it was already there" are the same thing. It is pushed into scenes the shop would not sell
-  // it into as well: the page draws what the host resolved and does not second-guess it, and that is
-  // the property being checked
+  // The probe is `sleep`, which is no rung's own drawing, so there is never a rung where "it showed"
+  // and "it was already there" are the same thing. It was `float` until 1.53.1 made that one the
+  // quiet rung's own, after which "the quiet scene IS the quiet rung" passed with the probe never
+  // having been drawn. It is pushed into scenes the shop would not sell it into as well: the page
+  // draws what the host resolved and does not second-guess it, and that is the property being checked
+  const PROBE = 'sleep';
+  ok('the probe is no rung’s own drawing, or the walk below cannot tell "showed" from "was there"',
+    RUNGS.every((r) => FALLBACK[r] !== PROBE), PROBE + ' vs ' + RUNGS.map((r) => FALLBACK[r]).join(' '));
   const scened = [];
   for (const scene of RUNGS) {
     for (const at of RUNGS) {
       const slots = {};
-      slots[scene] = 'float';
+      slots[scene] = PROBE;
       step(DRIVE_AT[at], { quiet: at === 'quiet', slots: slots });
       scened.push(shown());
-      const want = at === scene ? 'float' : FALLBACK[at];
+      const want = at === scene ? PROBE : FALLBACK[at];
       ok('the ' + scene + ' scene ' + (at === scene ? 'IS' : 'does not reach') + ' the ' + at + ' rung',
         shown() === want, 'drew ' + shown() + ', wanted ' + want);
       advance(400);
@@ -300,7 +304,7 @@ function withWindow(h) {
     const resets = () => Math.floor(pageNow() / 1000) + 3 * HOUR + 50 * 60;
     // every scene filled, which is what the HOST resolves and pushes (shop.js, wornSlots). The page
     // is handed answers and never a choice
-    const WORN = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+    const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
     // One push of the host's own message. `drive` is the crab's whole axis; `sess` and `wk` are the
     // two limits, which everything on this tab EXCEPT the crab is drawn from
     const push = (drive, opts) => {
@@ -311,8 +315,10 @@ function withWindow(h) {
         fh: opts.sess === null ? null : { used_percentage: opts.sess == null ? 42 : opts.sess, resets_at: resets() },
         sd: opts.wk === null ? null : { used_percentage: opts.wk == null ? 40 : opts.wk, resets_at: resets() },
         last: quietFor === null ? null : { t: pageNow() - quietFor },
+        // the probe in the one scene that sells it comes with the purchase the host would have
+        // seen (the floating Claude stood here, bought for burn, until 1.53.1 made it free)
         shop: {
-          owned: opts.slots && opts.slots.burn === 'float' ? ['mascot:float'] : [],
+          owned: opts.slots && opts.slots.quiet === 'sleep' ? ['mascot:sleep'] : [],
           slots: opts.noSlots ? {} : Object.assign({}, WORN, opts.slots || {})
         }
       });
@@ -321,8 +327,11 @@ function withWindow(h) {
       advance(20);
     };
     const mascot = () => $('mascot');
-    // which of the SIX drawings is on screen, by the data-* the page carries them in
-    const DRAWINGS = ['idle', 'working', 'despair', 'stunned', 'coding', 'float'];
+    // which drawing is on screen, by the data-* the page carries them in. These are the MARKUP'S
+    // pictures and not the shop's rows: `idle` left the catalog in 1.53.1 but still ships as
+    // data-idle (html.js), so a page that drew it would be named here rather than shown as a path.
+    // `sleep` is the scene walk's probe
+    const DRAWINGS = ['idle', 'working', 'despair', 'stunned', 'coding', 'float', 'sleep'];
     const shown = () => {
       const m = mascot(), src = m.getAttribute('src');
       return DRAWINGS.filter((s) => m.getAttribute('data-' + s) === src)[0] || src;
@@ -342,7 +351,7 @@ function withWindow(h) {
     ok('the crab was already drawn by the page’s own first push, and did not beat getting there',
       !beating(), mascot().getAttribute('class') || '');
     ok('and this lane has no transcripts, so that first drawing is the bottom rung',
-      shown() === 'idle', shown());
+      shown() === 'float', shown());
 
     // 1, 2, 9: the ladder. The same walk the other account shape runs
     ladder(h, push, shown, mascot);
@@ -515,7 +524,7 @@ function noSession(h) {
       agents: [], xp: {}, today: {}, count: 0, cfg: { panelHidden: [] },
       credits: { balance: 0, today: 0, frac: 0, perCredit: 10000, counting: false }
     };
-    const WORN = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+    const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
     // THE HOST'S OWN SHAPE for this account: five_hour null, seven_day present (extension.js keeps
     // only the limits the account has). `left` is how much of the week is still to run, in days
     const pushWeek = (wk, left, extra) => {
@@ -532,9 +541,10 @@ function noSession(h) {
       advance(20);
     };
     const mascot = () => $('mascot');
+    // the markup's pictures, as in withWindow: `sleep` is the scene walk's probe
     const shown = () => {
       const m = mascot(), src = m.getAttribute('src');
-      return ['idle', 'working', 'despair', 'stunned', 'coding', 'float']
+      return ['idle', 'working', 'despair', 'stunned', 'coding', 'float', 'sleep']
         .filter((s) => m.getAttribute('data-' + s) === src)[0] || src;
     };
 
@@ -609,7 +619,7 @@ function noSession(h) {
         firstT: pageNow() - (4 * 3600 + 12 * 60) * 1000,
         last: quietFor === null ? null : { t: pageNow() - quietFor },
         shop: {
-          owned: opts.slots && opts.slots.burn === 'float' ? ['mascot:float'] : [],
+          owned: opts.slots && opts.slots.quiet === 'sleep' ? ['mascot:sleep'] : [],
           slots: opts.noSlots ? {} : Object.assign({}, WORN, opts.slots || {})
         }
       });
@@ -690,7 +700,7 @@ function noSession(h) {
 function cameo(h) {
   const { ok, advance, doc, $, toWebview, setRandom, skipAhead, pageNow } = h;
   const FLOOR = 360;
-  const WORN = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+  const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
   const DRAWINGS = ['idle', 'working', 'despair', 'stunned', 'coding', 'float', 'sleep', 'blackhole'];
   const mascot = () => $('mascot');
   const shown = () => {
@@ -922,7 +932,7 @@ function cameo(h) {
 //      line is the countdown alone again and the class goes with it.
 function wall(h) {
   const { ok, advance, doc, $, toWebview, pageNow } = h;
-  const WORN = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+  const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
   const resets = () => Math.floor(pageNow() / 1000) + 2 * DAY + 4 * HOUR;
   // The host's own two pieces, verbatim: forecast.js writes these strings and the panel may not
   // write another. The figure in them is deliberately not derivable from anything else in the push

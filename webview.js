@@ -2872,7 +2872,7 @@
   // It is each scene's own free drawing, so a fresh install and an old host draw the crab the shop
   // would have handed them anyway.
   var MASCOT_ART = {
-    quiet: 'idle',
+    quiet: 'float',
     typing: 'coding',
     work: 'working',
     burn: 'despair',

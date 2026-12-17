@@ -2346,6 +2346,15 @@ function activate(context) {
   // ...and which crab is in which scene. Nothing is validated here: a stored choice is read
   // against what the reader owns on every push, in one place (shop.js, wornSlots)
   mascotSlots = context.globalState.get('mascotSlotsV1', {}) || {};
+  // ...except one thing, ONCE: a drawing that was sold and is free now was worn by its buyers
+  // because it was bought, and the raw record (before clean() drops the free key) is the last
+  // place that says who bought it (shop.js, carryFreed)
+  const carried = shop.carryFreed((context.globalState.get(credits.LEDGER_KEY) || {}).shop, mascotSlots);
+  if (carried) {
+    logLine('shop: carried into the scene choice ' + JSON.stringify(carried));
+    mascotSlots = carried;
+    context.globalState.update('mascotSlotsV1', mascotSlots);
+  }
   gameFavorites = context.globalState.get('gameFavoritesV1', {}) || {};     // restore the starred games
   // restore the swept invocations, then expire on the spot: after a night's reload every id in
   // there is older than the window and would otherwise sit in storage until the next sweep

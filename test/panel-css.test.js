@@ -784,7 +784,7 @@ ok('and the rung is picked by the drive and the clock, which are the only two in
 // the ladder is FIVE RUNGS WITH ONE DRAWING EACH, not four steps with two columns. The second
 // column was the activity axis, and it is the bottom rung now
 const art = /var MASCOT_ART = \{[\s\S]*?\n  \};/.exec(CLIENT0);
-const RUNGS = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+const RUNGS = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
 ok('the fallback table is five rungs, each with one drawing',
   !!art && Object.keys(RUNGS).every((k) => new RegExp('\\b' + k + ": '" + RUNGS[k] + "'").test(art[0]))
   && !/busy:|quiet: \{/.test(art[0]), art ? art[0].replace(/\s+/g, ' ') : 'MASCOT_ART not found');

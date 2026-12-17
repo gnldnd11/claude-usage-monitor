@@ -445,9 +445,9 @@ module.exports = {
       soon().every((c) => !c.querySelector('img') && c.textContent.trim() === 'Soon'),
       soon().map((c) => JSON.stringify(c.textContent)).join(' '));
     ok('and a drawing that cannot be chosen is not an empty slot: it has its picture and its word',
-      !!picOf(cell('idle')) && cell('idle').textContent.trim() === 'free'
-      && !cell('idle').classList.contains('soon'),
-      JSON.stringify(cell('idle') && cell('idle').textContent));
+      !!picOf(inScene('quiet', 'float')) && inScene('quiet', 'float').textContent.trim() === 'free'
+      && !inScene('quiet', 'float').classList.contains('soon'),
+      JSON.stringify(inScene('quiet', 'float') && inScene('quiet', 'float').textContent));
     // NOT PRESSABLE AND NOT IN THE TAB ORDER: something that cannot be chosen should not be
     // counted through by a reader on a keyboard
     ok('an empty slot is not a button',
@@ -456,13 +456,13 @@ module.exports = {
     // ...but A PRICE IS. The reported fault was a cell with a figure on it that did nothing when it
     // was pressed, and the answer is that pressing it aims the one control at that drawing
     ok('the unbought drawing is a button, because pressing a price points Buy at it',
-      cell('float').localName === 'button' && !cell('float').hasAttribute('disabled'),
-      cell('float').localName);
+      cell('sleep').localName === 'button' && !cell('sleep').hasAttribute('disabled'),
+      cell('sleep').localName);
     ok('and an empty slot has no drawing to name, so there is nothing to send for it',
       soon().every((c) => !c.hasAttribute('data-key') && !c.hasAttribute('data-slot')),
       soon().map((c) => c.getAttribute('data-key') + '/' + c.getAttribute('data-slot')).join(' '));
     // A SCENE IS SETTLED UNTIL THE READER HAS TWO OF THEIR OWN IN IT, which is not the same as
-    // its having two cells. Quiet shows the small crab beside a sleeping one that costs 1K, and
+    // its having two cells. Quiet shows the floating Claude beside a sleeping one that costs 1K, and
     // until that is bought there is still only one drawing to put in that moment, so its cell is
     // not a choosing button. Read off the catalog rather than named here, so a drawing changing
     // rung or scene moves this with it.
@@ -497,7 +497,7 @@ module.exports = {
     ok('and every cell says what it is for a reader who cannot see it',
       cells().every((c) => c.getAttribute('role') === 'img' || c.hasAttribute('aria-pressed'))
       && cells().every((c) => !!c.getAttribute('aria-label'))
-      && cell('float').getAttribute('aria-label') === 'Floating Claude, 1,000 credits',
+      && cell('sleep').getAttribute('aria-label') === 'Sleeping Claude, 1,000 credits',
       cells().map((c) => JSON.stringify(c.getAttribute('aria-label'))).join(' '));
 
     // ---------- 4a. the row that has no scene ----------
@@ -619,7 +619,7 @@ module.exports = {
     // reader could not tell before: the busy crab is IN USE in the working step's own scene and
     // merely THEIRS in the typing scene
     ok('and the one in use says so in words too, not only with a ring',
-      inScene('quiet', 'idle').getAttribute('aria-label') === 'Small Claude, in use'
+      inScene('quiet', 'float').getAttribute('aria-label') === 'Floating Claude, in use'
       && inScene('typing', 'working').getAttribute('aria-label') === 'Busy Claude, yours'
       && inScene('work', 'working').getAttribute('aria-label') === 'Busy Claude, in use',
       inScene('typing', 'working').getAttribute('aria-label') + ' / '
@@ -825,14 +825,28 @@ module.exports = {
       && !inScene('typing', 'working').classList.contains('on')
       && h.gs.data.mascotSlotsV1.typing === 'coding', wornKeys().join(' '));
     // 7. REFUSED BY THE HOST, not by the screen: a drawing that does not belong to the scene, one
-    // nobody bought, and a scene that does not exist
+    // nobody bought, and a scene that does not exist.
+    // THE PAIRS MOVED WITH 1.53.1, when the floating Claude went free and into quiet beside burn.
+    // `burn <- float` and `quiet <- float` stood here as "priced and unbought" and "not in that
+    // scene"; both are allowed now, so the same two reasons are asked with the one priced drawing a
+    // scene still sells: the sleeping Claude in its own scene, and in a scene it does not stand in.
+    // `quiet <- idle` is the small Claude that left the catalog, which is what a stored choice of
+    // it now is. `typing <- float` is a free drawing standing in TWO scenes, which still does not
+    // make it a key every scene takes. The unknown scene is asked with a real key, so the scene is
+    // the only thing wrong with that message.
+    // THE STORED CHOICE IS READ TOO, not only the shelf. The shelf is composed by wornSlots, which
+    // drops an unbought or misplaced choice on its own, so a host that STORED `quiet <- sleep` would
+    // leave the rings exactly where they were and pass a check that read the rings alone
     const wornBefore = wornKeys().join(' ');
-    for (const [slot, key] of [['burn', 'float'], ['quiet', 'float'], ['burn', 'coding'],
-      ['spent', 'working'], ['nope', 'idle'], ['typing', 'nothing'], ['typing', '']]) {
+    const slotsBefore = JSON.stringify(h.gs.data.mascotSlotsV1);
+    for (const [slot, key] of [['quiet', 'sleep'], ['burn', 'sleep'], ['quiet', 'idle'],
+      ['typing', 'float'], ['burn', 'coding'], ['spent', 'working'], ['nope', 'float'],
+      ['typing', 'nothing'], ['typing', '']]) {
       h.hostSend({ type: 'mascotSlot', slot, key }); advance(20);
       ok('the host refuses ' + slot + ' <- "' + key + '", and nothing moves',
-        wornKeys().join(' ') === wornBefore && JSON.stringify(h.gs.data.creditLedgerV1) === ledger0,
-        wornKeys().join(' '));
+        wornKeys().join(' ') === wornBefore && JSON.stringify(h.gs.data.creditLedgerV1) === ledger0
+        && JSON.stringify(h.gs.data.mascotSlotsV1) === slotsBefore,
+        wornKeys().join(' ') + ' / ' + JSON.stringify(h.gs.data.mascotSlotsV1));
     }
 
     // ---------- 7b. pressing a price, which is not buying either ----------
@@ -841,20 +855,24 @@ module.exports = {
     // was reported, a figure on a cell and nothing happening
     const ledger1 = JSON.stringify(h.gs.data.creditLedgerV1);
     const sent1a = h.sent('shop').length;
+    // THE SLEEPING CLAUDE, in quiet, since 1.53.1: it is the one priced drawing a scene still
+    // sells, and the first price on the shelf, so it is the cell block 6 left aimed. Until then this
+    // pressed the floating Claude, 1K on the burning scene's shelf
     $('shTry').classList.remove('ping');
-    h.mouseClick(cell('float')); advance(20);
+    h.mouseClick(cell('sleep')); advance(20);
     ok('pressing the price answers in the block the price is in',
-      $('shTry').classList.contains('ping') && srcOf($('shArt')) === artOf('float'),
+      $('shTry').classList.contains('ping') && srcOf($('shArt')) === artOf('sleep'),
       $('shTry').getAttribute('class') || '(no class)');
     ok('and the aim stays where it was, because there is nothing else to aim at',
-      cell('float').classList.contains('aim')
+      cell('sleep').classList.contains('aim')
       && doc.querySelectorAll('#panelShop .sh-cell.aim').length === 1, wornKeys().join(' '));
+    // ...and its own scene stored nothing: a press on a price is not a choice of that drawing
     ok('nothing was spent, nothing was sent and nothing was worn by it',
       JSON.stringify(h.gs.data.creditLedgerV1) === ledger1 && stored() === null
-      && h.sent('shop').length === sent1a && !h.gs.data.mascotSlotsV1.burn,
+      && h.sent('shop').length === sent1a && !h.gs.data.mascotSlotsV1.quiet,
       JSON.stringify(stored()) + ' / ' + JSON.stringify(h.gs.data.mascotSlotsV1));
     ok('and the keyboard is still on the cell that was pressed',
-      active() === cell('float') && $('shSlots').contains(active()), activeName());
+      active() === cell('sleep') && $('shSlots').contains(active()), activeName());
     // the one piece of motion on this screen, and it is off where a reader asked for no motion
     ok('the answer is a step of attention, and it is off under reduced motion',
       /\.sh-try\.ping\{animation:shPing/.test(css())
@@ -893,9 +911,9 @@ module.exports = {
     ok('and aiming at it spent nothing and changed nothing on any agent',
       stored() === null && h.sent('setAppearance').length === 0, JSON.stringify(stored()));
     // the aim goes back to where block 7b left it, so block 8 reads the shelf as it was written for
-    h.mouseClick(cell('float')); advance(40);
+    h.mouseClick(cell('sleep')); advance(40);
     ok('and the aim goes back to the drawing it was on',
-      cell('float').classList.contains('aim')
+      cell('sleep').classList.contains('aim')
       && doc.querySelectorAll('#panelShop .sh-cell.aim').length === 1
       && !$('shArt').hidden && $('shSprite').hidden,
       srcOf($('shArt')));
@@ -1087,8 +1105,11 @@ module.exports = {
 
     // ---------- the choice survives leaving the screen ----------
     openList(); advance(20); openDoor('shop'); advance(20);
+    // the bought drawing is read off the aim the purchase started from, not named: it was the
+    // floating Claude in burn until 1.53.1 made that one free, and `cell('float')` would now find
+    // quiet's free cell, which the purchase put out of use
     ok('coming back to the shop shows the same drawings in the same scenes',
-      cell('float').classList.contains('on') && inScene('typing', 'coding').classList.contains('on')
+      inScene(aimSlot, aimKey).classList.contains('on') && inScene('typing', 'coding').classList.contains('on')
       && worn().length === shop.SLOTS.length, wornKeys().join(' '));
 
     // ---------- the keyboard: this screen repaints on other windows' purchases ----------

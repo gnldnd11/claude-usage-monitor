@@ -150,7 +150,7 @@ const REPLICA_RE = /^[0-9a-f]{16}$/;
 // not an opinion: it is how much was drawn. Four frames is a rung, eight is the next one up. That
 // also means the ladder cannot drift, because nobody has to argue about how good a drawing is.
 //
-//     1K      4 frames    floating crab, sleeping crab
+//     1K      4 frames    sleeping Claude (the floating one stood here until 1.53.1 made it free)
 //     10K     8 frames    black hole crab, snowboarding crab
 //     100K   16 frames    digging crab, machete crab
 //     1000K  32 frames    unclaimed
@@ -197,13 +197,27 @@ const SLOT = 'mascot';
 // because the reader CHOOSES it, and a shelf showing only what is on sale cannot tell "has not
 // bought the floating crab" from "prefers the one that was always there".
 const ITEMS = Object.freeze([
-  { key: 'idle', name: 'Small Claude', price: 0 },
+  // `idle` (the small Claude) STOOD HERE until 1.53.1. The floating Claude took its place as the
+  // quiet scene's fallback (SLOTS), and a drawing that stands in no scene and not in the pool is a
+  // row nobody can reach, which the shelf test refuses. It was free, so no record ever held it and
+  // taking the row away orphans nothing: a stored `quiet: 'idle'` is a choice of a drawing the
+  // scene does not hold, and carryFreed moves it to the floating one. The picture still ships
+  // (html.js, data-idle) and the retired themes' badge is still drawn against it, but NOTHING CAN
+  // SELECT IT NOW, SO THAT BADGE IS NO LONGER SEEN (styles.js, .th-badge). It is a hat placed on
+  // the small Claude's head, and on the floating one's helmet it would sit beside the head, which
+  // the badge's own rule calls worse than no hat. Accepted 2026-12-17, and in the 1.53.1 changelog.
   { key: 'sleep', name: 'Sleeping Claude', price: 1000 },
   { key: 'coding', name: 'Laptop Claude', price: 0 },
   { key: 'working', name: 'Busy Claude', price: 0 },
   { key: 'despair', name: 'Sinking Claude', price: 0 },
   { key: 'stunned', name: 'Flat Claude', price: 0 },
-  { key: 'float', name: 'Floating Claude', price: 1000 },
+  // FREE SINCE 1.53.1, because it is the quiet scene's fallback now (SLOTS) and a fallback has to be
+  // free. It was 1,000 on the burning scene's shelf until then. A record that bought it keeps its
+  // `spent`, and `owns` answers yes for a free drawing anyway, BUT THAT ALONE LOSES ONE THING: a
+  // buyer who never pressed it in the burning scene was wearing it there only because wornSlots
+  // puts a BOUGHT drawing on by itself, and a free one is not bought. That is what FREED and
+  // carryFreed (by wornSlots) are for
+  { key: 'float', name: 'Floating Claude', price: 0 },
   { key: 'blackhole', name: 'Black hole Claude', price: 10000 },
   // 2026-12-03. Sixteen frames, so 100K by the ladder above, and it is the first thing on the
   // first shelf to stand on that rung. It goes into the WORK scene's second cell, over the laptop
@@ -408,13 +422,19 @@ const RETIRED = Object.freeze([]);
 // ellipsizes explains nothing (measured 2026-11-24, docs/shop-spec.md section 3-1b; the earlier
 // "about 90px" here predated the two-line heading)
 //
-// QUIET HOLDS TWO AND ITS FALLBACK DID NOT MOVE. The sleeping crab (2026-11-20) went in beside the
-// small one rather than over it. `free` is what a reader who has pressed nothing sees, and the
-// quiet scene is the one the panel is in most of the time, so that drawing is the most looked-at
-// thing in this product: changing it would redraw every installed copy without anybody pressing
-// anything, which is precisely what this fallback exists to make impossible. It is also what turns
-// the one scene that could not be chosen in (`pick` was false with a single drawing) into a row
-// with something to press. Making the sleeping crab the default is one word here if that is wanted.
+// QUIET HOLDS TWO, AND ITS FALLBACK IS THE FLOATING CLAUDE SINCE 1.53.1. `free` is what a reader
+// who has pressed nothing sees, and the quiet scene is the one the panel is in most of the time, so
+// that drawing is the most looked-at thing in this product: changing it redraws every installed
+// copy without anybody pressing anything. That is why it only ever moves on the owner's word, and
+// on 2026-12-17 the owner moved it: the extension was renamed Claude Usage Astro that day and the
+// spacewalking Claude became its face, so it is what the panel shows at rest.
+// IT REPLACED THE SMALL ONE RATHER THAN JOINING IT, which is the shelf's geometry and the owner's
+// choice between the two: a third cell makes every row three wide (64px cells become 41.5, and the
+// empty `Soon` cells go from four to nine). A reader who had chosen the small one is moved to the
+// floating one at activation (carryFreed, SUCCEEDED: it was a choice of the scene's free drawing),
+// and its row left ITEMS (see there). The sleeping Claude (2026-11-20) is still the second cell.
+// The floating Claude ALSO stays in the burning scene, where it was sold until now: it is free, and
+// a free key may stand in two scenes (see below), so whoever put it there keeps it there.
 //
 // THE WORK SCENE SOLD NOTHING UNTIL 1.48.0 and its second cell was `coding`, a drawing the typing
 // scene also holds. That was a STOPGAP and was written down as one when the scene arrived: there
@@ -434,7 +454,7 @@ const RETIRED = Object.freeze([]);
 // The id is `work` and not `working`, because `working` is already a step's name and a drawing's
 // key and a third meaning would make a typo in the rung table invisible (webview.js, MASCOT_ART).
 const SLOTS = Object.freeze([
-  { id: 'quiet', name: 'Quiet', when: 'Nothing answered', free: 'idle', opts: ['idle', 'sleep'] },
+  { id: 'quiet', name: 'Quiet', when: 'Nothing answered', free: 'float', opts: ['float', 'sleep'] },
   { id: 'typing', name: 'Typing', when: 'Light load', free: 'coding', opts: ['coding', 'working'] },
   { id: 'work', name: 'Working', when: 'Steady load', free: 'working', opts: ['working', 'digging'] },
   { id: 'burn', name: 'Burning', when: 'Heavy load', free: 'despair', opts: ['despair', 'float'] },
@@ -574,7 +594,8 @@ for (const c of CREW) {
   // fifth scene arrived under (docs/shop-spec.md, 3-1b). `shopForSale` in webview.js walks the whole
   // shelf without de-duplicating and the one aiming bar is chosen by KEY alone, so a priced key
   // standing in two scenes would put that bar on two cells at once and break "there is one mark on
-  // the whole screen". Free keys may be shared and one is: `coding` stands in typing and in work.
+  // the whole screen". Free keys may be shared and two are: `working` stands in typing and in work,
+  // and `float` in quiet and in burn.
   // It throws here rather than only being tested because every other rule in this block does, and a
   // rule that lives in a test is a comment with a test beside it.
   const inScenes = new Map();
@@ -871,6 +892,48 @@ function wornSlots(ownedSlots, pref) {
       const it = itemOf(k);
       if (it && it.price && heldIn(ownedSlots, k)) { out[s.id] = k; break; }
     }
+  }
+  return out;
+}
+// *** A DRAWING THAT WAS SOLD AND IS FREE NOW, and the scene it was sold in. ***
+// wornSlots puts a bought drawing on by itself when nothing was chosen, and that rule is by price,
+// so the day a drawing turns free the readers who bought it and never pressed it stop wearing it.
+// FREED names those drawings, and carryFreed turns the purchase into the choice it stood for,
+// ONCE, at activation, from the RAW stored record: clean() drops a free key, so after the first
+// write the purchase is no longer anywhere to be read.
+// ONE WAY IT CAN STILL BE LOST, and it is left: a window still on the old build that stores a
+// scene, a pool or a theme choice writes its own copy of the preference whole, without the carried
+// scene in it. If the last ledger write was this build's (the free key gone), the next start has
+// neither the key nor the choice and the burning scene is back on its fallback. It costs one press
+// of a free cell and no credits, and closing it would mean clean() carrying a free key, which
+// changes what `ownedList`, `same` and `newer` mean.
+const FREED = Object.freeze({ float: 'burn' });
+// ...AND A FREE DRAWING THAT LEFT A SCENE, with the free drawing that took its place there. A
+// stored choice of it was a choice of THE SCENE'S FREE DRAWING (a reader with the sleeping Claude
+// bought who pressed the small one back), and wornSlots keeps a choice by name, so it is moved by
+// name to the drawing that is the scene's free one now. Left alone it would fall back to what was
+// bought first, which is the opposite of what the reader pressed.
+const SUCCEEDED = Object.freeze({ idle: Object.freeze({ at: 'quiet', by: 'float' }) });
+// The preference with each freed purchase and each succeeded choice written in, or null when
+// nothing changes. A scene the reader already chose a drawing for is left as it is, whichever
+// drawing that was: only "nothing chosen" was being decided by the price. `rawShop` is the stored
+// shop record as storage holds it, before clean(); anything that is not a record carries nothing
+function carryFreed(rawShop, pref) {
+  const owned = (rawShop && typeof rawShop === 'object' && rawShop.owned
+    && typeof rawShop.owned === 'object') ? rawShop.owned : {};
+  let out = null;
+  for (const k of Object.keys(FREED)) {
+    const at = FREED[k];
+    const scene = SLOTS.find((s) => s.id === at);
+    if (!scene || scene.opts.indexOf(k) < 0 || !owned[slotOf(k)]) continue;
+    const had = (pref && typeof pref[at] === 'string') ? pref[at] : '';
+    if (scene.opts.indexOf(had) >= 0) continue;                 // a choice that stands is kept
+    out = Object.assign(out || Object.assign({}, pref || {}), { [at]: k });
+  }
+  for (const k of Object.keys(SUCCEEDED)) {
+    const { at, by } = SUCCEEDED[k];
+    if (!pref || pref[at] !== k) continue;
+    out = Object.assign(out || Object.assign({}, pref), { [at]: by });
   }
   return out;
 }
@@ -1302,7 +1365,8 @@ module.exports = {
   // ...and the third, under the third. `kindOf` is which shelf a key is off, in one place
   CREW, CREW_NAME, CREW_WHEN, NPC_SLOT, NPC_PREFIX, kindOf, isTheme, rungOf,
   // what the preference and the record mean together. The host's, and nobody else's
-  wornSlots, whyNotWear, randomPool, poolAfter, whyNotPool, wornTheme, whyNotTheme,
+  wornSlots, whyNotWear, randomPool, poolAfter, whyNotPool, wornTheme, whyNotTheme, FREED, SUCCEEDED,
+  carryFreed,
   whyNotNpc, lockedNpcs,
   // storage: the rules credits.js calls rather than copies
   clean, load, save, newer, merge, same, kept, netOf, REC_FIELDS, MAX_FIELDS,

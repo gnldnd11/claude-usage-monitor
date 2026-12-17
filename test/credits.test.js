@@ -559,7 +559,8 @@ test('shop: prices come off a ladder, and the rung is the drawing\'s frame count
     const f = apng.read(path.join(ROOT, 'mascot-' + s.key + '.png')).frames;
     assert.equal(s.price, RUNG_OF_FRAMES[f], s.key + ' has ' + f + ' frames but costs ' + s.price);
   }
-  assert.equal(shopMod.itemOf('float').price, FLOAT);
+  // the floating Claude is the quiet scene's fallback since 1.53.1 and so it is free (shop.js)
+  assert.equal(shopMod.itemOf('float').price, 0);
   assert.equal(shopMod.itemOf('sleep').price, FLOAT);
   assert.equal(shopMod.itemOf('blackhole').price, 10000);
   assert.equal(shopMod.slotOf('float'), 'mascot:float');
@@ -569,7 +570,7 @@ test('shop: prices come off a ladder, and the rung is the drawing\'s frame count
   // rather than taken as whatever the file happens to list: a row out of order would still pass
   // every other check in this file and would say the wrong thing on the screen
   assert.deepEqual(shopMod.SLOTS.map((s) => s.id), ['quiet', 'typing', 'work', 'burn', 'spent']);
-  assert.deepEqual(shopMod.SLOTS.map((s) => s.free), ['idle', 'coding', 'working', 'despair', 'stunned']);
+  assert.deepEqual(shopMod.SLOTS.map((s) => s.free), ['float', 'coding', 'working', 'despair', 'stunned']);
   // ...AND WHAT IS WRITTEN UNDER EACH NAME, word for word. The reported fault in this shop was a
   // line of text that lied: typing said `Replies landing` while the drawing chosen under that line
   // was not the one the panel drew in the cell replies land in. These five were not checked
@@ -631,7 +632,7 @@ test('shop: prices come off a ladder, and the rung is the drawing\'s frame count
   // is one question with one answer, asked by the screen, the purchase rule and the scenes alike
   const none = shopMod.fresh('');
   assert.deepEqual(none.owned, {});
-  assert.equal(shopMod.owns(none, 'float'), false);
+  assert.equal(shopMod.owns(none, 'sleep'), false);
   for (const s of shopMod.ITEMS.filter((i) => !i.price)) {
     assert.equal(shopMod.owns(none, s.key), true, s.key + ' is free and was not had');
     assert.equal(shopMod.heldIn([], s.key), true, s.key + ' is free and was not had off the push');
@@ -647,18 +648,18 @@ test('shop: what is free is never in a record, however the store was edited', ()
   // would answer no for something nobody can take away. So the boundary drops it: free is had
   // because the catalog says so, not because a record does
   const withFree = credits.normalizeLedger({
-    shop: { by: RA, moves: 1, spent: FLOAT, owned: { 'mascot:float': 1, 'mascot:idle': 1, 'mascot:coding': 1 } }
+    shop: { by: RA, moves: 1, spent: FLOAT, owned: { 'mascot:sleep': 1, 'mascot:float': 1, 'mascot:coding': 1 } }
   }).shop;
-  assert.deepEqual(Object.keys(withFree.owned), ['mascot:float'], 'a free drawing was stored');
-  assert.equal(shopMod.owns(withFree, 'idle'), true, 'and it is had all the same');
-  assert.deepEqual(shopMod.view(withFree).owned, ['mascot:float'], 'the screen is told about a free holding');
+  assert.deepEqual(Object.keys(withFree.owned), ['mascot:sleep'], 'a free drawing was stored');
+  assert.equal(shopMod.owns(withFree, 'float'), true, 'and it is had all the same');
+  assert.deepEqual(shopMod.view(withFree).owned, ['mascot:sleep'], 'the screen is told about a free holding');
   assert.equal(shopBalance({ shop: withFree }), -FLOAT, 'a free drawing moved the balance');
 });
 
 test('shop: the balance is what the shop was paid, and it only ever subtracts', () => {
-  assert.equal(shopBalance({ shop: SH(RA, 1, FLOAT, ['float']) }), -FLOAT);
+  assert.equal(shopBalance({ shop: SH(RA, 1, FLOAT, ['sleep']) }), -FLOAT);
   // and it reads straight off netOf, so the ledger and the shop cannot disagree
-  const rec = SH(RA, 1, FLOAT, ['float']);
+  const rec = SH(RA, 1, FLOAT, ['sleep']);
   assert.equal(shopMod.netOf(rec), -FLOAT);
   assert.equal(shopBalance({ shop: rec }), shopMod.netOf(rec));
   // a reader who has never bought anything has no record and no effect on the balance
@@ -673,7 +674,7 @@ test('shop: the record is added on top of the tokens, the bank, the sword and th
     bank: { [RA]: W(300, 120, 9) },
     forge: SW(RB, 0, 21, 21, 0, 9, PRICE9),
     market: MK(RA, 2, 1, 500, 640, 640),
-    shop: SH(RA, 1, FLOAT, ['float'])
+    shop: SH(RA, 1, FLOAT, ['sleep'])
   };
   const sum = credits.creditSummary(credits.normalizeLedger(led), '2026-09-20', false);
   assert.equal(sum.balance, 10000 + (300 - 120) + PRICE9 + 140 - FLOAT, 'one of the five sources is not in the balance');
@@ -684,8 +685,8 @@ test('shop: the record is added on top of the tokens, the bank, the sword and th
 test('shop: two windows buying the same thing are charged for it once', () => {
   // THE WHOLE MONEY MODEL. Both windows were holding the same record at move 0 and both pressed
   // Buy, so both wrote move 1: one of the two is dropped, and the dropped one costs nothing.
-  const mine = SH(RA, 1, FLOAT, ['float']);
-  const theirs = SH(RB, 1, FLOAT, ['float']);
+  const mine = SH(RA, 1, FLOAT, ['sleep']);
+  const theirs = SH(RB, 1, FLOAT, ['sleep']);
   const ab = credits.mergeLedger(credits.mergeLedger(null, { shop: mine }).ledger, { shop: theirs }).ledger;
   const ba = credits.mergeLedger(credits.mergeLedger(null, { shop: theirs }).ledger, { shop: mine }).ledger;
   assert.deepEqual(ab.shop, ba.shop, 'the two windows would hold different records');
@@ -706,14 +707,14 @@ test('shop: the later record wins WHOLE and `owned` is never unioned', () => {
   // The pair below cannot happen while one thing is on the shelf, because the only move there is
   // raises `spent` by the one price: it is the rule for the day there are two, and it is read here
   // on the function that will have to keep it (shop.merge, through the ledger).
-  const bought = SH(RA, 1, FLOAT, ['float']);
+  const bought = SH(RA, 1, FLOAT, ['sleep']);
   const other = SH(RB, 2, FLOAT * 2, []);
   const ab = credits.mergeLedger(credits.mergeLedger(null, { shop: bought }).ledger, { shop: other }).ledger;
   const ba = credits.mergeLedger(credits.mergeLedger(null, { shop: other }).ledger, { shop: bought }).ledger;
   assert.deepEqual(ab.shop, ba.shop, 'the merge is not the same both ways round');
   assert.deepEqual(Object.keys(ab.shop.owned), [], 'owned was unioned');
   assert.equal(ab.shop.spent, FLOAT * 2, 'the winner did not bring its own money');
-  assert.equal(shopMod.owns(ab.shop, 'float'), false, 'a dropped purchase left its item behind');
+  assert.equal(shopMod.owns(ab.shop, 'sleep'), false, 'a dropped purchase left its item behind');
   // nothing is maxed, so the rule is the empty list and merging either way round agrees
   assert.deepEqual(shopMod.MAX_FIELDS, []);
   assert.deepEqual(shopMod.merge(bought, other), shopMod.merge(other, bought));
@@ -721,7 +722,7 @@ test('shop: the later record wins WHOLE and `owned` is never unioned', () => {
 
 test('shop: a stale copy never gives a purchase back and never charges twice', () => {
   const none = SH(RA, 0, 0, []);
-  const one = SH(RA, 1, FLOAT, ['float']);
+  const one = SH(RA, 1, FLOAT, ['sleep']);
   const a = credits.mergeLedger(null, { shop: one });
   assert.equal(a.changed, true);
   assert.deepEqual(a.ledger.shop, one);
@@ -729,7 +730,7 @@ test('shop: a stale copy never gives a purchase back and never charges twice', (
   // nothing: not the item and not the money
   const back = credits.mergeLedger(a.ledger, { shop: none });
   assert.equal(back.changed, false);
-  assert.equal(shopMod.owns(back.ledger.shop, 'float'), true);
+  assert.equal(shopMod.owns(back.ledger.shop, 'sleep'), true);
   assert.equal(shopBalance(back.ledger), -FLOAT);
   // and merging the same record twice is the same as once
   assert.equal(credits.mergeLedger(a.ledger, { shop: one }).changed, false);
@@ -741,13 +742,13 @@ test('shop: every accepted move spends, and nothing can be bought twice', () => 
   // record two windows could both call (moves, by) without either of them having paid
   assert.deepEqual(shopMod.OPS, ['buy']);
   const none = shopMod.fresh(RA);
-  const rec = shopMod.act(none, { op: 'buy', key: 'float' });
+  const rec = shopMod.act(none, { op: 'buy', key: 'sleep' });
   assert.equal(rec.moves, 1);
   assert.equal(rec.spent, FLOAT);
-  assert.equal(shopMod.owns(rec, 'float'), true);
+  assert.equal(shopMod.owns(rec, 'sleep'), true);
   assert.equal(shopMod.newer(rec, none), true);
-  assert.equal(shopMod.whyNot(rec, { op: 'buy', key: 'float' }, 1e9), 'you already have the Floating Claude');
-  assert.equal(shopMod.act(rec, { op: 'buy', key: 'float' }), rec, 'a refused move returned a new record');
+  assert.equal(shopMod.whyNot(rec, { op: 'buy', key: 'sleep' }, 1e9), 'you already have the Sleeping Claude');
+  assert.equal(shopMod.act(rec, { op: 'buy', key: 'sleep' }), rec, 'a refused move returned a new record');
 });
 
 test('shop: the scenes are what the choice and the record mean together', () => {
@@ -755,15 +756,15 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   // choice naming a scene this build dropped, a drawing that scene does not hold, a drawing this
   // build has no row for, a purchase whose record lost a merge, and a first launch with nothing
   // stored at all. The answer is the drawing the scene has always had
-  const FREE_SET = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+  const FREE_SET = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
   assert.deepEqual(shopMod.wornSlots([], null), FREE_SET, 'a fresh install is not the defaults');
   // THE WORKING STEP'S BUSY CELL IS STILL THE BUSY CRAB with nothing pressed, which is the whole
   // of why the fifth scene could be added without redrawing anybody's panel (docs/shop-spec.md,
   // 3-1b: "the default does not move a pixel")
   assert.equal(shopMod.wornSlots([], null).work, 'working');
   assert.deepEqual(shopMod.wornSlots([], {}), FREE_SET);
-  assert.deepEqual(shopMod.wornSlots([], { burn: 'float' }), FREE_SET, 'a drawing nobody bought is worn');
-  assert.deepEqual(shopMod.wornSlots([], { burn: 'coding', typing: 'float', quiet: 'nothing', bogus: 'idle' }), FREE_SET);
+  assert.deepEqual(shopMod.wornSlots([], { quiet: 'sleep' }), FREE_SET, 'a drawing nobody bought is worn');
+  assert.deepEqual(shopMod.wornSlots([], { burn: 'coding', typing: 'sleep', quiet: 'nothing', bogus: 'idle' }), FREE_SET);
   assert.deepEqual(shopMod.wornSlots([], { typing: 'working' }),
     Object.assign({}, FREE_SET, { typing: 'working' }), 'a free alternative needs no purchase');
   // ...AND THE SCENE THAT WAS ADDED FOR IT NOW SELLS ITS OWN DRAWING. Its second cell was `coding`
@@ -793,18 +794,77 @@ test('shop: the scenes are what the choice and the record mean together', () => 
     'a priced drawing stands in two scenes');
   // ...and what WAS bought is worn without a second press, because a purchase that showed nothing
   // would read as nothing having happened. An explicit choice of the free drawing still holds
-  const paid = [shopMod.slotOf('float')];
-  assert.deepEqual(shopMod.wornSlots(paid, null), Object.assign({}, FREE_SET, { burn: 'float' }));
-  assert.deepEqual(shopMod.wornSlots(paid, { burn: 'despair' }), FREE_SET, 'a choice of the free one was overruled');
-  assert.deepEqual(shopMod.wornSlots(paid, { burn: 'float' }), Object.assign({}, FREE_SET, { burn: 'float' }));
+  const paid = [shopMod.slotOf('sleep')];
+  assert.deepEqual(shopMod.wornSlots(paid, null), Object.assign({}, FREE_SET, { quiet: 'sleep' }));
+  assert.deepEqual(shopMod.wornSlots(paid, { quiet: 'float' }), FREE_SET, 'a choice of the free one was overruled');
+  assert.deepEqual(shopMod.wornSlots(paid, { quiet: 'sleep' }), Object.assign({}, FREE_SET, { quiet: 'sleep' }));
   // the same question as a refusal, for the host to answer a message with
-  assert.equal(shopMod.whyNotWear(paid, 'burn', 'float'), null);
-  assert.equal(shopMod.whyNotWear([], 'burn', 'float'), 'that has not been bought');
+  assert.equal(shopMod.whyNotWear(paid, 'quiet', 'sleep'), null);
+  assert.equal(shopMod.whyNotWear([], 'quiet', 'sleep'), 'that has not been bought');
   assert.equal(shopMod.whyNotWear([], 'burn', 'coding'), 'that does not go there');
-  assert.equal(shopMod.whyNotWear([], 'quiet', 'float'), 'that does not go there');
+  assert.equal(shopMod.whyNotWear([], 'burn', 'sleep'), 'that does not go there');
+  // 1.53.1: the small Claude left the quiet scene when the floating one took its place, and the
+  // floating one stayed in the burning scene as well, free now, so nothing has to be bought for it
+  assert.equal(shopMod.whyNotWear([], 'quiet', 'idle'), 'that does not go there');
+  assert.deepEqual(shopMod.wornSlots([], { quiet: 'idle' }), FREE_SET, 'a scene kept a drawing it no longer holds');
+  assert.equal(shopMod.whyNotWear([], 'burn', 'float'), null, 'the floating Claude has to be bought for burning');
+  assert.equal(shopMod.whyNotWear([], 'quiet', 'float'), null);
   assert.equal(shopMod.whyNotWear([], 'nope', 'idle'), 'no such scene');
   assert.equal(shopMod.whyNotWear([], null, 'idle'), 'no such scene');
   assert.equal(shopMod.whyNotWear([], 'typing', 'working'), null, 'a free alternative was refused');
+
+  // A PURCHASE THAT TURNED FREE (1.53.1). The floating Claude was 1,000 in the burning scene and a
+  // buyer who never pressed it wore it there because it was bought; free, it is not bought, so the
+  // purchase is written in as the choice it stood for, read off the RAW record clean() would strip
+  const boughtFloat = { by: '', owned: { 'mascot:float': 1 }, moves: 1, spent: 1000 };
+  assert.deepEqual(shopMod.FREED, { float: 'burn' });
+  assert.equal(shopMod.clean(boughtFloat).owned['mascot:float'], undefined,
+    'clean() keeps the free key, so the purchase could be read off the cleaned record instead');
+  assert.equal(shopMod.wornSlots([], {}).burn, 'despair', 'without the carry a buyer goes back to sinking');
+  assert.deepEqual(shopMod.carryFreed(boughtFloat, {}), { burn: 'float' });
+  assert.deepEqual(shopMod.carryFreed(boughtFloat, null), { burn: 'float' });
+  assert.equal(shopMod.wornSlots([], shopMod.carryFreed(boughtFloat, {})).burn, 'float',
+    'the carried choice does not put the floating Claude back in the burning scene');
+  // ...and the rest of the preference rides along untouched
+  assert.deepEqual(shopMod.carryFreed(boughtFloat, { typing: 'working', work: 'digging' }),
+    { typing: 'working', work: 'digging', burn: 'float' });
+  // a stale or junk burning choice was being decided by the price too, so it is carried over
+  assert.deepEqual(shopMod.carryFreed(boughtFloat, { burn: 'sleep' }), { burn: 'float' });
+  assert.deepEqual(shopMod.carryFreed(boughtFloat, { burn: 7 }), { burn: 'float' });
+  // A CHOICE THAT STANDS IS KEPT, whichever drawing it names
+  assert.equal(shopMod.carryFreed(boughtFloat, { burn: 'despair' }), null, 'a reader who chose sinking was overruled');
+  assert.equal(shopMod.carryFreed(boughtFloat, { burn: 'float' }), null, 'an already carried choice was written again');
+  // NOTHING BOUGHT, NOTHING CARRIED: every reader who never paid for it keeps the free fallback
+  assert.equal(shopMod.carryFreed({ by: '', owned: {}, moves: 0, spent: 0 }, {}), null);
+  assert.equal(shopMod.carryFreed({ owned: { 'mascot:float': 0 } }, {}), null);
+  assert.equal(shopMod.carryFreed({ owned: { 'mascot:sleep': 1 } }, {}), null);
+  for (const junk of [undefined, null, 0, 'x', [], { owned: null }, { owned: 'mascot:float' }]) {
+    assert.equal(shopMod.carryFreed(junk, {}), null, 'a stored shop that is not a record carried something');
+  }
+  // ...and the preference handed in is never written to
+  const pref = { typing: 'working', quiet: 'idle' };
+  shopMod.carryFreed(boughtFloat, pref);
+  assert.deepEqual(pref, { typing: 'working', quiet: 'idle' });
+
+  // A PICK OF THE SMALL CLAUDE IS A PICK OF THE QUIET SCENE'S FREE DRAWING, and is moved to the one
+  // that is free there now. Left alone it would fall back to what was BOUGHT first: a reader with
+  // the sleeping Claude who had pressed the small one back would be put to sleep
+  assert.deepEqual(shopMod.SUCCEEDED, { idle: { at: 'quiet', by: 'float' } });
+  assert.equal(shopMod.wornSlots(['mascot:sleep'], { quiet: 'idle' }).quiet, 'sleep',
+    'without the move a stale pick falls back to the bought drawing (so this test no longer says anything)');
+  const moved = shopMod.carryFreed(null, { quiet: 'idle', typing: 'working' });
+  assert.deepEqual(moved, { quiet: 'float', typing: 'working' });
+  assert.equal(shopMod.wornSlots(['mascot:sleep'], moved).quiet, 'float', 'the reader who pressed the free one got the bought one');
+  // ...for a reader who bought nothing as well, and alongside a freed purchase
+  assert.deepEqual(shopMod.carryFreed(undefined, { quiet: 'idle' }), { quiet: 'float' });
+  assert.deepEqual(shopMod.carryFreed(boughtFloat, { quiet: 'idle' }), { quiet: 'float', burn: 'float' });
+  // ...and only a pick of `idle` moves: the rest of the quiet scene's picks stand
+  assert.equal(shopMod.carryFreed(null, { quiet: 'float' }), null);
+  assert.equal(shopMod.carryFreed(null, { quiet: 'sleep' }), null);
+  assert.equal(shopMod.carryFreed(null, { typing: 'idle' }), null, 'a pick in another scene was moved');
+  for (const junk of [undefined, null, 'idle', 0, []]) {
+    assert.equal(shopMod.carryFreed(null, junk), null, 'a preference that is not one moved something');
+  }
 });
 
 test('shop: nothing is bought by naming something that is not sold', () => {
@@ -812,7 +872,7 @@ test('shop: nothing is bought by naming something that is not sold', () => {
   // under: this is the same rule that stops a hand-edited store holding a thousand items, read from
   // the other side (shop.js, itemOf and clean)
   const none = shopMod.fresh(RA);
-  for (const key of ['soon', 'witch', 'mascot:float', '', 'float ', '__proto__']) {
+  for (const key of ['soon', 'witch', 'mascot:sleep', '', 'sleep ', '__proto__']) {
     assert.equal(shopMod.whyNot(none, { op: 'buy', key }, 1e9), 'nothing is sold under that name', key);
     assert.equal(shopMod.act(none, { op: 'buy', key }), none, key + ' was bought');
   }
@@ -822,36 +882,36 @@ test('shop: nothing is bought by naming something that is not sold', () => {
     assert.equal(shopMod.act(none, { op: 'buy', key: s.key }), none, s.key + ' was bought');
   }
   assert.equal(shopMod.whyNot(none, { op: 'buy', key: null }, 1e9), 'nothing is sold under that name');
-  assert.equal(shopMod.whyNot(none, { op: 'melt', key: 'float' }, 1e9), 'unknown action');
-  assert.equal(shopMod.whyNot(none, { op: 'use', key: 'float' }, 1e9), 'unknown action', 'an op this build has no rule for');
+  assert.equal(shopMod.whyNot(none, { op: 'melt', key: 'sleep' }, 1e9), 'unknown action');
+  assert.equal(shopMod.whyNot(none, { op: 'use', key: 'sleep' }, 1e9), 'unknown action', 'an op this build has no rule for');
   assert.equal(shopMod.whyNot(none, 'buy', 1e9), 'unknown action');
-  assert.equal(shopMod.whyNot(null, { op: 'buy', key: 'float' }, 1e9), 'there is nothing to spend');
+  assert.equal(shopMod.whyNot(null, { op: 'buy', key: 'sleep' }, 1e9), 'there is nothing to spend');
 });
 
 test('shop: nothing dearer than the budget can be bought, and a broken budget refuses', () => {
   const none = shopMod.fresh(RA);
-  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'float' }, FLOAT), null, 'the exact price is enough');
-  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'float' }, FLOAT - 1), 'not enough credits');
-  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'float' }, NaN), 'not enough credits', 'a broken ledger bought it');
-  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'float' }, -1), 'not enough credits');
+  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'sleep' }, FLOAT), null, 'the exact price is enough');
+  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'sleep' }, FLOAT - 1), 'not enough credits');
+  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'sleep' }, NaN), 'not enough credits', 'a broken ledger bought it');
+  assert.equal(shopMod.whyNot(none, { op: 'buy', key: 'sleep' }, -1), 'not enough credits');
   // and the price is this module's: a message naming its own costs nothing
-  const bought = shopMod.act(none, { op: 'buy', key: 'float', price: 1 });
+  const bought = shopMod.act(none, { op: 'buy', key: 'sleep', price: 1 });
   assert.equal(bought.spent, FLOAT, 'a price off the wire was believed');
   // THE PRICE IS SENT AND THE VERDICT IS NOT. The screen is told what a row costs and whether it is
   // owned, and it compares that price with what it may spend the way the stake chips do. A verdict
   // per row would be a second answer to that question, able to disagree with the first one between
   // two replies, and the host is asked again on the message anyway
   const v = shopMod.view(none);
-  const burn = v.slots.filter((s) => s.id === 'burn')[0];
-  const row = burn.opts.filter((o) => o.key === 'float')[0];
+  const quiet = v.slots.filter((s) => s.id === 'quiet')[0];
+  const row = quiet.opts.filter((o) => o.key === 'sleep')[0];
   assert.deepEqual(Object.keys(row).sort(), ['key', 'name', 'owned', 'price']);
   assert.equal(row.price, FLOAT);
   assert.equal(row.owned, false);
-  assert.equal(burn.pick, false, 'a scene with one drawing of their own is one a press can change');
-  const boughtBurn = shopMod.view(bought).slots.filter((s) => s.id === 'burn')[0];
-  assert.equal(boughtBurn.opts.filter((o) => o.key === 'float')[0].owned, true);
-  assert.equal(boughtBurn.pick, true, 'a scene with two of their own is settled');
-  assert.deepEqual(Object.keys(burn).sort(), ['free', 'id', 'name', 'opts', 'pick', 'when']);
+  assert.equal(quiet.pick, false, 'a scene with one drawing of their own is one a press can change');
+  const boughtQuiet = shopMod.view(bought).slots.filter((s) => s.id === 'quiet')[0];
+  assert.equal(boughtQuiet.opts.filter((o) => o.key === 'sleep')[0].owned, true);
+  assert.equal(boughtQuiet.pick, true, 'a scene with two of their own is settled');
+  assert.deepEqual(Object.keys(quiet).sort(), ['free', 'id', 'name', 'opts', 'pick', 'when']);
   // and the view cannot be asked to price anything: it takes no budget at all
   assert.equal(shopMod.view.length, 1, 'the view was handed a purse');
 });
@@ -860,7 +920,7 @@ test('shop: a stored record is rebuilt at the boundary, never carried over as it
   const n = credits.normalizeLedger({
     shop: {
       by: 'not an id', moves: 2.5, spent: -5, seat: 'mummy', junk: 1,
-      owned: { 'mascot:float': 1, 'mascot:nobody': 1, 'seat:witch': 1, nonsense: 1, 'mascot:float:extra': 1 }
+      owned: { 'mascot:sleep': 1, 'mascot:nobody': 1, 'seat:witch': 1, nonsense: 1, 'mascot:sleep:extra': 1 }
     }
   });
   assert.equal(n.shop.by, '', 'a writer id outside the shape would win every merge tie');
@@ -868,25 +928,25 @@ test('shop: a stored record is rebuilt at the boundary, never carried over as it
   assert.equal(n.shop.spent, 0);
   // A key of the owned shape with no row is a receipt from a later build (or a theme whose
   // directory failed to list): carried, never honoured. A key of any other shape is dropped
-  assert.deepEqual(Object.keys(n.shop.owned).sort(), [shopMod.slotOf('float'), 'mascot:nobody', 'seat:witch'].sort());
+  assert.deepEqual(Object.keys(n.shop.owned).sort(), [shopMod.slotOf('sleep'), 'mascot:nobody', 'seat:witch'].sort());
   assert.equal(shopMod.owns(n.shop, 'nobody'), false, 'a receipt with no row was honoured');
   assert.equal('nonsense' in n.shop.owned, false, 'a key with no prefix was carried');
-  assert.equal('mascot:float:extra' in n.shop.owned, false, 'a key outside the owned shape was carried');
+  assert.equal('mascot:sleep:extra' in n.shop.owned, false, 'a key outside the owned shape was carried');
   assert.equal('junk' in n.shop, false, 'a field a later version added is not carried into this one');
   assert.equal('seat' in n.shop, false, 'a field an earlier version wrote is not carried either');
   assert.equal(credits.normalizeLedger({ shop: 'nope' }).shop, null);
   assert.equal(credits.normalizeLedger({ shop: 7 }).shop, null);
   // a figure past the ceiling reads as nothing, or it would win every merge forever
-  assert.equal(credits.normalizeLedger({ shop: SH(RA, 1e15, FLOAT, ['float']) }).shop.moves, 0);
-  assert.equal(credits.normalizeLedger({ shop: SH(RA, 1, 1e16, ['float']) }).shop.spent, 0);
+  assert.equal(credits.normalizeLedger({ shop: SH(RA, 1e15, FLOAT, ['sleep']) }).shop.moves, 0);
+  assert.equal(credits.normalizeLedger({ shop: SH(RA, 1, 1e16, ['sleep']) }).shop.spent, 0);
   // the record is built, not copied, so a "__proto__" in the stored JSON cannot ride along
-  const poisoned = credits.normalizeLedger(JSON.parse('{"shop":{"__proto__":{"spent":99999},"moves":1,"spent":1000,"owned":{"mascot:float":1},"by":"' + RA + '"}}'));
+  const poisoned = credits.normalizeLedger(JSON.parse('{"shop":{"__proto__":{"spent":99999},"moves":1,"spent":1000,"owned":{"mascot:sleep":1},"by":"' + RA + '"}}'));
   assert.equal(poisoned.shop.spent, FLOAT);
   assert.equal(Object.getPrototypeOf(poisoned.shop), Object.prototype);
   assert.equal(shopBalance({ shop: poisoned.shop }), -FLOAT);
   // an owned key is a yes and never a count: two of something nobody can buy twice is one of it
-  const twice = credits.normalizeLedger({ shop: Object.assign(SH(RA, 1, FLOAT, ['float']), { owned: { 'mascot:float': 7 } }) });
-  assert.deepEqual(twice.shop.owned, { 'mascot:float': 1 });
+  const twice = credits.normalizeLedger({ shop: Object.assign(SH(RA, 1, FLOAT, ['sleep']), { owned: { 'mascot:sleep': 7 } }) });
+  assert.deepEqual(twice.shop.owned, { 'mascot:sleep': 1 });
 });
 
 test('shop: what was bought stays bought when it leaves the price list', () => {
@@ -910,14 +970,14 @@ test('shop: the shop, the wallet and the sword travel in one write and never tou
   const led = credits.mergeLedger(null, {
     forge: SW(RA, 3, 5, 5, 850, 3),
     market: MK(RA, 2, 1, 500, 640, 640),
-    shop: SH(RA, 1, FLOAT, ['float'])
+    shop: SH(RA, 1, FLOAT, ['sleep'])
   });
   assert.equal(led.changed, true);
   assert.equal(led.ledger.forge.level, 3);
   assert.equal(led.ledger.market.earned, 640);
   assert.equal(led.ledger.shop.spent, FLOAT);
   // a write that moves only the shop leaves the other two exactly as they were
-  const onlyShop = credits.mergeLedger(led.ledger, { shop: SH(RB, 2, FLOAT, ['float']) });
+  const onlyShop = credits.mergeLedger(led.ledger, { shop: SH(RB, 2, FLOAT, ['sleep']) });
   assert.equal(onlyShop.changed, true);
   assert.deepEqual(onlyShop.ledger.market, led.ledger.market);
   assert.deepEqual(onlyShop.ledger.forge, led.ledger.forge);
@@ -937,8 +997,8 @@ test('shop: two windows buying at once converge, and the loser is told', () => {
   const B = credits.createLedgerStore(vb, { minIntervalMs: 60000, now: () => clock });
   // both windows press Buy off the same record. One forced write each, the money and the item
   // together, the way the host sends it
-  A.record({ shop: SH(RA, 1, FLOAT, ['float']) }, true);
-  B.record({ shop: SH(RB, 1, FLOAT, ['float']) }, true);
+  A.record({ shop: SH(RA, 1, FLOAT, ['sleep']) }, true);
+  B.record({ shop: SH(RB, 1, FLOAT, ['sleep']) }, true);
   shared.deliver();            // each view now holds the other's copy only
   clock = 1000;
   // A writes again and nothing happens, which is the point: its own record LOST the merge, so
@@ -961,10 +1021,10 @@ test('shop: two windows buying at once converge, and the loser is told', () => {
   clock = 1500;
   const aSees = A.record(null);
   assert.equal(aSees.shop.by, RB);
-  assert.equal(shopMod.owns(aSees.shop, 'float'), true);
+  assert.equal(shopMod.owns(aSees.shop, 'sleep'), true);
   assert.equal(aSees.shop.spent, FLOAT);
   // ...and neither of them can buy it again
-  assert.equal(shopMod.whyNot(aSees.shop, { op: 'buy', key: 'float' }, 1e9), 'you already have the Floating Claude');
+  assert.equal(shopMod.whyNot(aSees.shop, { op: 'buy', key: 'sleep' }, 1e9), 'you already have the Sleeping Claude');
 });
 
 // --- de-duplication -------------------------------------------------------------------
@@ -1390,7 +1450,7 @@ test('shop: what a later build sold survives this build\'s token writes, with sp
   const NEW = credits.createLedgerStore(vNew, { minIntervalMs: 60000, now: () => clock });
   const OLD = credits.createLedgerStore(vOld, { minIntervalMs: 60000, now: () => clock });
   const SPENT = FLOAT + 2000;
-  NEW.record({ shop: withLater(SH(RA, 3, SPENT, ['float'])) }, true);
+  NEW.record({ shop: withLater(SH(RA, 3, SPENT, ['sleep'])) }, true);
   shared.deliver();
   // the older window does nothing but count tokens: one sweep a minute for an hour, each one due
   const before = vOld.updates;
@@ -1400,7 +1460,7 @@ test('shop: what a later build sold survives this build\'s token writes, with sp
   for (const v of [vOld, vNew]) {
     const s = credits.normalizeLedger(v.value).shop;
     for (const k of LATER) assert.equal(s.owned[k], 1, k + ' was dropped by a token write');
-    assert.equal(s.owned[shopMod.slotOf('float')], 1);
+    assert.equal(s.owned[shopMod.slotOf('sleep')], 1);
     assert.equal(s.spent, SPENT, 'the money moved');
     assert.equal(s.moves, 3, 'the record\'s clock moved');
     assert.equal(s.by, RA);
@@ -1411,7 +1471,7 @@ test('shop: what a later build sold survives this build\'s token writes, with sp
 });
 
 test('shop: a receipt with no row is carried under any prefix, honoured under none, and capped across all', () => {
-  const c = shopMod.clean(withLater(SH(RA, 4, 9000, ['float'])));
+  const c = shopMod.clean(withLater(SH(RA, 4, 9000, ['sleep'])));
   for (const k of LATER) assert.equal(c.owned[k], 1, k + ' did not survive clean');
   // through save and back, the way every write goes
   assert.deepEqual(shopMod.clean(shopMod.save(c)), c);
@@ -1425,7 +1485,7 @@ test('shop: a receipt with no row is carried under any prefix, honoured under no
     owned: { ['theme:' + shopMod.THEME_FREE]: 1, [shopMod.CREW[0].slot]: 1 } });
   assert.deepEqual(Object.keys(k.owned), [shopMod.CREW[0].slot]);
   // the copy that kept them is the later record, and the stripped copy is not the same record
-  const stripped = shopMod.clean(SH(RA, 4, 9000, ['float']));
+  const stripped = shopMod.clean(SH(RA, 4, 9000, ['sleep']));
   assert.equal(shopMod.newer(c, stripped), true, 'the window holding the receipts cannot win the record back');
   assert.equal(shopMod.same(c, stripped), false, 'a stripped copy reads as nothing to write');
   // one ceiling for every prefix together, so inventing prefixes buys no more room
@@ -1436,7 +1496,7 @@ test('shop: a receipt with no row is carried under any prefix, honoured under no
 
 test('shop: a stored copy of the same record that lost keys is logged once, with the keys and nothing else', () => {
   const lines = [];
-  let stored = shopMod.clean(withLater(SH(RA, 2, FLOAT, ['float'])));
+  let stored = shopMod.clean(withLater(SH(RA, 2, FLOAT, ['sleep'])));
   const h = shopMod.createHandler({
     reply() {}, budget: () => 1e9, replica: () => RA, ensureReplica() {},
     record: () => ({ shop: stored }), storedShop: () => stored, push() {},
@@ -1445,7 +1505,7 @@ test('shop: a stored copy of the same record that lost keys is logged once, with
   h.pushed();
   assert.deepEqual(lines, [], 'a record that lost nothing was logged');
   // an older window writes the same record back without the keys it cannot name
-  stored = shopMod.clean(SH(RA, 2, FLOAT, ['float']));
+  stored = shopMod.clean(SH(RA, 2, FLOAT, ['sleep']));
   h.pushed(); h.pushed(); h.pushed();
   assert.equal(lines.length, 1, 'the same loss was logged on every push');
   for (const k of LATER) assert.ok(lines[0].indexOf(k) >= 0, k + ' is not named: ' + lines[0]);
@@ -1453,7 +1513,7 @@ test('shop: a stored copy of the same record that lost keys is logged once, with
   // the window still holds them, which is what puts them back on its next write
   assert.equal(LATER.every((k) => h.owned().indexOf(k) >= 0), true);
   // a later record (a move made elsewhere) is not a loss, and is adopted rather than logged
-  stored = shopMod.clean(SH(RB, 3, FLOAT * 2, ['float']));
+  stored = shopMod.clean(SH(RB, 3, FLOAT * 2, ['sleep']));
   h.pushed();
   assert.equal(lines.length, 1);
 });
