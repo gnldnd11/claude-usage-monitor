@@ -497,7 +497,7 @@ module.exports = {
     ok('and every cell says what it is for a reader who cannot see it',
       cells().every((c) => c.getAttribute('role') === 'img' || c.hasAttribute('aria-pressed'))
       && cells().every((c) => !!c.getAttribute('aria-label'))
-      && cell('float').getAttribute('aria-label') === 'Floating crab, 1,000 credits',
+      && cell('float').getAttribute('aria-label') === 'Floating Claude, 1,000 credits',
       cells().map((c) => JSON.stringify(c.getAttribute('aria-label'))).join(' '));
 
     // ---------- 4a. the row that has no scene ----------
@@ -619,9 +619,9 @@ module.exports = {
     // reader could not tell before: the busy crab is IN USE in the working step's own scene and
     // merely THEIRS in the typing scene
     ok('and the one in use says so in words too, not only with a ring',
-      inScene('quiet', 'idle').getAttribute('aria-label') === 'Small crab, in use'
-      && inScene('typing', 'working').getAttribute('aria-label') === 'Busy crab, yours'
-      && inScene('work', 'working').getAttribute('aria-label') === 'Busy crab, in use',
+      inScene('quiet', 'idle').getAttribute('aria-label') === 'Small Claude, in use'
+      && inScene('typing', 'working').getAttribute('aria-label') === 'Busy Claude, yours'
+      && inScene('work', 'working').getAttribute('aria-label') === 'Busy Claude, in use',
       inScene('typing', 'working').getAttribute('aria-label') + ' / '
       + inScene('work', 'working').getAttribute('aria-label'));
     // ---------- 5a. NOTHING IS AIMED UNTIL SOMETHING IS PRESSED ----------

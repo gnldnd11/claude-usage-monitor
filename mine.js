@@ -552,7 +552,7 @@ const SEAMS = Object.freeze([
   { name: 'Garnet', kind: 'gem', pay: 105, odds: 14, gate: 0 },
   { name: 'Amethyst', kind: 'gem', pay: 245, odds: 6, gate: 0 },
   { name: 'Old coin', kind: 'relic', pay: 700, odds: 4, gate: 175 },
-  { name: 'Crab idol', kind: 'relic', pay: 2500, odds: 2, gate: 350 },
+  { name: 'Claude idol', kind: 'relic', pay: 2500, odds: 2, gate: 350 },
   { name: 'Fever', kind: 'fever', pay: 0, odds: 2, gate: 50 },
   // THE TWO HIDDEN ONES, APPENDED (1.45.0: see the table's own note for why the end and not the
   // middle). They are their own KINDS rather than more relics because the screen draws a kind and

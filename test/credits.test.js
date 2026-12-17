@@ -746,7 +746,7 @@ test('shop: every accepted move spends, and nothing can be bought twice', () => 
   assert.equal(rec.spent, FLOAT);
   assert.equal(shopMod.owns(rec, 'float'), true);
   assert.equal(shopMod.newer(rec, none), true);
-  assert.equal(shopMod.whyNot(rec, { op: 'buy', key: 'float' }, 1e9), 'you already have the Floating crab');
+  assert.equal(shopMod.whyNot(rec, { op: 'buy', key: 'float' }, 1e9), 'you already have the Floating Claude');
   assert.equal(shopMod.act(rec, { op: 'buy', key: 'float' }), rec, 'a refused move returned a new record');
 });
 
@@ -964,7 +964,7 @@ test('shop: two windows buying at once converge, and the loser is told', () => {
   assert.equal(shopMod.owns(aSees.shop, 'float'), true);
   assert.equal(aSees.shop.spent, FLOAT);
   // ...and neither of them can buy it again
-  assert.equal(shopMod.whyNot(aSees.shop, { op: 'buy', key: 'float' }, 1e9), 'you already have the Floating crab');
+  assert.equal(shopMod.whyNot(aSees.shop, { op: 'buy', key: 'float' }, 1e9), 'you already have the Floating Claude');
 });
 
 // --- de-duplication -------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# Adding a game to the crab's casino
+# Adding a game to the casino
 
 > This is the contract. A game that keeps it needs **no change** to `extension.js`, `webview.js`,
 > `html.js`, `styles.js` or `games/registry.js`. **A game is a directory and nothing else.**
@@ -486,7 +486,7 @@ a game that grows a depth needs no change there either.
 | `seat()` | WHO sits at the player's side: the sprite key the shop sold, or the free one. It is answered for every screen whether the shop has ever been opened or not (the host sends it with every push), and a key whose sprite this build no longer ships falls back to the free seat rather than drawing nothing. A table that draws a player takes `seat()` and not a key of its own, and adds the optional `seat` hook so a purchase made in ANOTHER window reaches it: blackjack's is a redraw of the felt and nothing else |
 | `crab()` | the dealer image |
 | `art(id, key)` | one of YOUR OWN pictures, by the name your meta gave it (`art` above). A webview URI is the host's to make, so this is the only way a panel reaches an asset of its own |
-| `step()` | which rung the window is on (`quiet` / `typing` / `work` / `burn` / `spent`), for a screen that draws a crab of its own. It is settled once per push with its deadband and its dwell floor (`webview.js`, `mascotState`), so a panel READS it and never works one out: two crabs in one window that disagreed about whether it is quiet would be two answers to one question. The optional `step(rung)` hook is called when it changes while your screen is open |
+| `step()` | which rung the window is on (`quiet` / `typing` / `work` / `burn` / `spent`), for a screen that draws a Claude of its own. It is settled once per push with its deadband and its dwell floor (`webview.js`, `mascotState`), so a panel READS it and never works one out: two crabs in one window that disagreed about whether it is quiet would be two answers to one question. The optional `step(rung)` hook is called when it changes while your screen is open |
 | `stake(ui)`, `renderStakes(ui, locked)`, `wireStakes(ui, redraw)` | the bet controls |
 | `setHeld(key, m)`, `heldElsewhere`, `balance()` | the purse: see section 6 |
 | `live(id, text)`, `err(id, msg)`, `note(id, text)` | the read-out line, the warning bar, the note |

@@ -201,7 +201,7 @@ EXTENSION LOADING. *** It happened twice while this directory was being written.
 3  .th-motes    the drifting specks        -> background + animation
 4  THE CARD'S CONTENT.  Every reading on the panel
 5  .th-frame    250 x the panel, MASKED    -> background
-6  .th-badge    88 x 74, the crab's box    -> background
+6  .th-badge    88 x 74, the mascot's box    -> background
    .th-orbit    inside the ring, off by default
 ```
 
@@ -227,7 +227,7 @@ The floor is the other way round and stays **under** the words, because a landsc
 shape with no edge to mask to. What keeps it legible is section 4's measurement and one rule:
 **a bright object on the floor goes above or below the stat row's band, never across it.**
 
-**The badge is drawn for the quiet crab and for no other.** The head is somewhere different in each
+**The badge is drawn for the quiet Claude and for no other.** The head is somewhere different in each
 of the eight mascot drawings, so the other seven switch it off (`styles.js`); a hat floating beside
 the head is worse than no hat.
 

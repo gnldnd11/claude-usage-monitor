@@ -197,21 +197,21 @@ const SLOT = 'mascot';
 // because the reader CHOOSES it, and a shelf showing only what is on sale cannot tell "has not
 // bought the floating crab" from "prefers the one that was always there".
 const ITEMS = Object.freeze([
-  { key: 'idle', name: 'Small crab', price: 0 },
-  { key: 'sleep', name: 'Sleeping crab', price: 1000 },
-  { key: 'coding', name: 'Laptop crab', price: 0 },
-  { key: 'working', name: 'Busy crab', price: 0 },
-  { key: 'despair', name: 'Sinking crab', price: 0 },
-  { key: 'stunned', name: 'Flat crab', price: 0 },
-  { key: 'float', name: 'Floating crab', price: 1000 },
-  { key: 'blackhole', name: 'Black hole crab', price: 10000 },
+  { key: 'idle', name: 'Small Claude', price: 0 },
+  { key: 'sleep', name: 'Sleeping Claude', price: 1000 },
+  { key: 'coding', name: 'Laptop Claude', price: 0 },
+  { key: 'working', name: 'Busy Claude', price: 0 },
+  { key: 'despair', name: 'Sinking Claude', price: 0 },
+  { key: 'stunned', name: 'Flat Claude', price: 0 },
+  { key: 'float', name: 'Floating Claude', price: 1000 },
+  { key: 'blackhole', name: 'Black hole Claude', price: 10000 },
   // 2026-12-03. Sixteen frames, so 100K by the ladder above, and it is the first thing on the
   // first shelf to stand on that rung. It goes into the WORK scene's second cell, over the laptop
   // crab that was standing there (see SLOTS): that cell was a stopgap and said so.
   // IT CARRIES NO PICKAXE OF ITS OWN and must not be given one. The swing arc and the sparks are
   // in the drawing, so the crab is not swinging at air; and the mine's pickaxe is a ten-rung
   // ladder of its own (mine.js), so a mascot holding one would be holding tier 1 for ever
-  { key: 'digging', name: 'Digging crab', price: 100000 }
+  { key: 'digging', name: 'Digging Claude', price: 100000 }
 ].map((s) => Object.freeze(s)));
 
 // --- THE SECOND SHELF: the panel themes ---------------------------------------------------------
@@ -299,10 +299,10 @@ const THEME_WHEN = 'Behind everything';
 const NPC_SLOT = 'npc';
 const NPC_PREFIX = NPC_SLOT + ':';
 const CREW = Object.freeze([
-  { key: 'crab_machete', name: 'Machete crab' },
-  { key: 'crab_snowboard', name: 'Snowboard crab' },
-  { key: 'crab_astro_rainbow', name: 'Rainbow crab' },
-  { key: 'crab_astro_cosmic', name: 'Cosmic crab' }
+  { key: 'crab_machete', name: 'Machete Claude' },
+  { key: 'crab_snowboard', name: 'Snowboard Claude' },
+  { key: 'crab_astro_rainbow', name: 'Rainbow Claude' },
+  { key: 'crab_astro_cosmic', name: 'Cosmic Claude' }
 ].map((c) => Object.freeze(Object.assign({}, c, {
   slot: NPC_PREFIX + c.key,
   price: rungOf((npcSheets[c.key] || {}).idleFrames)

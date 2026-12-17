@@ -2513,13 +2513,13 @@ function activate(context) {
       const secs = Math.round(tapAge / 1000);
       if (log) log.appendLine('[' + new Date().toLocaleTimeString() + '] refresh: already up to date (from Claude Code ' + secs + 's ago). Type /usage in the terminal to force a fresh reading.');
       push();
-      vscode.window.setStatusBarMessage('$(crab) Claude usage up to date (' + secs + 's ago)', 3000);
+      vscode.window.setStatusBarMessage('Claude usage up to date (' + secs + 's ago)', 3000);
       return;
     }
     if (log) log.appendLine('[' + new Date().toLocaleTimeString() + '] manual refresh — tap has been quiet, trying a direct fetch');
     const status = await refreshUsage();
     if (status === 200) {
-      vscode.window.setStatusBarMessage('$(crab) Claude usage refreshed', 2500);
+      vscode.window.setStatusBarMessage('Claude usage refreshed', 2500);
     } else if (status === 429) {
       vscode.window.showInformationMessage('Claude Code was busy, so the direct refresh was rate-limited. The panel keeps updating from Claude Code\'s own usage checks; last value kept.');
     } else {
@@ -2533,7 +2533,7 @@ function activate(context) {
     const ok = await auth.login();
     vscode.commands.executeCommand('setContext', 'claudeUsage.signedIn', ok);
     if (ok) {
-      vscode.window.setStatusBarMessage('$(crab) Claude Usage: signed in — session % is now live', 4000);
+      vscode.window.setStatusBarMessage('Claude Usage: signed in — session % is now live', 4000);
       refreshUsage();
     } else {
       vscode.window.showWarningMessage('Claude Usage: sign-in did not complete. Open the Claude Usage output to see where it stopped.');

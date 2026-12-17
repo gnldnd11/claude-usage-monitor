@@ -1361,7 +1361,7 @@ test('shop: a purchase is charged once, lands in the ledger, and the reply comes
 test('shop: it cannot be bought twice, and the second press costs nothing', () => {
   const before = shopRec().spent;
   const r = send({ type: 'shop', op: 'buy', key: 'float', n: 14 });
-  assert.equal(r.error, 'you already have the Floating crab');
+  assert.equal(r.error, 'you already have the Floating Claude');
   assert.equal(shopRec().spent, before, 'a second purchase was charged for');
   assert.equal(shopRec().moves, 1, 'a refused purchase raised the clock');
 });

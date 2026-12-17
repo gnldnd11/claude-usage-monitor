@@ -1878,7 +1878,7 @@
   function shopMarkup() {
     return '<div class="ihead bj-head">'
       + '<button type="button" class="bj-back" id="shBack" title="Games and shop">' + (ASSET_UI.chevron || '') + '</button>'
-      + '<div class="it" title="Which crab shows up when">' + (ASSET_UI.tag || '')
+      + '<div class="it" title="Which Claude shows up when">' + (ASSET_UI.tag || '')
       + '<span class="bj-ttl">Mascot shop</span></div>'
       // the corner stays EMPTY: it is for the one figure a depth keeps reading, and this screen's
       // figures are all on the cells (docs/game-panels.md, section 2)
@@ -3571,7 +3571,7 @@
   // the category the agent is already wearing, and falls back to the first one listed. A roster
   // nobody has chosen for is dealt crabs now (NPC_ORDER above), so for most readers both of those
   // answers are the same tab; putting crab first is what makes the fallback agree with the deal.
-  var CAT_LABEL = { human: 'Human', monster: 'Monster', animal: 'Animal', crab: 'Crab' };
+  var CAT_LABEL = { human: 'Human', monster: 'Monster', animal: 'Animal', crab: 'Claude' };
   var CAT_ORDER = ['crab', 'human', 'monster', 'animal'];
   var amCat = null; // active appearance-picker tab
   function buildAppearancePicker(name) {

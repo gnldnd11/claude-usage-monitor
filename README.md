@@ -45,19 +45,19 @@ Because a background subagent has no knowable progress, running agents show an i
 ## Usage panel
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/usage-panel.png" width="330" alt="Usage panel with weekly, Fable and context meters, a usage ring, the crab mascot and today's stat tiles" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/usage-panel.png" width="330" alt="Usage panel with weekly, Fable and context meters, a usage ring, Claude mascot and today's stat tiles" />
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-idle.gif" width="76" alt="idle crab" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-idle.gif" width="76" alt="idle Claude" />
   &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-working.gif" width="76" alt="working crab" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-working.gif" width="76" alt="working Claude" />
   &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-despair.gif" width="76" alt="despairing crab" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-despair.gif" width="76" alt="despairing Claude" />
   &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-stunned.gif" width="76" alt="stunned crab" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-stunned.gif" width="76" alt="stunned Claude" />
 </p>
-<p align="center"><sub>The crab reads your session usage: calm under 50%, heads-down at 50%, unravelling past 70%, flat-out near the limit.</sub></p>
+<p align="center"><sub>Claude reads your session usage: calm under 50%, heads-down at 50%, unravelling past 70%, flat-out near the limit.</sub></p>
 
 ## Weekly details
 
@@ -76,17 +76,17 @@ There is no code to type. The group is the account itself, identified only by a 
 ## The mine
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mine.png" width="330" alt="The mine: a crab swinging a glowing pickaxe at the rock face in a timbered shaft, the depth in metres above it and the bag of gems with a Sell button below" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mine.png" width="330" alt="The mine: a Claude swinging a glowing pickaxe at the rock face in a timbered shaft, the depth in metres above it and the bag of gems with a Sell button below" />
 </p>
 
 **Behind its own door, a shaft that the tokens you have already spent are digging.** Nothing is wagered and nothing is lost. A pickaxe is bought once and kept for good: five hundred steps, and a step buys how fast a stone breaks and what the wall will give up. Gems and relics go into a bag until you sell them.
 
-The crab digs while you work and stands back from the face when you stop, because the work is the digging.
+Claude digs while you work and stands back from the face when you stop, because the work is the digging.
 
 ## Credits and games
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/blackjack-table.png" width="290" alt="The credits balance under the panel title, and the blackjack table below it: a crab dealer, a pixel player, cards on dark green felt and the stake buttons" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/blackjack-table.png" width="290" alt="The credits balance under the panel title, and the blackjack table below it: a Claude dealer, a pixel player, cards on dark green felt and the stake buttons" />
   &nbsp;
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/highlow-run.png" width="290" alt="High-Low: one card face up on the felt, with the price of calling higher and the price of calling lower read off the cards left in the shoe" />
 </p>
@@ -103,7 +103,7 @@ The crab digs while you work and stands back from the face when you stop, becaus
 
 The tokens you spend earn credits: one per 10K, weighted the way the API prices them, so output counts five times an input token and a cache read a tenth. On first run your past sessions are counted once in the background, so you start with what you have already earned. The balance sits under the title, next to a coin that fills toward the next credit.
 
-Click it for a crossroads of four doors: the Mine, the Market, the Games list and the Shop. Behind the Games door are the four games the crab runs, and starring one moves it to the top of that list. Behind the Shop door is what credits buy: which crab stands at each level of load, and whether the panel is dressed. There are two dresses. The **Forest** puts a frame of leaves around the panel, undergrowth under the stats and fireflies drifting past, and the gauge becomes grass on the inside with the same arc, ending at the same angle, on the outside. **Deep Field** puts the panel in orbit: a crescent moon off one corner, a ringed planet off the other, star fields at three depths that tell themselves apart by how fast they drift rather than by haze, and lunar ground with a base dome and a dish standing on it. Its ring is an orbit with a point of light running round it. Neither one ever moves a word, a number or a position.
+Click it for a crossroads of four doors: the Mine, the Market, the Games list and the Shop. Behind the Games door are the four games Claude runs, and starring one moves it to the top of that list. Behind the Shop door is what credits buy: which Claude stands at each level of load, and whether the panel is dressed. There are two dresses. The **Forest** puts a frame of leaves around the panel, undergrowth under the stats and fireflies drifting past, and the gauge becomes grass on the inside with the same arc, ending at the same angle, on the outside. **Deep Field** puts the panel in orbit: a crescent moon off one corner, a ringed planet off the other, star fields at three depths that tell themselves apart by how fast they drift rather than by haze, and lunar ground with a base dome and a dish standing on it. Its ring is an orbit with a point of light running round it. Neither one ever moves a word, a number or a position.
 
 **Card tables.** **Blackjack**: six decks, the dealer stands on soft 17, blackjack pays 3:2, double on your first two cards, split once. **High-Low**: one card lies face up and you call whether the next one beats it, with each side priced off the cards actually left in the shoe, so the odds move as the run goes on.
 
@@ -118,7 +118,7 @@ The extension deals and judges, so a hand survives switching tabs; reloading the
 ## Features
 
 - **Agents.** Your subagents as distinct pixel characters that walk into a room when invoked, with levels, lifetime stats and per-agent nickname, role, character and model. Read-only, hook-free.
-- **Credits and games.** Your token spend becomes credits, and the crab runs four games for them: two card tables and two machines. A coin market and a credit mine stand beside the list, behind doors of their own, because what they leave behind outlives a round. Hide the whole thing from the settings gear if you would rather not have it.
+- **Credits and games.** Your token spend becomes credits, and Claude runs four games for them: two card tables and two machines. A coin market and a credit mine stand beside the list, behind doors of their own, because what they leave behind outlives a round. Hide the whole thing from the settings gear if you would rather not have it.
 - **Session (5h) / Weekly (7d) / Fable (7d).** The same live numbers as Claude Code's built-in usage dialog.
 - **Weekly details.** Seven days of this PC broken down by project, model, agent and session, and, if you share an account, every PC on it side by side so you can see your own share of the weekly limit. Off until you agree.
 - **Context window.** How full the current conversation is, scoped to the workspace you are actually in, with the window tier detected per session.
@@ -132,9 +132,9 @@ The extension deals and judges, so a hand survives switching tabs; reloading the
 
 Everything is read locally from Claude Code's own configuration folder. No telemetry, no third party, and no server of ours unless you agree to share with your account's other PCs (below).
 
-- **Which folder.** `~/.claude`, unless `CLAUDE_CONFIG_DIR` moves it, which is the usual way to keep a second account. It is resolved in this order: the `claudeUsage.configDir` setting, `CLAUDE_CONFIG_DIR` in the Claude Code extension's `claudeCode.environmentVariables` (where a VS Code profile sets it, and which never reaches the extension host as a real environment variable), `CLAUDE_CONFIG_DIR` in the environment, then `~/.claude`. A path that does not exist is passed over, with the reason in the Claude Usage output.
+- **Which folder.** `~/.claude`, unless `CLAUDE_CONFIG_DIR` moves it, which is the usual way to keep a second account. It is resolved in this order: the `claudeUsage.configDir` setting, `CLAUDE_CONFIG_DIR` in Claude Code extension's `claudeCode.environmentVariables` (where a VS Code profile sets it, and which never reaches the extension host as a real environment variable), `CLAUDE_CONFIG_DIR` in the environment, then `~/.claude`. A path that does not exist is passed over, with the reason in Claude Usage output.
 - **Agents, tokens, requests, context** are parsed from your local session transcripts (`projects/**/*.jsonl` in that folder), incrementally, so a long day of transcripts does not mean re-reading them every tick.
-- **Session, weekly and Fable limits** come from *listening* rather than polling. When the Claude Code extension checks its own usage in the same host process, this extension observes that response through Node's `diagnostics_channel` and reuses it. That means **zero extra API requests** in normal use, and numbers that match the built-in dialog exactly because they *are* the built-in dialog's numbers.
+- **Session, weekly and Fable limits** come from *listening* rather than polling. When Claude Code extension checks its own usage in the same host process, this extension observes that response through Node's `diagnostics_channel` and reuses it. That means **zero extra API requests** in normal use, and numbers that match the built-in dialog exactly because they *are* the built-in dialog's numbers.
 - **Fallback.** If that tap has been quiet for a while, the extension calls Anthropic's usage endpoint (`https://api.anthropic.com/api/oauth/usage`) itself, using your own signed-in token, or Claude Code's stored OAuth token if you have not signed in.
 
 Your token is sent **only** to `api.anthropic.com` and nowhere else. The code is open, and it is plain JavaScript with no build step, so what ships in the `.vsix` is what is in the repo.
