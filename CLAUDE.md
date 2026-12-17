@@ -229,11 +229,16 @@ measure-appearance-crab tools/.measure/                     게 탭. 잠긴 칸 
 **고르개 샷에서 조심할 것 둘.**
 `.sheet-card{max-height:100%}` 가 `#shot-vp` 를 기준으로 풀려서, 뷰포트가 1px 이면 마지막
 스프라이트 줄과 [Hide] 가 잘린다. 세 샷 다 `tall: true` 가 필요하다.
-그리고 **잠긴 칸(꼬리표 글리프)을 칠하는 것은 호스트가 주는 `shop.npcLocked` 다.** 목록이 없는
-푸시는 「아무것도 안 잠겼다」와 똑같이 생겨서, 파는 외형 둘이 공짜로 광고된다. 하네스 자신의
+그리고 **잠긴 칸을 칠하는 것은 호스트가 주는 `shop.npcLocked` 다.** 목록이 없는
+푸시는 「아무것도 안 잠겼다」와 똑같이 생겨서, 파는 외형 넷이 공짜로 광고된다. 하네스 자신의
 푸시에 이게 빠져 있었다(2026-12-03 수정). 지금은 요구 목록에 박혀 있어 없으면 거부한다.
-**그 잠긴 칸 둘(`crab_machete`·`crab_snowboard`)은 게 탭에 있다.** human·monster 그림에는
-안 나온다. 보려면 `measure-appearance-crab`.
+**1.55.0 부터 잠긴 칸의 표식은 꼬리표 글리프가 아니라 값이다**(`100K`, 오른쪽 위). 값은 같은 푸시의
+`shop.npcPrices` 가 싣고, 하네스는 `shop.push()` 를 그대로 부르므로 따로 챙길 것이 없다.
+**호버·포커스에 칸 한가운데 `BUY` 가 뜨는 모습은 샷에 안 나온다.** 샷 직전에 포커스를 풀고, 보낸
+마우스 이벤트로는 CSS `:hover` 가 안 걸린다. 그 상태를 보려면 CSS 를 강제한 사본으로 따로 찍는다.
+**칸이 `buy` 로 그려질지 `short` 로 그려질지는 이 PC 의 실제 잔액이 정한다**(값 대 `freeFor`).
+**그 잠긴 칸 넷(`crab_machete`·`crab_snowboard`·`crab_astro_rainbow`·`crab_astro_cosmic`)은 게 탭에 있다.**
+human·monster 그림에는 안 나온다. 보려면 `measure-appearance-crab`.
 
 **방과 크루 카드는 「열린 폴더」가 있어야 한다(`folder: true`).** 로스터를 **열린 폴더의
 `.claude/agents`** 에서 먼저 읽기 때문이다(`readAgents`). 폴더 경로는 적어 두지 않고 이 체크아웃

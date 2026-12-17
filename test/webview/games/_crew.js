@@ -16,8 +16,13 @@ const { makeEvent } = require('../minidom.js');
 module.exports = {
   id: 'crew',
   // `crew-locked` is the appearance picker and only about the drawings the shop sells (1.48.0):
-  // that the cell for an unbought one is drawn, is drawn at full strength, carries a mark, and
-  // cannot be chosen. Its own mode because it needs a push that says what is locked
+  // that the cell for an unbought one is drawn, is drawn at full strength, wears its price (1.55.0,
+  // where a tag glyph used to be), and cannot be chosen. Its own mode because it needs a push that
+  // says what is locked and what it costs
+  // `crew-buy` is the same cells PRESSED, through the real host (1.55.0): the sheet is where an
+  // appearance is bought now, so a press is a purchase and what is pinned is the money. Its own
+  // mode because it is the one crew mode that must not push a roster of its own: the host that
+  // answers the purchase is the one that has to draw what it bought
   // `crew-roles` is THE LINE UNDER THE TITLE, in all three of its states (1.49.0). It began as the
   // empty role slot: a role nobody set used to fall back to the agent's own name, so every card on
   // a fresh install printed the same word twice. Emptying it then took the agent's name off every
@@ -25,10 +30,15 @@ module.exports = {
   // under test is now "this line never repeats the title" and the three cases are pinned together.
   // Its own mode because it needs a roster where some roles are set and some are not, which is the
   // state the grid has to stay square in
-  modes: ['crew-keys', 'crew-locked', 'crew-roles'],
-  state: { 'crew-keys': { tab: 'agents' }, 'crew-locked': { tab: 'agents' }, 'crew-roles': { tab: 'agents' } },
+  modes: ['crew-keys', 'crew-locked', 'crew-roles', 'crew-buy'],
+  state: { 'crew-keys': { tab: 'agents' }, 'crew-locked': { tab: 'agents' }, 'crew-roles': { tab: 'agents' },
+    'crew-buy': { tab: 'agents' } },
+  // 20,000 credits puts the four prices on both sides of the purse at once: the 100K one cannot be
+  // reached and the 10K and 1K ones can, so `crew-buy` needs no second purse for its refusal
+  start: { 'crew-buy': 20000 },
 
   run: function (h, MODE) {
+    if (MODE === 'crew-buy') return runBuy(h);
     const { ok, advance, doc, $, toWebview } = h;
     const AGENTS = [
       { name: 'code-reviewer', model: 'opus', description: 'Reviews a change.' },
@@ -39,14 +49,14 @@ module.exports = {
     // The host owns the roster and the hidden set, so a test that wants a hidden agent pushes one
     // and answers the webview's request itself: the harness's own host has no agents on disk and
     // its reply would replace this roster with the three built-ins
-    let hiddenNow = { 'old-helper': true }, activity = null, nicks = {}, shopBlock = null, roles = {};
+    let hiddenNow = { 'old-helper': true }, activity = null, nicks = {}, shopBlock = null, roles = {}, purse = 0;
     const pushRoster = () => {
       const data = {
         agents: AGENTS, xp: {}, today: {}, count: 0, cfg: { panelHidden: [] },
         hidden: Object.assign({}, hiddenNow), nicknames: Object.assign({}, nicks),
         roles: Object.assign({}, roles),
         agentActivity: activity || { instances: [], stats: {} },
-        credits: { balance: 0, today: 0, frac: 0, perCredit: 10000, counting: false }
+        credits: { balance: purse, today: 0, frac: 0, perCredit: 10000, counting: false }
       };
       // the shop block rides every real push (shop.js, push). It is left OFF unless a mode asks for
       // it, which is also the case a host older than 1.48.0 puts the page in: nothing is locked
@@ -76,19 +86,30 @@ module.exports = {
     const attr = (el, k) => (el ? el.getAttribute(k) : null);
     const has = (el, c) => !!el && el.classList.contains(c);
 
-    // --- THE TWO APPEARANCES THE SHOP SELLS -------------------------------------------------------
+    // --- THE APPEARANCES THE SHOP SELLS ----------------------------------------------------------
     //
     // 1.45.0 shipped four crab appearances that no reader could reach, because the picker builds its
     // tab row out of a list that did not name their category: four drawings in the package and no
-    // error anywhere. Two of them went on the shop's shelf in 1.48.0, and the failure to avoid this
-    // time is the same one wearing a price tag. So what is pinned is that an unbought appearance is
-    // STILL DRAWN, is drawn AT FULL STRENGTH, says it has a price, and cannot be chosen.
+    // error anywhere. Some of them went on sale in 1.48.0, and the failure to avoid this time is the
+    // same one wearing a price tag. So what is pinned is that an unbought appearance is STILL DRAWN,
+    // is drawn AT FULL STRENGTH, SAYS WHAT IT COSTS, and cannot be chosen by a press.
+    // Since 1.55.0 the price is the mark (it was a tag glyph that said only "this has a price"),
+    // and a press on it is a purchase: that half is `crew-buy`, through the real host.
     if (MODE === 'crew-locked') {
       const shop = require(h.path.join(h.EXT, 'shop.js'));
       const SOLD = shop.CREW.map((c) => c.key);
-      // one of the two bought, one not, so every check below has both sides in front of it
-      const locked = SOLD.slice(1);
-      shopBlock = { owned: [shop.slotOf(SOLD[0])], slots: {}, pool: [], theme: '', npcLocked: locked };
+      const css = () => doc.querySelector('style').textContent;
+      const tagOf = (p) => (p >= 1000 ? (p / 1000) + 'K' : String(p));
+      // the most expensive one bought and the rest not, so every check below has both sides in
+      // front of it. 5,000 credits then puts the rest on both sides of the purse: the 10K one
+      // cannot be paid for and the 1K ones can. The block is shop.js's own push, so the prices
+      // it carries are the host's and not figures written here
+      const dear = shop.CREW.slice().sort((a, b) => b.price - a.price)[0];
+      const locked = SOLD.filter((k) => k !== dear.key);
+      const rowOf = (k) => shop.CREW.filter((c) => c.key === k)[0];
+      const owned = {}; owned[shop.slotOf(dear.key)] = 1;
+      shopBlock = shop.push({ by: '', owned: owned, moves: 1, spent: dear.price }, {});
+      purse = 5000;
       pushRoster();
       const npcCell = (k) => doc.querySelector('#amAppear .am-npc[data-npc="' + k + '"]');
       press(pick('designer'));
@@ -104,39 +125,106 @@ module.exports = {
       ok('and pressing it draws every crab, the unbought ones included',
         SOLD.every((k) => !!npcCell(k)),
         SOLD.map((k) => k + (npcCell(k) ? ' drawn' : ' MISSING')).join(' '));
-      // AT FULL STRENGTH AND NOT HIDDEN, both measured rather than preferred: one of the two is a
+      // AT FULL STRENGTH AND NOT HIDDEN, both measured rather than preferred: one of them is a
       // white hat over a cream body and disappears into the plate at reduced opacity, and hiding it
       // is the 1.45.0 fault again
       ok('an unbought one is marked rather than faded, so nothing is lost to the plate',
         locked.every((k) => has(npcCell(k), 'locked'))
-        && !/\.am-npc\.locked\{[^}]*opacity/.test(doc.querySelector('style').textContent)
-        && !/\.am-npc\.locked\{[^}]*display:none/.test(doc.querySelector('style').textContent),
-        (/\.am-npc\.locked\{[^}]*\}/.exec(doc.querySelector('style').textContent) || ['(no rule)'])[0]);
-      // THE MARK IS AN INLINE SVG. There is no other kind of icon in this product: no emoji and no
-      // icon font, which is a rule this repository keeps everywhere
-      ok('and the mark on it is an inline svg at the body text colour',
-        locked.every((k) => !!npcCell(k).querySelector('.am-lock svg'))
-        && /\.am-lock\{[^}]*color:var\(--text\)/.test(doc.querySelector('style').textContent),
-        (/\.am-lock\{[^}]*\}/.exec(doc.querySelector('style').textContent) || ['(no rule)'])[0]);
+        && !/\.am-npc\.locked\{[^}]*opacity/.test(css())
+        && !/\.am-npc\.locked\{[^}]*display:none/.test(css()),
+        (/\.am-npc\.locked\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+      // THE MARK IS THE PRICE, written the way the shop writes one, off the host's figure. There is
+      // still no icon of any other kind in this product: no emoji, no icon font, and now no glyph
+      ok('and the mark on it is its price, written the way the shop writes one',
+        locked.every((k) => !!npcCell(k).querySelector('.am-price .am-tag')
+          && npcCell(k).querySelector('.am-tag').textContent === tagOf(rowOf(k).price)
+          && shopBlock.npcPrices[k].price === rowOf(k).price)
+        && !doc.querySelector('#amAppear .am-lock, #amAppear svg, #amAppear img'),
+        locked.map((k) => k + ':' + (npcCell(k).querySelector('.am-tag') || {}).textContent).join(' '));
+      ok('at the body text colour, on a plate of the cell\'s own colour, in the shop\'s own type',
+        /\.am-npc \.am-tag\{[^}]*color:var\(--text\)/.test(css())
+        && /\.am-npc \.am-tag\{[^}]*background:var\(--track\)/.test(css())
+        && locked.every((k) => has(npcCell(k).querySelector('.am-tag'), 'sh-tag')),
+        (/\.am-npc \.am-tag\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
       ok('the one that WAS bought carries no mark at all',
-        !has(npcCell(SOLD[0]), 'locked') && !npcCell(SOLD[0]).querySelector('.am-lock'),
-        attr(npcCell(SOLD[0]), 'class'));
-      // AND IT CANNOT BE CHOSEN. The host refuses it too; this is here so the press does not look
-      // as though it worked and then get taken back by the next push
-      const sent0 = h.sent('setAppearance').length;
-      npcCell(locked[0]).click(); advance(10);
-      ok('a press on an unbought one asks the host for nothing',
-        h.sent('setAppearance').length === sent0 && !has(npcCell(locked[0]), 'on'),
-        (h.sent('setAppearance').length - sent0) + ' message(s)');
-      npcCell(SOLD[0]).click(); advance(10);
+        !has(npcCell(dear.key), 'locked') && !npcCell(dear.key).querySelector('.am-price'),
+        attr(npcCell(dear.key), 'class'));
+      // A PRICED CELL IS A BUTTON, which the free cells are not, because it spends credits and a
+      // keyboard has to be able to reach it. What it says is the whole of what a pointer sees:
+      // the name, the figure in full, and what pressing it does
+      const canPay = locked.filter((k) => rowOf(k).price <= purse);
+      const cannot = locked.filter((k) => rowOf(k).price > purse);
+      ok('the purse puts the prices on both sides of it, which the next checks need',
+        canPay.length > 0 && cannot.length > 0, 'pays ' + canPay.join() + ' / short ' + cannot.join());
+      ok('one that can be paid for is a button that says its price and that pressing it buys',
+        canPay.every((k) => npcCell(k).localName === 'button' && has(npcCell(k), 'buy')
+          && !npcCell(k).hasAttribute('aria-disabled')
+          && attr(npcCell(k), 'aria-label') === rowOf(k).name + ', ' + rowOf(k).price.toLocaleString('en-US') + ' credits, buy'
+          && attr(npcCell(k), 'title') === 'Buy for ' + rowOf(k).price.toLocaleString('en-US') + ' credits'),
+        canPay.map((k) => JSON.stringify(attr(npcCell(k), 'aria-label'))).join(' '));
+      ok('and it holds the shop\'s Buy, hidden until asked for and read out by neither',
+        canPay.every((k) => npcCell(k).children.some((c) => has(c, 'am-buy'))
+          && !npcCell(k).querySelector('.am-price .am-buy')
+          && npcCell(k).querySelector('.am-buy').textContent === 'Buy'
+          && attr(npcCell(k).querySelector('.am-buy'), 'aria-hidden') === 'true'
+          && attr(npcCell(k).querySelector('.am-price'), 'aria-hidden') === 'true')
+        && /\.am-buy\{display:none/.test(css()),
+        canPay.map((k) => k + ':' + (npcCell(k).querySelector('.am-buy') ? 'buy' : 'NO BUY')).join(' '));
+      // BUY ON HOVER AND ON FOCUS, both, from one rule: a pointer and a keyboard see the same thing,
+      // and neither sees anything the label did not already say. The harness has no :hover to
+      // trigger, so what is pinned is the stylesheet that turns one into the other
+      // and Buy sits in the middle of the cell, over the drawing, while the price stays in its
+      // corner: the owner's call (2026-12-17), so nothing may hide the price on hover
+      ok('a pointer or the keyboard on it puts Buy in the middle of the cell, and only where it can be paid',
+        /\.am-npc\.buy:hover \.am-buy,\.am-npc\.buy:focus-visible \.am-buy\{display:block/.test(css())
+        && /\.am-buy\{[^}]*position:absolute;left:50%;top:50%;transform:translate\(-50%,-50%\)/.test(css())
+        && !/:hover[^{]*\.am-tag\{[^}]*display:none/.test(css())
+        && !/\.am-npc\.short[^{]*\.am-buy/.test(css()),
+        (/[^}]*\.am-buy\{display:block[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+      ok('and it is the Buy button\'s own ember and ink, not a second accent',
+        /\.am-buy\{[^}]*background:#e8895a;color:#1d1d1f/.test(css())
+        && /\.bj-btn\.primary\{background:#e8895a;color:#1d1d1f/.test(css()),
+        (/\.am-buy\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+      ok('every priced cell shows a focus ring when the keyboard lands on it',
+        /button\.am-npc:focus-visible\{outline:2px solid var\(--focus\)/.test(css()),
+        (/button\.am-npc:focus-visible\{[^}]*\}/.exec(css()) || ['(no rule)'])[0]);
+      // ONE THAT CANNOT BE PAID FOR STAYS IN THE TAB ORDER, so a keyboard can still land on it and
+      // hear what it costs, and says why rather than offering a Buy it cannot honour
+      ok('one that cannot be paid for is still a button, but disabled for the reader, with no Buy',
+        cannot.every((k) => npcCell(k).localName === 'button' && has(npcCell(k), 'short')
+          && !npcCell(k).hasAttribute('disabled') && attr(npcCell(k), 'aria-disabled') === 'true'
+          && !npcCell(k).querySelector('.am-buy')
+          && attr(npcCell(k), 'aria-label') === rowOf(k).name + ', ' + rowOf(k).price.toLocaleString('en-US') + ' credits, not enough credits'),
+        cannot.map((k) => JSON.stringify(attr(npcCell(k), 'aria-label'))).join(' '));
+      // AND IT CANNOT BE CHOSEN, by either message. The host refuses both; this is here so the press
+      // does not look as though it worked and then get taken back by the next push
+      const sent0 = h.sent('setAppearance').length, shop0 = h.sent('shop').length;
+      npcCell(cannot[0]).click(); advance(10);
+      ok('a press on a price asks for no appearance, and one out of reach asks for nothing at all',
+        h.sent('setAppearance').length === sent0 && h.sent('shop').length === shop0
+        && !has(npcCell(cannot[0]), 'on'),
+        (h.sent('setAppearance').length - sent0) + ' setAppearance, ' + (h.sent('shop').length - shop0) + ' shop');
+      ok('and it says why under the grid, in the shop\'s own sentence',
+        !$('amNote').hidden && $('amNote').textContent === 'You need ' + rowOf(cannot[0]).price.toLocaleString('en-US') + ' credits.',
+        $('amNote').textContent);
+      npcCell(dear.key).click(); advance(10);
       const asked = h.sent('setAppearance').slice(sent0);
-      ok('and a press on the one they own asks for it, so the lock is not a dead picker',
-        asked.length === 1 && asked[0].appearance === SOLD[0], JSON.stringify(asked));
-      // ...AND A FREE ONE IS UNTOUCHED BY ANY OF IT. Forty-eight of the fifty are free and the lock
+      ok('and a press on the one they own asks for it, so the price is not a dead picker',
+        asked.length === 1 && asked[0].appearance === dear.key && $('amNote').hidden, JSON.stringify(asked));
+      // ...AND A FREE ONE IS UNTOUCHED BY ANY OF IT. Forty-six of the fifty are free and the lock
       // list is a list of REFUSALS, so a shelf that grows must not reach them
       ok('none of the free appearances is marked, whichever tab they are on',
-        doc.querySelectorAll('#amAppear .am-npc.locked').every((c) => locked.indexOf(attr(c, 'data-npc')) >= 0),
+        doc.querySelectorAll('#amAppear .am-npc.locked').every((c) => locked.indexOf(attr(c, 'data-npc')) >= 0)
+        && doc.querySelectorAll('#amAppear button.am-npc').every((c) => locked.indexOf(attr(c, 'data-npc')) >= 0),
         doc.querySelectorAll('#amAppear .am-npc.locked').map((c) => attr(c, 'data-npc')).join());
+      // A HOST THAT SENDS NO PRICES (1.54.0 and older) still has its refusals drawn: the cell is
+      // locked and full strength, and has nothing on it to press, rather than a price made up here
+      shopBlock = Object.assign({}, shopBlock); delete shopBlock.npcPrices;
+      pushRoster();
+      ok('with no prices on the push a locked cell is still drawn, with nothing to press',
+        locked.every((k) => !!npcCell(k) && has(npcCell(k), 'locked') && npcCell(k).localName !== 'button'
+          && !npcCell(k).querySelector('.am-price')),
+        locked.map((k) => k + '=' + (npcCell(k) ? npcCell(k).localName : 'MISSING')).join(' '));
       ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
       return;
     }
@@ -365,3 +453,157 @@ module.exports = {
     ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
   }
 };
+
+// --- AN APPEARANCE IS BOUGHT WHERE IT IS PUT ON (1.55.0) -------------------------------------------
+//
+// The owner's call: buying a crew member's look on the Shop screen felt wrong, so the Shop sells what
+// the Usage tab wears and an agent's own settings sheet sells the rest, on the cell that puts it on.
+// This mode is the REAL HOST end to end, because what is pinned is the money:
+//   1. a press is the shop's own `buy` with the agent's name beside the key: one purchase path
+//   2. it is charged ONCE, whatever the keyboard does while the answer is out
+//   3. it lands on THAT agent, in the same push, and the cell stops being a price
+//   4. a purse that cannot reach a price cannot press it, and says why
+//   5. a refusal the screen could not see coming is the host's, and the sheet shows it
+// The purse is 20,000 credits (`start` above), so the prices fall on both sides of it.
+function runBuy(h) {
+  const { ok, advance, doc, $ } = h;
+  const shop = require(h.path.join(h.EXT, 'shop.js'));
+  const WHO = 'general-purpose';
+  const attr = (el, k) => (el ? el.getAttribute(k) : null);
+  const has = (el, c) => !!el && el.classList.contains(c);
+  const press = (el, key) => {
+    if (!el) { ok('  (there was a control here to press)', false); return; }
+    el.focus(); doc.pressKey(key || 'Enter'); advance(5);
+  };
+  const card = (name) => doc.querySelector('#pool .cr-card[data-agent="' + name + '"]');
+  const pick = (name) => doc.querySelector('#pool .cr-card[data-agent="' + name + '"] .cr-pick');
+  const gear = (name) => doc.querySelector('#pool .cr-card[data-agent="' + name + '"] .cr-gear');
+  const npcCell = (k) => doc.querySelector('#amAppear .am-npc[data-npc="' + k + '"]');
+  const rowOf = (k) => shop.CREW.filter((c) => c.key === k)[0];
+  const byPrice = shop.CREW.slice().sort((a, b) => b.price - a.price);
+  const dear = byPrice[0], mid = byPrice[1], cheap = byPrice[byPrice.length - 1];
+  const stored = () => h.gs.data.creditLedgerV1.shop || null;
+  const worn = () => h.gs.data.agentAppearanceV1 || {};
+  const buys = () => h.sent('shop').filter((m) => m.op === 'buy');
+  const figure = (p) => p.toLocaleString('en-US');
+  const openSheet = (name) => {
+    press(pick(name)); press(gear(name));
+    const crab = doc.querySelectorAll('#amAppear .am-tab').filter((t) => attr(t, 'data-cat') === 'crab')[0];
+    if (crab) { crab.click(); advance(10); }
+  };
+
+  advance(50);
+  ok('the real host drew its own roster, with the agent this mode buys for on it',
+    !!card(WHO) && !!pick(WHO) && !!gear(WHO), [...doc.querySelectorAll('#pool .cr-card')].map((c) => attr(c, 'data-agent')).join());
+  const bal0 = h.ledgerBalance();
+  ok('the purse is above the cheap prices and below the dear one, which every step needs',
+    bal0 >= mid.price + cheap.price && bal0 < dear.price, bal0 + ' credits');
+  openSheet(WHO);
+  ok('the sheet opened on that agent, on the crabs', !$('agentModal').hidden && !!npcCell(dear.key),
+    $('amTitle').textContent);
+
+  // ---------- 4. OUT OF REACH ----------
+  ok('the dear one cannot be paid for, so it is a price with no Buy in it',
+    has(npcCell(dear.key), 'short') && attr(npcCell(dear.key), 'aria-disabled') === 'true'
+    && !npcCell(dear.key).querySelector('.am-buy')
+    && attr(npcCell(dear.key), 'title') === 'Not enough credits',
+    attr(npcCell(dear.key), 'class') + ' | ' + attr(npcCell(dear.key), 'aria-label'));
+  ok('the ones in reach are a price with the shop\'s Buy behind it',
+    [mid, cheap].every((c) => has(npcCell(c.key), 'buy') && !!npcCell(c.key).querySelector('.am-buy')),
+    [mid, cheap].map((c) => c.key + ':' + attr(npcCell(c.key), 'class')).join(' '));
+  const shop0 = h.sent('shop').length;
+  press(npcCell(dear.key), 'Enter');
+  npcCell(dear.key).click(); advance(10);
+  ok('pressing one out of reach, by key or by pointer, sends the host nothing',
+    h.sent('shop').length === shop0 && h.sent('setAppearance').length === 0,
+    (h.sent('shop').length - shop0) + ' shop message(s)');
+  ok('and says why under the grid, in the shop\'s own sentence',
+    !$('amNote').hidden && $('amNote').textContent === 'You need ' + figure(dear.price) + ' credits.',
+    $('amNote').textContent);
+  ok('and the keyboard is still on it, so its price can be heard again',
+    doc.activeElement === npcCell(dear.key), doc.activeElement && attr(doc.activeElement, 'aria-label'));
+
+  // ---------- 1-3. A PURCHASE ----------
+  // the answer is held back so there is a window in which the reader can press again, which is
+  // the window a double charge would come through
+  h.hostDelay = 200;
+  const sentBefore = buys().length;
+  press(npcCell(cheap.key), 'Enter');
+  ok('a press on a price in reach is the shop\'s own buy, once, with this agent\'s name on it',
+    buys().length === sentBefore + 1 && buys()[sentBefore].key === cheap.key
+    && buys()[sentBefore].agent === WHO && h.sent('setAppearance').length === 0,
+    JSON.stringify(buys().slice(sentBefore)));
+  ok('and the cell says it is waiting rather than offering Buy again',
+    has(npcCell(cheap.key), 'wait') && attr(npcCell(cheap.key), 'aria-disabled') === 'true'
+    && !npcCell(cheap.key).querySelector('.am-buy')
+    && /, buying$/.test(attr(npcCell(cheap.key), 'aria-label')),
+    attr(npcCell(cheap.key), 'class') + ' | ' + attr(npcCell(cheap.key), 'aria-label'));
+  // the second press, and a press on another price, both while the first is out
+  press(npcCell(cheap.key), 'Enter');
+  if (npcCell(mid.key)) npcCell(mid.key).click();
+  advance(10);
+  ok('a second press while the answer is out sends nothing more',
+    buys().length === sentBefore + 1, (buys().length - sentBefore) + ' buy message(s)');
+  advance(400);
+  h.hostDelay = 1;
+  ok('it was charged exactly once, the price and not a credit more',
+    !!stored() && stored().spent === cheap.price && stored().moves === 1
+    && h.ledgerBalance() === bal0 - cheap.price,
+    bal0 + ' -> ' + h.ledgerBalance() + ' / ' + JSON.stringify(stored()));
+  ok('and it is that agent\'s now, stored where a plain press stores one, and nobody else\'s',
+    worn()[WHO] === cheap.key && Object.keys(worn()).length === 1, JSON.stringify(worn()));
+  ok('the cell stopped being a price: it is the one in use, with nothing on it to buy',
+    !!npcCell(cheap.key) && !has(npcCell(cheap.key), 'locked') && has(npcCell(cheap.key), 'on')
+    && npcCell(cheap.key).localName !== 'button' && !npcCell(cheap.key).querySelector('.am-price'),
+    attr(npcCell(cheap.key), 'class'));
+  ok('it said so once, naming what was bought and who it went on',
+    $('amLive').textContent === cheap.name + ' bought and put on ' + WHO + '. Balance '
+      + figure(bal0 - cheap.price) + '.' && $('amErr').hidden,
+    $('amLive').textContent);
+  ok('and the keyboard was handed to something in the sheet, not dropped on the page',
+    $('agentModal').contains(doc.activeElement), doc.activeElement && (doc.activeElement.id || doc.activeElement.localName));
+  ok('and the other prices are still prices',
+    has(npcCell(dear.key), 'locked') && has(npcCell(mid.key), 'locked'),
+    attr(npcCell(dear.key), 'class') + ' / ' + attr(npcCell(mid.key), 'class'));
+
+  // ---------- 5. A REFUSAL THE SCREEN DID NOT SEE COMING ----------
+  // ANOTHER WINDOW SPENT THE CREDITS FIRST: its record lands in storage with more spent and a later
+  // clock, and this window has not had a push since, so the sheet still offers the mid price. The
+  // host reads the store, adopts the later record and refuses; the sheet shows its sentence. This is
+  // the one refusal the screen cannot prevent, which is why it is the host's to make
+  const spentNow = stored().spent;
+  const other = Object.assign({}, stored(), { by: 'ffffffffffffffff', moves: stored().moves + 1,
+    spent: spentNow + (h.ledgerBalance() - mid.price) + 1 });
+  h.gs.data.creditLedgerV1.shop = other;
+  ok('the sheet still believes the mid price is in reach, which is the case under test',
+    has(npcCell(mid.key), 'buy'), attr(npcCell(mid.key), 'class'));
+  const sentMid = buys().length;
+  npcCell(mid.key).click(); advance(40);
+  ok('the press went to the host, once', buys().length === sentMid + 1, (buys().length - sentMid) + ' message(s)');
+  ok('and the host\'s refusal is shown in the sheet, in the host\'s words',
+    !$('amErr').hidden && /not enough credits/.test($('amErr').textContent),
+    $('amErr').hidden ? '(no warning)' : $('amErr').textContent);
+  ok('and nothing was bought or put on anyone by it',
+    !stored().owned[shop.slotOf(mid.key)] && stored().spent === other.spent && Object.keys(worn()).length === 1,
+    JSON.stringify(stored()) + ' / ' + JSON.stringify(worn()));
+  ok('and the cell now says what the host said: it is out of reach',
+    has(npcCell(mid.key), 'short') && !npcCell(mid.key).querySelector('.am-buy'),
+    attr(npcCell(mid.key), 'class'));
+
+  // ---------- AND IN ANOTHER AGENT'S SHEET ----------
+  // what was bought is the reader's, not this agent's: in any other sheet it is a plain cell that a
+  // press puts on, and the purchase put nothing there
+  $('amClose').click(); advance(10);
+  openSheet('Plan');
+  ok('in another agent\'s sheet the bought one is a plain cell, not in use and not a price',
+    !!npcCell(cheap.key) && !has(npcCell(cheap.key), 'locked') && !has(npcCell(cheap.key), 'on')
+    && !npcCell(cheap.key).querySelector('.am-price') && $('amErr').hidden && $('amLive').textContent === '',
+    attr(npcCell(cheap.key), 'class'));
+  const asks0 = h.sent('setAppearance').length, buys0 = buys().length;
+  npcCell(cheap.key).click(); advance(40);
+  ok('and a press there puts it on that agent as a choice, with no second purchase',
+    h.sent('setAppearance').length === asks0 + 1 && buys().length === buys0
+    && worn().Plan === cheap.key && worn()[WHO] === cheap.key && stored().spent === other.spent,
+    JSON.stringify(worn()));
+  ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e.message).join('; '));
+}

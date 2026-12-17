@@ -255,8 +255,8 @@ const REQUIRED_AGENTS = [
   {
     key: 'shop.npcLocked', what: 'which appearances are sold rather than free',
     from: 'the push the host composes (shop.js, push -> lockedNpcs)',
-    // THE READING THAT WOULD HAVE BEEN LOST IN SILENCE. Four of the fifty are on the shop's
-    // shelf and the picker marks them with a price tag; the webview asks the HOST which ones and
+    // THE READING THAT WOULD HAVE BEEN LOST IN SILENCE. Four of the fifty are sold (in the agent's
+    // own sheet since 1.55.0) and the picker marks them with their price; the webview asks the HOST which ones and
     // works nothing out (webview.js, npcLocked). A push with no such list locks nothing and looks
     // exactly like a push that says nothing is locked, so a picture taken from one would quietly
     // advertise the sold drawings as free. It was missing from this harness's own push until 2026-12-03.

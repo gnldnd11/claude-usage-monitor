@@ -1227,26 +1227,36 @@ test('shop: the shelf carries the row that has no scene, and it is sold like the
   assert.equal(shopRec(), null, 'reading the shelf wrote a record');
 });
 
-// THE THIRD SHELF (1.48.0): two of the agents' appearances, under a third prefix. What makes it a
-// shelf of its own rather than a third kind of mascot is that NOTHING ON IT IS WORN HERE -- an
-// appearance goes on an agent, in the Crew roster -- so the block carries no `free` and no `pick`,
-// and the question it answers is only whether the reader has it.
-test('shop: the shelf carries the agents\' appearances, priced off the sheet rather than declared', () => {
+// THE THIRD SHELF (1.48.0): the agents' appearances, under a third prefix. What makes it a shelf of
+// its own rather than a third kind of mascot is that NOTHING ON IT IS WORN BY THE PANEL -- an
+// appearance goes on an agent, in the Crew roster. Since 1.55.0 the Shop screen does not show it at
+// all: the shop sells what the Usage tab wears, and an appearance is sold where it is put on, in an
+// agent's sheet. So the shop's reply carries no third block, and what the sheet needs to price a
+// cell rides every push beside the refusals.
+test('shop: the appearances are priced off the sheet, and the price rides the push, not the shop', () => {
   const r = send({ type: 'shop', op: 'open', n: 14 });
-  assert.deepEqual(r.state.crew.opts.map((o) => o.key), shop.CREW.map((c) => c.key));
-  assert.equal(r.state.crew.name, shop.CREW_NAME);
-  assert.equal(r.state.crew.when, shop.CREW_WHEN);
-  assert.equal('free' in r.state.crew, false, 'a shelf where nothing is worn named a fallback');
-  assert.equal('pick' in r.state.crew, false, 'a shelf where nothing is worn said a press could choose');
+  assert.equal('crew' in r.state, false, 'the Shop screen was handed a Crew row to draw');
+  assert.equal(shop.CREW_NAME, undefined, 'the shop still names a row it does not draw');
+  const prices = lastPush().shop.npcPrices;
+  assert.ok(prices, 'nothing on the push to price a locked cell with');
+  assert.deepEqual(Object.keys(prices), shop.CREW.map((c) => c.key));
+  assert.deepEqual(prices, shop.npcPrices(), 'the push priced them differently from shop.js');
   // THE PRICE IS COUNTED AND NOT DECLARED: the rung is the sprite sheet's own frame count, read off
   // the roster's catalog, so a sheet rebuilt with twice the frames moves its price with it
   const sheets = require(path.join(ROOT, 'sprites.js')).buildNpcCatalog((n) => n, null);
-  for (const o of r.state.crew.opts) {
-    assert.ok(sheets[o.key], o.key + ' is sold and is not an appearance');
-    assert.equal(o.price, shop.rungOf(sheets[o.key].idleFrames), o.key + ' is not priced off its frames');
-    assert.ok(shop.PRICES.indexOf(o.price) >= 0, o.key + ' is priced off the ladder');
-    assert.equal(o.owned, false, 'a priced appearance was had for nothing');
+  for (const c of shop.CREW) {
+    const o = prices[c.key];
+    assert.ok(sheets[c.key], c.key + ' is sold and is not an appearance');
+    assert.equal(o.price, shop.rungOf(sheets[c.key].idleFrames), c.key + ' is not priced off its frames');
+    assert.equal(o.price, priceOf(c.key), c.key + ' is priced twice, two ways');
+    assert.ok(shop.PRICES.indexOf(o.price) >= 0, c.key + ' is priced off the ladder');
+    assert.equal(o.name, c.name, c.key + ' is read out under another name');
+    assert.ok(o.name && /Claude$/.test(o.name), c.key + ' has no name a screen reader can say');
   }
+  // ...and the list is the catalog, not the reader's state: it does not shrink as things are bought
+  // (that is what npcLocked says), so a push can never price an owned cell by leaving it out
+  assert.deepEqual(shop.push({ owned: Object.fromEntries(shop.CREW.map((c) => [shop.slotOf(c.key), 1])) }, {}).npcPrices,
+    prices, 'what is owned changed the price list');
   // AND THE RECORD KEY IS THE THIRD PREFIX, which is the whole of what this shelf cost: not one
   // mascot key and not one theme key moved for it
   assert.deepEqual(shop.CREW.map((c) => shop.slotOf(c.key)),
@@ -1605,6 +1615,118 @@ test('shop: a drawing in that row is bought first and is a switch after', () => 
   // and no money moved for any of it
   assert.equal(shopRec().spent, spent, 'switching a drawing cost credits');
   assert.equal(JSON.stringify(shopRec().owned), owned, 'switching a drawing changed what is owned');
+});
+
+// AN APPEARANCE IS BOUGHT WHERE IT IS PUT ON (1.55.0). The Shop screen stopped selling the crew,
+// and the agent's own settings sheet sells it instead, through the very message the shop sends: a
+// `buy` with the agent's name beside the key. There is no second purchase path, so everything the
+// tests above pin about a purchase (one write, the reply before the push, nothing in the bank) is
+// this purchase's too, and what is pinned here is the one thing it adds: the appearance lands on
+// THAT agent, in the same write and the same push, and on no other.
+test('shop: an appearance bought from an agent\'s sheet is charged once and put on that agent', () => {
+  fundTo(400000);
+  // LET THE MINE CLAIM WHAT THE FUNDING DUG, as above, but to the end: this raise is large enough
+  // that one push does not finish it (mine.js claims CLAIM_CELLS a message), and a claim left over
+  // would land in the same push as the purchase and be counted as its write
+  for (let i = 0, h0 = -1; i < 100 && bankSum('hands') !== h0; i++) { h0 = bankSum('hands'); onMessage({ type: 'ready' }); }
+  const key = 'crab_astro_rainbow', who = 'code-reviewer';
+  assert.ok(shop.whyNotNpc(shopRec() ? shop.view(shopRec()).owned : [], key), 'the test needs it unbought');
+  const before = send({ type: 'shop', op: 'open' }).balance;
+  const spent = shopRec().spent, moves = shopRec().moves, hands = bankSum('hands');
+  const worn = Object.assign({}, gs.data.agentAppearanceV1 || {});
+  const from = posted.length;
+  onMessage({ type: 'shop', op: 'buy', key, n: 71, agent: who });
+  const after = posted.slice(from);
+  const reply = after.filter((m) => m.type === 'shop');
+  const pushes = after.filter((m) => m.type === 'data');
+  assert.equal(reply.length, 1, 'one reply per message');
+  assert.equal(reply[0].error, undefined, 'the sheet could not buy it');
+  assert.equal(pushes.length, 1, 'the purchase and the choice went out as two pushes');
+  assert.ok(after.indexOf(reply[0]) < after.indexOf(pushes[0]), 'the push arrived first');
+  // the money: exactly the price, in the record, once, and nothing in the bank
+  assert.equal(shopRec().spent, spent + priceOf(key), 'it was not charged its own price');
+  assert.equal(shopRec().moves, moves + 1);
+  assert.equal(bankSum('hands'), hands + 1, 'the write that carried it is one write');
+  assert.equal(reply[0].balance, before - priceOf(key));
+  assert.equal(shop.owns(shopRec(), key), true);
+  // ...and ON THAT AGENT, with no second press, stored where the picker's own press stores it
+  const d = pushes[0].data;
+  assert.equal(d.appearance[who], key, 'what was bought is not on the agent it was bought for');
+  assert.equal(gs.data.agentAppearanceV1[who], key, 'it was put on and not stored');
+  assert.deepEqual(Object.keys(gs.data.agentAppearanceV1).filter((n) => n !== who).sort(),
+    Object.keys(worn).filter((n) => n !== who).sort(), 'another agent was dressed too');
+  // ...and it is no longer locked, which is what takes the price off the sheet's cell
+  assert.deepEqual(d.shop.npcLocked, shop.CREW.map((c) => c.key).filter((k) => k !== key));
+  assert.equal(d.shop.npcPrices[key].price, priceOf(key), 'the price list shrank with the purchase');
+  // A SECOND PRESS COSTS NOTHING and dresses nobody: the refusal is the shop's own
+  const again = send({ type: 'shop', op: 'buy', key, n: 72, agent: 'Plan' });
+  assert.equal(again.error, 'you already have the Rainbow Claude');
+  assert.equal(shopRec().spent, spent + priceOf(key), 'a second purchase was charged for');
+  assert.equal((gs.data.agentAppearanceV1 || {}).Plan, worn.Plan, 'a refused purchase dressed an agent');
+  // and now it is a cell the reader owns, so the picker's plain press takes it off and puts it back
+  onMessage({ type: 'setAppearance', name: who, appearance: '' });
+  assert.equal(gs.data.agentAppearanceV1[who], undefined, 'it could not be taken off');
+  onMessage({ type: 'setAppearance', name: who, appearance: key });
+  assert.equal(gs.data.agentAppearanceV1[who], key, 'what was bought could not be put back on');
+  // A PURCHASE WITH NO AGENT, OR ONE THAT IS NOT A NAME, OWNS IT AND DRESSES NOBODY. Each of these is
+  // one of the other three appearances, so each is a real purchase that went through
+  const rest = shop.CREW.map((c) => c.key).filter((k) => k !== key);
+  const junk = [undefined, 42, 'x'.repeat(129)];
+  rest.forEach((k, i) => {
+    const snap = JSON.stringify(gs.data.agentAppearanceV1);
+    const paid = shopRec().spent;
+    const msg = { type: 'shop', op: 'buy', key: k, n: 80 + i };
+    if (junk[i] !== undefined) msg.agent = junk[i];
+    assert.equal(send(msg).error, undefined, k + ' could not be bought');
+    assert.equal(shopRec().spent, paid + priceOf(k), k + ' was not charged its price');
+    assert.equal(JSON.stringify(gs.data.agentAppearanceV1), snap, k + ' was put on ' + String(junk[i]));
+  });
+  assert.deepEqual(lastPush().shop.npcLocked, [], 'something bought is still locked');
+  // ...and a NAME ON A DRAWING'S PURCHASE dresses nobody either: the agent is read for the third
+  // shelf only, by the row's prefix (shop.js, wearBought)
+  const drawing = shop.SLOTS.reduce((a, s) => a.concat(s.opts), [])
+    .filter((k) => shop.itemOf(k).price && !shop.owns(shopRec(), k))[0];
+  assert.ok(drawing, 'the test needs a drawing nobody has bought');
+  const snap = JSON.stringify(gs.data.agentAppearanceV1);
+  assert.equal(send({ type: 'shop', op: 'buy', key: drawing, n: 90, agent: who }).error, undefined);
+  assert.equal(JSON.stringify(gs.data.agentAppearanceV1), snap, 'a drawing was put on an agent');
+});
+
+// THE PARTS OF THAT A PURSE CANNOT REACH: what is refused and what loses the merge dresses nobody.
+// The handler on its own, for the merge test's reason above: through the real host this would need a
+// second window, and a purse that is short of one price and not of another.
+test('shop: a sheet that cannot pay, or loses the merge, puts nothing on anybody', () => {
+  const dressed = [];
+  let stored = null, budget = 500, writes = 0, against = null;
+  const sent = [];
+  const h = shop.createHandler({
+    reply: (key, viewer, rec, n, error) => sent.push(error),
+    budget: () => budget, replica: () => 'dddddddddddddddd', ensureReplica() {},
+    record: (net, extra) => {
+      writes++;
+      stored = against ? shop.merge(against, extra.shop) : shop.merge(stored, extra.shop);
+      return { shop: stored };
+    },
+    storedShop: () => stored, push() {}, log() {},
+    wear() { throw new Error('an appearance reached the theme wear'); },
+    wearNpc: (name, key) => dressed.push([name, key])
+  });
+  // SHORT: 500 credits against a 1,000 one is refused with the shop's own words, and writes nothing
+  h.handle({ type: 'shop', op: 'buy', key: 'crab_astro_cosmic', n: 1, agent: 'Plan' });
+  assert.equal(sent.pop(), 'not enough credits');
+  assert.equal(writes, 0, 'a refusal was written');
+  assert.deepEqual(dressed, [], 'a purchase that was refused dressed an agent');
+  // ENOUGH: one write and exactly one wear, with the name the message carried
+  budget = 5000;
+  h.handle({ type: 'shop', op: 'buy', key: 'crab_astro_cosmic', n: 2, agent: 'Plan' });
+  assert.equal(sent.pop(), null);
+  assert.equal(writes, 1);
+  assert.deepEqual(dressed, [['Plan', 'crab_astro_cosmic']]);
+  // LOST: another window's record wins the merge, so the purchase is gone and so is the wear
+  against = { by: 'ffffffffffffffff', owned: {}, moves: 99, spent: 99000 };
+  h.handle({ type: 'shop', op: 'buy', key: 'crab_astro_rainbow', n: 3, agent: 'Plan' });
+  assert.equal(sent.pop(), 'another window spent these credits first');
+  assert.deepEqual(dressed, [['Plan', 'crab_astro_cosmic']], 'a purchase that lost the merge dressed an agent');
 });
 
 // --- the mine: the one game that is played by working --------------------------------------------

@@ -54,6 +54,15 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   // so the walk row IS the idle row: a crab that drifts keeps drifting while it crosses the room,
   // which is what it does in the panel too. (2026-12-01)
   npcs.crab_float = D({ u: su('npc-crab-float.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
+  // THE CODING CLAUDE'S BOX IN sprite-bbox.json IS NOT ITS INK, and that is on purpose (2026-12-17).
+  // Every context scales a sheet by its box HEIGHT (webview.js, cropStyle), and this drawing is a
+  // desk scene, wide and low: its ink is 56x35, so at the 40px roster and picker height it was
+  // scaled 1.14x and drew 64px wide beside crew 43 to 47 wide, the one figure on the shelf that
+  // read as a size larger. Its box is the ink's width with the FLOATING one's height (48, bottom
+  // kept on the cell's bottom row, so it is [4,16,56,48]): the two were cut from the mascot's own
+  // APNGs at nearly one reduction (0.159 and 0.151, above), so one box height draws them at one
+  // scale, 0.83x, and this one at 47px wide. The rows above its head are empty, as the float's
+  // seven are. A re-measure of the file would put the ink box back; keep this one.
   npcs.crab_coding = D({ u: su('npc-crab-coding.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
   // ...AND TWO MORE OF THEM, from GIFs the user drew: a machete swing through the brush (16 frames)
   // and a snowboard run (8). Neither was cut down, because both are drawn at 120ms a frame and the

@@ -1042,8 +1042,22 @@ const shopHandler = shop.createHandler({
   // ...and the one write a purchase makes outside the record: which theme the panel wears. See
   // wearTheme below, and shop.js's `settle` for when it is called
   wear: (key) => wearTheme(key),
+  // ...and the other one, since appearances are bought in the agent's own settings sheet (1.55.0):
+  // which agent wears the one just bought. The same write the picker's own press makes
+  wearNpc: (name, key) => wearAppearance(name, key),
   log: logLine
 });
+
+// WHICH APPEARANCE AN AGENT WEARS, written in one place for the two ways it is chosen: a press on a
+// cell the reader owns (the setAppearance message below) and a purchase made from that agent's sheet
+// (shop.js, settle). The same reason wearTheme is one function: the day this write grows a second
+// thing to do, a purchase must not do half of it. A preference beside the nicknames, so globalState.
+// NO PUSH OF ITS OWN, for wearTheme's reason: each caller pushes once, with everything on it.
+// An empty key takes the choice off, which is how the picker hands an agent back to the deal
+function wearAppearance(name, key) {
+  if (key) agentAppearance[name] = key; else delete agentAppearance[name];
+  if (extContext) extContext.globalState.update('agentAppearanceV1', agentAppearance);
+}
 
 // A THEME IS WORN THE MOMENT IT IS BOUGHT, and this is the half of that the host owns: the choice
 // is a PREFERENCE, so it lives in globalState beside the scenes and the nicknames, exactly where a
@@ -1833,8 +1847,7 @@ class UsageViewProvider {
         const why = m.appearance ? shop.whyNotNpc(shopHandler.owned(), m.appearance) : null;
         if (why) logLine('[crew] ' + m.name + ' <- ' + m.appearance + ': ' + why);
         else {
-          if (m.appearance) agentAppearance[m.name] = m.appearance; else delete agentAppearance[m.name];
-          if (extContext) extContext.globalState.update('agentAppearanceV1', agentAppearance);
+          wearAppearance(m.name, m.appearance);
           push();
         }
       }

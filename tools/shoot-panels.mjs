@@ -487,9 +487,12 @@ export const SHOTS = {
       '.cr-card[data-agent="presenter"] .cr-gear', '.am-tab[data-cat="monster"]']
   },
   // ...and the third tab, which is a MEASURING shot because the listing has no file for it. It is
-  // here because it is the only screen on which a locked cell can be seen at all: every appearance
-  // that is sold is a crab (shop.js, lockedNpcs), and the two
-  // pictures above are of the other two categories. It is also the tab the picker now OPENS on,
+  // here because it is the only screen on which a priced cell can be seen at all, and since 1.55.0
+  // the only place one is bought: every appearance that is sold is a crab (shop.js, lockedNpcs),
+  // the Shop screen no longer has a row for them, and the two pictures above are of the other two
+  // categories. What a cell shows is this machine's own reading: its price always, and whether it
+  // is drawn as payable is the real balance against that price. The price turning into Buy under a
+  // pointer or the keyboard is not in this shot (no :hover, and the focus is let go before it). It is also the tab the picker now OPENS on,
   // since 1.49.0 deals a fresh roster crabs (webview.js, NPC_ORDER and CAT_ORDER), which is why
   // the two above press their tab rather than trusting the default. Whether the listing should carry it is a
   // decision about the listing, so this writes to tools/.measure and waits for one.

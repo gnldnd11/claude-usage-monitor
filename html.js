@@ -531,6 +531,11 @@ ${gameRows(gameList)}
       </div>
       <div class="sheet-sec">Appearance</div>
       <div class="am-appearance" id="amAppear"></div>
+      <!-- a priced appearance is bought in this sheet (1.55.0): what was bought is read out, why a
+           price cannot be paid is said under the grid, and the host's refusal is the warning bar -->
+      <div class="bj-sr" id="amLive" aria-live="polite"></div>
+      <div class="bj-note" id="amNote" hidden></div>
+      <div class="warnbar am-err" id="amErr" hidden></div>
       <button class="am-hide" id="amHide">Hide</button>
     </div>
   </div>

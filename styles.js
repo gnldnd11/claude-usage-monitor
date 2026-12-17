@@ -1105,22 +1105,40 @@ module.exports = `
   .am-npc:hover{border-color:var(--muted);}
   .am-npc.on{border-color:#e8895a;background:rgba(232,137,90,.18);}
   .am-npc .cr-sprite{image-rendering:pixelated;}
-  /* AN APPEARANCE THAT HAS NOT BEEN BOUGHT. Four of the fifty are on the shop's shelf and the
-     rest are free (shop.js), and the cell for one of the two is drawn AT FULL STRENGTH and is not
-     hidden. Both halves of that were measured and neither is a taste:
+  /* AN APPEARANCE THAT HAS NOT BEEN BOUGHT, and since 1.55.0 the place it is bought (shop.js,
+     THE THIRD PREFIX). Four of the fifty have a price and the rest are free, and the cell for one
+     of the four is drawn AT FULL STRENGTH and is not hidden. Both halves of that were measured and
+     neither is a taste:
        FADING IT LOSES ONE OF THEM OUTRIGHT. The snowboarding crab is a white bobble hat over a
        cream body, and at reduced opacity on the plate these cells use it goes into the plate.
        HIDING IT IS THE 1.45.0 FAULT AGAIN, which was four drawings shipped in the package that no
        reader could reach, with nothing anywhere to say so.
-     So what says it has a price is a MARK, the same price-tag glyph the shop's own heading wears,
-     in the corner at the body text colour rather than the muted one: it is the thing the cell is
-     saying, not a footnote to it. The cursor stops being a pointer, because pressing it does
-     nothing (the script refuses, and so does the host). */
-  .am-npc.locked{position:relative;cursor:default;}
-  .am-npc.locked:hover{border-color:transparent;}
-  .am-lock{position:absolute;top:2px;right:2px;display:block;color:var(--text);
-    line-height:0;pointer-events:none;}
-  .am-lock svg{width:14px;height:14px;display:block;}
+     WHAT SAYS IT HAS A PRICE IS THE PRICE, written the way the shop writes one (.sh-tag: 10.5px,
+     700, tabular figures, 100K) on a plate of the cell's own colour, at the body text colour
+     rather than the muted one: it is the thing the cell is saying, not a footnote to it. It
+     replaced a price-tag glyph that said "this has a price" and not which one.
+     AND WHERE IT CAN BE PAID FOR, A POINTER OR THE KEYBOARD ON IT PUTS THE SHOP'S BUY IN THE
+     MIDDLE OF THE CELL, over the drawing, with the price left where it is in the corner (the
+     owner's call, 2026-12-17: Buy shows in the centre, and only on a cell not yet bought). It is
+     the Buy button's own ember and its own dark ink (games/casino.js, .bj-btn.primary, where
+     white on this orange is 2.6:1 and this pair is not). Nothing new to learn and nothing only a
+     pointer can see: the price is always drawn, and the label says the price and that pressing it
+     buys. One that cannot be paid for (.short) or is waiting on an answer (.wait) keeps its price
+     and does not offer Buy, and its cursor stops being a pointer. It stays in the tab order, so
+     the focus ring is on every priced cell and not only on the ones that can be paid for. */
+  button.am-npc{padding:0;font:inherit;color:inherit;}
+  .am-npc.locked{position:relative;}
+  .am-npc.short,.am-npc.wait{cursor:default;}
+  .am-npc.short:hover,.am-npc.wait:hover{border-color:transparent;}
+  button.am-npc:focus-visible{outline:2px solid var(--focus);outline-offset:1px;}
+  .am-price{position:absolute;top:1px;right:1px;display:block;pointer-events:none;}
+  .am-npc .am-tag{display:block;padding:0 3px;border-radius:4px;background:var(--track);color:var(--text);}
+  .am-buy{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;
+    padding:2px 6px;border-radius:4px;background:#e8895a;color:#1d1d1f;
+    font-size:10.5px;line-height:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;}
+  .am-npc.buy:hover .am-buy,.am-npc.buy:focus-visible .am-buy{display:block;}
+  /* the sheet's own warning bar sits between the grid and Hide, so it takes Hide's gap above it */
+  .am-err{margin:10px 0 0;}
   .cr-modelsel.m-opus{background:rgba(232,137,90,.95);}
   .cr-modelsel.m-sonnet{background:rgba(90,154,232,.95);}
   .cr-modelsel.m-haiku{background:rgba(95,184,122,.95);}
@@ -1447,24 +1465,10 @@ module.exports = `
   /* ...and the same chip at the size the drawing would be, in the block beside the Buy button, so
      that block is the same shape whichever shelf the aimed row came off */
   .sh-try .th-chip{width:88px;height:74px;border-radius:10px;flex:none;}
-  /* --- THE THIRD SHELF: two of the agents' appearances, under the third prefix (shop.js).
-     Drawn exactly as the two rows above it are, behind the same hairline and on the same 64px
-     cell, because the reason is the same one twice over: the grid above is a rectangle sized to
-     the widest scene, and what is sold here is not one of five moments either. It is what one of
-     the subagents in the Crew roster is wearing. */
-  .sh-crew{margin-top:11px;padding-top:11px;border-top:1px solid var(--iborder);}
-  .sh-crew .sh-opts{grid-template-columns:repeat(auto-fit,minmax(60px,64px));}
-  /* WHAT ITS CELL SHOWS IS A SPRITE AND NOT A PICTURE FILE. These two are sheets of 64px cells in
-     one row, so the whole file in an image box is sixteen crabs side by side; the script crops one
-     cell of it to the measured character and this draws that crop the way the roster draws one.
-     The nearest-neighbour scaling is the roster's rule and not a new one: this is pixel art. */
-  .sh-cell .cr-sprite{image-rendering:pixelated;cursor:inherit;}
-  /* ...and the same sprite at the size the drawing would be, in the block beside the Buy button,
-     inside a box the shape of the mascot's own, so that block is one shape whichever shelf the
-     aimed row came off. The sprite stands on the bottom edge, as every other preview here does */
-  .sh-sprite{width:88px;height:74px;flex:none;display:flex;align-items:flex-end;
-    justify-content:center;}
-  .sh-sprite[hidden]{display:none;}
+  /* --- NO THIRD SHELF (1.55.0). The agents' appearances had a row here, a sprite in each cell and
+     a sprite in the box beside Buy, until the owner moved them to the agent's settings sheet: the
+     shop sells what is seen on the Usage tab. Their price and their Buy are drawn there now
+     (.am-price above), in this screen's own words. */
   /* A THEME THAT IS NO LONGER SOLD AND WAS NEVER BOUGHT HAS NO CELL AT ALL, so it has no style
      either (2026-11-28, webview.js, shopThemeCellHtml). There was a greyed-out plate with the word
      "Gone" on it here, and it was the right answer to the wrong question: a shelf of eight cells

@@ -122,6 +122,17 @@ const themes = require('./themes/registry');
 // (extension.js, agentAppearanceV1). This shelf answers one question, "may they", and `whyNotNpc`
 // is the one place that answers it.
 //
+// AND IT IS NOT SOLD ON THE SHOP SCREEN ANY MORE (1.55.0, 2026-12-17). The owner's words: buying
+// crew in the shop felt off, the shop should sell only what is seen on the Usage tab, and an
+// appearance should be bought where it is put on, in the agent's settings sheet. So `view` below
+// carries no third block and the Shop screen draws two shelves; the appearance picker draws the
+// price on the cell instead, and pressing it is THE SAME `buy` message this handler has always
+// answered, with one more field naming the agent to put it on (see `settle`). Nothing else moved:
+// the keys, the prices, the record and every refusal are the ones above, so nobody who bought one
+// lost it and nobody can buy one twice. What the picker needs to draw a price rides the data push
+// (`npcPrices`): the sheet hears the reply to its own purchase, but it has to draw the prices
+// before anything has been bought, and a push is what every open sheet already reads.
+//
 // THE PRICE IS COUNTED AND NOT DECLARED, which is the second shelf's discipline applied to the
 // first shelf's ladder: a drawing's rung is its FRAME COUNT (PRICES below), and a sprite sheet
 // states its frame count in the catalog sprites.js builds. So the price of one of these is read
@@ -284,10 +295,11 @@ const THEME_WHEN = 'Behind everything';
 
 // --- THE THIRD SHELF: four of the agents' appearances -------------------------------------------
 //
-// Catalog rows of exactly the shape the first two shelves have, so the screen draws them with the
-// code it already has. What is written here is WHICH appearances are sold and what they are
+// Catalog rows of exactly the shape the first two shelves have, so one record, one merge and one
+// set of refusals cover them. What is written here is WHICH appearances are sold and what they are
 // CALLED; the price is counted off the sprite sheet (rungOf, above) and the drawing itself is
-// sprites.js's.
+// sprites.js's. The name is what the appearance picker reads out on a priced cell ("Machete
+// Claude, 100,000 credits"), and it rides the push for that (npcPrices, below).
 //
 // ONLY THE FOUR. There are 50 appearances and 46 of them are free and stay free, which is the rule
 // the header states: nothing that was free has a price put on it. These four are the exception and
@@ -321,10 +333,9 @@ const CREW = Object.freeze([
   slot: NPC_PREFIX + c.key,
   price: rungOf((npcSheets[c.key] || {}).idleFrames)
 }))));
-// The heading over the shelf's own block. Three words, as the second shelf's is: a cell carries a
-// tag and its name is in the aria-label rather than printed
-const CREW_NAME = 'Crew';
-const CREW_WHEN = 'Worn by an agent';
+// THERE IS NO HEADING FOR IT ANY MORE. `Crew` / `Worn by an agent` stood over its block on the Shop
+// screen until 1.55.0; the block left that screen (see THE THIRD PREFIX above), and the sheet it is
+// sold in now already says whose appearance is being chosen in its own title.
 
 // SOLD ONCE AND NO LONGER OFFERED. Empty today, and it is here rather than waiting to be invented:
 // `clean` below believes only keys it knows, so an item simply deleted from ITEMS would be cleaned
@@ -1018,6 +1029,20 @@ function whyNotNpc(ownedSlots, key) {
 function lockedNpcs(ownedSlots) {
   return CREW.filter((c) => !heldIn(ownedSlots, c.key)).map((c) => c.key);
 }
+// ...and WHAT EACH OF THEM COSTS AND IS CALLED, for the picker that sells them (1.55.0). A price is
+// the host's figure, so the sheet is handed it rather than working one out, and the name is what a
+// priced cell reads out to a reader who cannot see it.
+//
+// IT IS THE WHOLE PRICE LIST AND NOT ONLY WHAT IS LOCKED, which is what keeps it from being a
+// second answer to the question `lockedNpcs` answers: this says what the rows ARE, which no record
+// changes, and the lock list stays the one verdict. Four rows, so carrying the owned ones costs
+// nothing. A fresh object per call, because a push is handed to postMessage and a frozen shared
+// one would be the same object in every push this host ever composed
+function npcPrices() {
+  const out = {};
+  for (const c of CREW) out[c.key] = { name: c.name, price: c.price };
+  return out;
+}
 
 // Why `slot` cannot be given `key`, or null. The host asks this on the message, so the screen is
 // not what stops it: a drawing nobody bought cannot be worn however the press was made
@@ -1166,19 +1191,13 @@ function view(rec) {
       opts: THEMES.map((t) => ({
         key: t.key, name: t.name, price: t.price, owned: owns(st, t.key), retired: !!t.retired
       }))
-    },
-    // THE THIRD SHELF, in the same shape again: what it is, what it costs, is it mine. There is no
-    // `pick` and no `free` on this block, and both absences say the same thing: NOTHING IS WORN
-    // HERE. A scene holds one drawing and the panel wears one theme, so both of those shelves
-    // answer "which one"; an appearance is put on an AGENT, in the Crew roster, and which agent
-    // wears what is not this screen's question. So an owned cell has nothing to press and says so
-    // by not being a button, exactly as a settled scene's cell does.
-    // AND NO EMPTY CELLS, for the second shelf's reason: this shelf is as long as the list of
-    // things on the price list, and the 46 free appearances are not on it
-    crew: {
-      name: CREW_NAME, when: CREW_WHEN,
-      opts: CREW.map((c) => ({ key: c.key, name: c.name, price: c.price, owned: owns(st, c.key) }))
     }
+    // AND NO THIRD BLOCK (1.55.0). The agents' appearances were a block here, drawn as a third row
+    // on the Shop screen, and the owner took it off that screen: the shop sells what is seen on the
+    // Usage tab, and an appearance is seen on the Agents tab and bought in the sheet where it is put
+    // on. That sheet reads its prices off the data push (`npcPrices`), not off this reply, so
+    // nothing here would be read. `owned` above still lists what was bought on that shelf, because
+    // it is the record's list and not a shelf's
   };
 }
 
@@ -1195,11 +1214,14 @@ function view(rec) {
 // all. It is a list of what is REFUSED rather than of what is held, because the default is yes: 46
 // of the 50 are free and a picker that had to be told about each of those would be a push carrying
 // the whole roster
+// ...and `npcPrices`, which is what the picker writes on a locked cell and reads out for it: what it
+// costs and what it is called. The picker is where they are bought since 1.55.0, and the shop's
+// reply goes to the Shop screen only
 function push(rec, pref) {
   const owned = ownedList(rec || fresh(''));
   return {
     owned: owned, slots: wornSlots(owned, pref), pool: randomPool(owned, pref),
-    theme: wornTheme(owned, pref), npcLocked: lockedNpcs(owned)
+    theme: wornTheme(owned, pref), npcLocked: lockedNpcs(owned), npcPrices: npcPrices()
   };
 }
 
@@ -1210,7 +1232,7 @@ function push(rec, pref) {
 // section 4-5). It answers its own message type instead, and this is that handler, written against
 // the same deps the market's is so the two can be read side by side.
 //
-// deps: reply, budget, replica, ensureReplica, record, storedShop, push, wear, log
+// deps: reply, budget, replica, ensureReplica, record, storedShop, push, wear, wearNpc, log
 function createHandler(deps) {
   let rec = null;      // rebuilt from the ledger whenever storage is ahead of it
   let reqN = null;
@@ -1270,17 +1292,23 @@ function createHandler(deps) {
   // a reader who had paid 10,000 credits and whose panel looked exactly as it had before, with
   // nothing on the screen saying what was left to do.
   //
-  // `isTheme` is the test for "is this a theme at all", the same one whyNotTheme uses, and it reads
-  // the row's PREFIX. It used to read `bought.slot`, which meant the same thing only while the
-  // second shelf was the last one: the third shelf's rows carry a `slot` too, so on the day they
-  // arrived that test would have written an APPEARANCE's key into the theme preference and left the
-  // panel trying to wear a theme that does not exist (kindOf, above). This names no theme, and a
-  // drawing and an appearance can never reach it.
+  // WHICH SHELF THE ROW IS OFF is `kindOf`, which reads the row's PREFIX. This used to read
+  // `bought.slot`, which meant "a theme" only while the second shelf was the last one: the third
+  // shelf's rows carry a `slot` too, so on the day they arrived that test would have written an
+  // APPEARANCE's key into the theme preference and left the panel trying to wear a theme that does
+  // not exist (kindOf, above). The two wears below are asked by prefix and by nothing else, so a
+  // drawing reaches neither and an appearance can only reach its own.
   //
   // ONLY IF THE PURCHASE SURVIVED THE MERGE. A dropped purchase paid nothing and owns nothing, so
   // wearing it would point the preference at something the record does not hold -- wornTheme would
   // answer the free theme and the reader would have pressed a button that did nothing twice over.
-  function settle(bought) {
+  //
+  // AND AN APPEARANCE IS PUT ON THE AGENT IT WAS BOUGHT FOR (1.55.0), for the theme's reason exactly:
+  // it is bought from one agent's settings sheet, so the press means "this one, on this agent", and
+  // a second press after paying would be the same two announcements for one act. `agent` is the
+  // name the message carried, or null; a purchase with none owns the appearance and puts it on
+  // nobody, which is what buying one on the Shop screen always did
+  function settle(bought, agent) {
     const sent = mine();
     const ledger = deps.record(0, { shop: sent });
     const landed = ledger && ledger.shop;
@@ -1290,12 +1318,22 @@ function createHandler(deps) {
     // this window's now. Without it the next sync() would read storage's copy of this very purchase
     // as the later one and adopt it
     else rec = Object.assign({}, rec, { by: landed.by });
-    if (!dropped && bought && isTheme(bought.key) && deps.wear) {
-      try { deps.wear(bought.key); }
-      catch (e) { deps.log('shop: the theme that was bought could not be worn: ' + (e && e.message)); }
-    }
+    if (!dropped && bought) wearBought(bought.key, agent);
     reply(dropped ? 'another window spent these credits first' : null);
     try { deps.push(); } catch (e) { deps.log('shop: push after a purchase failed: ' + (e && e.message)); }
+  }
+  // What a purchase puts on, by the shelf it is off: a theme on the panel, an appearance on the
+  // agent it was bought for, a drawing on nothing (it goes into its scene by wornSlots' own rule,
+  // which needs no write). A failure is logged and not thrown, because the money has already moved
+  // and the reply saying so still has to go out
+  function wearBought(key, agent) {
+    const kind = kindOf(key);
+    try {
+      if (kind === themes.PREFIX && deps.wear) deps.wear(key);
+      else if (kind === NPC_SLOT && agent && deps.wearNpc) deps.wearNpc(agent, key);
+    } catch (e) {
+      deps.log('shop: what was bought could not be put on: ' + (e && e.message));
+    }
   }
 
   // ONE WRITE THAT IS NOT A PURCHASE, and the only one in this file. It hands over, for nothing,
@@ -1350,10 +1388,20 @@ function createHandler(deps) {
       deps.ensureReplica();
       rec = act(rec, op);
       // every accepted move settles, so this records exactly once per message. The row goes with
-      // it because a theme is worn by the purchase that bought it (see settle)
-      settle(itemOf(op.key));
+      // it because a theme is worn by the purchase that bought it, and the agent because an
+      // appearance is put on the one whose sheet it was bought from (see settle). The agent is a
+      // NAME and decides nothing about the money: it is read after every refusal above has passed
+      settle(itemOf(op.key), agentOf(m));
     }
   };
+}
+// The agent a purchase is for, off the message, or null. A name the host stores a preference under
+// (extension.js, agentAppearance), so it is held to what a name is there: a non-empty string. The
+// length cap is a ceiling on what one message can write into that store, not a rule about names:
+// an agent's name is its file name, and nothing on disk is near it
+function agentOf(m) {
+  const a = m && m.agent;
+  return (typeof a === 'string' && a.length > 0 && a.length <= 128) ? a : null;
 }
 
 module.exports = {
@@ -1363,11 +1411,11 @@ module.exports = {
   // ...and the second shelf, under the second prefix
   THEMES, THEME_ID, THEME_FREE, THEME_NAME, THEME_WHEN,
   // ...and the third, under the third. `kindOf` is which shelf a key is off, in one place
-  CREW, CREW_NAME, CREW_WHEN, NPC_SLOT, NPC_PREFIX, kindOf, isTheme, rungOf,
+  CREW, NPC_SLOT, NPC_PREFIX, kindOf, isTheme, rungOf,
   // what the preference and the record mean together. The host's, and nobody else's
   wornSlots, whyNotWear, randomPool, poolAfter, whyNotPool, wornTheme, whyNotTheme, FREED, SUCCEEDED,
   carryFreed,
-  whyNotNpc, lockedNpcs,
+  whyNotNpc, lockedNpcs, npcPrices,
   // storage: the rules credits.js calls rather than copies
   clean, load, save, newer, merge, same, kept, netOf, REC_FIELDS, MAX_FIELDS,
   // the game that is not a game

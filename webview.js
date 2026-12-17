@@ -1037,6 +1037,8 @@
     var open = PANELS[curGame()];
     if (open && open.node && open.credits) open.credits();
     if (curDoor() === 'shop') renderShop();
+    // ...and so is a price in the agent's sheet, which is bought there now (buildAppearancePicker)
+    refreshPicker(false);
   }
 
   // --- the header's bubble: a heart, and the week a letter is waiting in it -------------------
@@ -1359,6 +1361,14 @@
   function npcLocked() {
     var l = lastData && lastData.shop && lastData.shop.npcLocked;
     return Array.isArray(l) ? l : [];
+  }
+  // ...and WHAT EACH OF THOSE COSTS AND IS CALLED (shop.js, npcPrices), because the picker is where
+  // they are bought since 1.55.0 and it has to draw a price before anything is bought: the shop's
+  // reply reaches the sheet only as the answer to its own purchase (pickerAnswered). The host's
+  // figures, read and drawn: a key with no row here has no price to draw and nothing to press
+  function npcPrices() {
+    var p = lastData && lastData.shop && lastData.shop.npcPrices;
+    return (p && typeof p === 'object') ? p : {};
   }
   // ...AND WHICH THEME THE PANEL IS WEARING. The third thing that rides the push for the same
   // reason the two above do: the host resolved what was bought against what was chosen (shop.js,
@@ -1890,8 +1900,7 @@
   // waiting for the next reply.
   // ===========================================================================
   var SHOP_T = { noReply: 4000 };
-  var SHOP_CELL = 36;          // the drawing inside a cell. The cell is 64 tall (styles.js)
-  var SHOP_COL = 64;           // and 64 wide at most, which is what makes it square
+  var SHOP_COL = 64;           // a cell is 64 wide at most and 64 tall (styles.js), so it is square
   // st: the host's last view (the shelf). sig: the owned list and the worn scenes as the last push
   // reported them. pressed: the cell a press just rebuilt, so the keyboard lands back on it.
   // aim: WHICH DRAWING THE ONE BUTTON IS POINTED AT. It is a cursor and not a preference: nothing
@@ -1902,7 +1911,11 @@
   var sh = {
     st: null, busy: false, op: null, n: 0, to: null, wantFocus: false, pressed: null, aim: null,
     // what the last push said, in two halves (shopFromPush), and the worn map it said it with
-    sigOwned: null, sigWorn: null, worn: null, pool: null, theme: null, justBought: false, opKey: null
+    sigOwned: null, sigWorn: null, worn: null, pool: null, theme: null, justBought: false, opKey: null,
+    // WHO ASKED. 'shop' is this screen; 'crew' is the agent's settings sheet, which since 1.55.0
+    // buys an appearance through this same message (buildAppearancePicker) and has to hear the
+    // answer in its own sheet rather than in a warning bar on a screen that is not showing
+    from: null
   };
 
   function shopMarkup() {
@@ -1926,22 +1939,19 @@
       // learned the hard way: everything the one button can be aimed at is above it, or a bar
       // under a price points at a control that is somewhere else on the screen
       + '<div class="sh-themes" id="shThemes"></div>'
-      // ...AND THE THIRD SHELF, which is neither of those: not what is in one moment of the panel
-      // and not what the panel wears, but what one of the AGENTS wears in the Crew roster
-      // (shop.js, CREW). It is above the button by the same rule the two rows above it are
-      + '<div class="sh-crew" id="shCrew"></div>'
+      // NO THIRD SHELF (1.55.0). The agents' appearances had a row here until the owner moved them
+      // to where they are put on: the agent's settings sheet, which draws the price on the cell and
+      // buys through this screen's own message (buildAppearancePicker). This screen sells what is
+      // seen on the Usage tab, and only that
       // what is on sale, beside the button that buys it. The art is aria-hidden and the name
       // beside it is what a reader is told, the same rule the pixel cards keep (CUC.cardWord)
-      // THREE SHELVES, THREE WAYS OF SHOWING ONE ROW, and each is the way that row is really drawn:
+      // TWO SHELVES, TWO WAYS OF SHOWING ONE ROW, and each is the way that row is really drawn:
       // a mascot drawing is an <img> in the 88x74 box the panel uses; a theme has no drawing of its
-      // own, so it shows the colour chip its cell shows (styles.js, .th-chip); an appearance is a
-      // SPRITE SHEET and is shown the way the roster shows one, one cell of it cropped to the
-      // character. A preview that is not the real geometry is a promise the product then breaks
+      // own, so it shows the colour chip its cell shows (styles.js, .th-chip). A preview that is
+      // not the real geometry is a promise the product then breaks
       + '<div class="sh-try" id="shTry" hidden>'
       + '<img id="shArt" src="" alt="" aria-hidden="true"/>'
       + '<span class="th-chip" id="shChip" aria-hidden="true" hidden></span>'
-      + '<span class="sh-sprite" id="shSprite" aria-hidden="true" hidden>'
-      + '<span class="cr-sprite" id="shSpritePic"></span></span>'
       + '<span class="sh-what"><span class="sh-nm" id="shName"></span>'
       + '<span class="sh-price" id="shPrice"></span></span></div>'
       + '<div class="bj-sr" id="shLive" aria-live="polite"></div>'
@@ -1984,14 +1994,6 @@
       if (!c) return;
       if (c.classList.contains('buy')) shopPick(c.getAttribute('data-theme'));
       else shopThemeSet(c.getAttribute('data-theme'));
-    });
-    // AND ONE KIND OF PRESS THAT HAS NO SECOND HALF. Every shelf above has an owned press as well
-    // as a priced one, because something on it is worn; nothing is worn on this shelf (an
-    // appearance goes on an AGENT, in the Crew roster), so an owned cell is not a button at all and
-    // the only press here is the one that aims the single control
-    el('shCrew').addEventListener('click', function (e) {
-      var c = e.target.closest ? e.target.closest('button.sh-cell') : null;
-      if (c) shopPick(c.getAttribute('data-crew'));
     });
     el('shAct').addEventListener('click', shopAct);
     return node;
@@ -2049,14 +2051,6 @@
         if (t.opts[j].price && !t.opts[j].owned && !t.opts[j].retired) out.push(t.opts[j]);
       }
     }
-    // ...and the third shelf after it, which is the order the shelf is read in again. Every row on
-    // it has a price (shop.js refuses a free one), so what is left out is only what is already owned
-    var cw = sh.st && sh.st.crew;
-    if (cw && cw.opts) {
-      for (j = 0; j < cw.opts.length; j++) {
-        if (cw.opts[j].price && !cw.opts[j].owned) out.push(cw.opts[j]);
-      }
-    }
     return out;
   }
   // WHAT THE ONE BUTTON BUYS: the drawing the reader aimed it at, while that drawing is still for
@@ -2088,8 +2082,6 @@
     if (p && p.opts) for (j = 0; j < p.opts.length; j++) if (p.opts[j].key === key) return p.opts[j];
     var t = sh.st && sh.st.themes;
     if (t && t.opts) for (j = 0; j < t.opts.length; j++) if (t.opts[j].key === key) return t.opts[j];
-    var cw = sh.st && sh.st.crew;
-    if (cw && cw.opts) for (j = 0; j < cw.opts.length; j++) if (cw.opts[j].key === key) return cw.opts[j];
     return null;
   }
   // WHICH SHELF A KEY IS OFF, asked where a cell or a preview has to be drawn differently, and
@@ -2102,7 +2094,6 @@
     return false;
   }
   function shopIsTheme(key) { return shopOnShelf('themes', key); }
-  function shopIsCrew(key) { return shopOnShelf('crew', key); }
   // One cell. `on` is whether this drawing is the one in that scene now, `pick` whether choosing in
   // this scene could change anything at all, and `aim` whether the button below is pointed here
   function shopCellHtml(slot, o, on, pick, aim) {
@@ -2251,54 +2242,6 @@
     for (j = 0; j < t.opts.length; j++) html += shopThemeCellHtml(t.opts[j], t.opts[j].key === on);
     return html + '</div>';
   }
-  // --- THE THIRD SHELF'S CELLS ------------------------------------------------------------------
-  //
-  // The same vocabulary again, with one kind of cell MISSING, and the absence is the whole of what
-  // this shelf is: there is no owned-and-pressable cell, because nothing is worn here. A scene
-  // holds one drawing and the panel wears one theme, so pressing an owned cell on either of those
-  // shelves answers "which one"; an appearance is put on an AGENT, one at a time, in the Crew
-  // roster on the Agents tab. This shelf answers whether the reader has it.
-  //
-  // SO AN OWNED CELL IS NOT A BUTTON, which is exactly what a settled scene's cell is, and for the
-  // same reason stated the same way: a cell that cannot change anything may not be in the tab
-  // order, or a reader on a keyboard stops on it and nothing happens.
-  //
-  // AND THE PICTURE IS A SPRITE AND NOT AN <img>. These are sheets of 64px cells in one row, so an
-  // <img src> of the machete crab is sixteen crabs side by side. One cell of it, cropped to the
-  // measured character box, is how the roster draws one (cropStyle above), and it is the only
-  // drawing of these two anywhere in this product.
-  function shopCrewCellHtml(o, aim) {
-    var meta = ASSETS.npcs[o.key];
-    var pic = meta
-      ? '<span class="cr-sprite" style="' + cropStyle(meta, meta.idleRow || 0, meta.idleCol || 0, SHOP_CELL) + '"></span>'
-      : '';
-    var at = ' data-crew="' + esc(o.key) + '"';
-    if (!o.owned && o.price) {
-      return '<button type="button" class="sh-cell buy' + (aim ? ' aim' : '') + '"' + at
-        + ' aria-pressed="' + (aim ? 'true' : 'false') + '"'
-        + ' aria-label="' + esc(o.name + ', ' + fmtInt(o.price) + ' credits') + '">'
-        + pic + '<span class="sh-tag">' + esc(shopTag(o.price)) + '</span></button>';
-    }
-    // ...and once it is theirs there is nothing to press: the word says it is owned and the place
-    // it is chosen is the roster. `own` is the word the other two shelves use for the same state
-    return '<span class="sh-cell owned"' + at + ' role="img" aria-label="'
-      + esc(o.name + ', yours, choose it on an agent in Crew') + '">'
-      + pic + '<span class="sh-tag">own</span></span>';
-  }
-  // The row: the same heading the scenes have, and no empty cells, for the second shelf's reason.
-  // This shelf is as long as the price list, and the free appearances are not on it
-  function shopCrewHtml() {
-    var c = sh.st && sh.st.crew;
-    if (!c || !c.opts || !c.opts.length) return '';
-    var sale = shopOnSale((sh.st && sh.st.slots) || []), j;
-    var html = '<div class="sh-shead"><span class="sh-sn">' + esc(c.name) + '</span>'
-      + '<span class="sh-sw">' + esc(c.when) + '</span></div>'
-      + '<div class="sh-opts" role="group" aria-label="' + esc(c.name) + '">';
-    for (j = 0; j < c.opts.length; j++) {
-      html += shopCrewCellHtml(c.opts[j], !!sale && sale.key === c.opts[j].key);
-    }
-    return html + '</div>';
-  }
   // An empty slot: the frame, the word, and no picture. It says that more goes here without saying
   // what, because that has not been decided
   function shopSoonHtml() {
@@ -2318,11 +2261,9 @@
     // the one thing it is
     var keep = onCell && (onCell.getAttribute('data-theme')
       ? '[data-theme="' + onCell.getAttribute('data-theme') + '"]'
-      : onCell.getAttribute('data-crew')
-        ? '[data-crew="' + onCell.getAttribute('data-crew') + '"]'
-        : onCell.getAttribute('data-pool')
-          ? '[data-pool="' + onCell.getAttribute('data-pool') + '"]'
-          : '[data-slot="' + onCell.getAttribute('data-slot') + '"][data-key="' + onCell.getAttribute('data-key') + '"]');
+      : onCell.getAttribute('data-pool')
+        ? '[data-pool="' + onCell.getAttribute('data-pool') + '"]'
+        : '[data-slot="' + onCell.getAttribute('data-slot') + '"][data-key="' + onCell.getAttribute('data-key') + '"]');
     // every scene shows the same number of cells, which is as many as the widest one has: the
     // shelf is a rectangle and the spare cells are where the next drawing goes
     var wide = 1;
@@ -2351,7 +2292,6 @@
     el('shSlots').innerHTML = html;
     el('shRand').innerHTML = shopPoolHtml();
     el('shThemes').innerHTML = shopThemesHtml();
-    el('shCrew').innerHTML = shopCrewHtml();
     // what is on sale, and the one control. Both leave together when there is nothing left to buy
     el('shTry').hidden = !sale;
     el('shCtl').hidden = !sale;
@@ -2360,21 +2300,13 @@
     if (sale) {
       // WHAT IS ON SALE IS DRAWN IN THE BOX IT WILL BE DRAWN IN, and the second shelf has no
       // drawing to put in one: a theme shows the chip its own cell shows, at the size the crab
-      // would be, so the block is the same shape whichever shelf the aimed row came off
-      // ...and the third shelf has a drawing but not one an <img> can hold (shopCrewCellHtml), so
-      // which of the three the aimed row came off decides which of the three is shown and the other
-      // two are hidden. Exactly one is on the screen at a time
-      var isTheme = shopIsTheme(sale.key), isCrew = shopIsCrew(sale.key);
-      var isArt = !isTheme && !isCrew;
+      // would be, so the block is the same shape whichever shelf the aimed row came off. Which of
+      // the two the aimed row came off decides which one is shown, and exactly one is on the screen
+      var isTheme = shopIsTheme(sale.key);
+      var isArt = !isTheme;
       el('shArt').hidden = !isArt;
       el('shChip').hidden = !isTheme;
-      el('shSprite').hidden = !isCrew;
       if (isTheme) el('shChip').setAttribute('data-th', sale.key);
-      if (isCrew) {
-        var cm = ASSETS.npcs[sale.key];
-        el('shSpritePic').setAttribute('style',
-          cm ? cropStyle(cm, cm.idleRow || 0, cm.idleCol || 0, ROSTER_T) : '');
-      }
       el('shArt').setAttribute('src', isArt ? shopArt(sale.key) : '');
       el('shArt').classList.toggle('ink-lift', isArt && inkLift(sale.key));
       el('shName').textContent = sale.name;
@@ -2390,11 +2322,7 @@
       // and why not, when the answer is no. The same two sentences the stake chips use, because
       // being broke and having the credits tied up at a table are different problems
       note.hidden = !known || afford;
-      if (!note.hidden) {
-        note.textContent = prev.cr >= sale.price
-          ? HELD_ELSEWHERE + '.'
-          : 'You need ' + fmtInt(sale.price) + ' credits.';
-      }
+      if (!note.hidden) note.textContent = shortOf(sale.price);
     }
     // A REPAINT MAY NOT DROP THE KEYBOARD. The whole shelf is replaced, so whatever cell the
     // reader was on is detached by it, and the same repaint is run by more than one thing (a
@@ -2476,17 +2404,29 @@
     void b.offsetWidth;
     b.classList.add('ping');
   }
-  function shopSend(op, key) {
-    if (sh.busy) return;
-    sh.busy = true; sh.op = op; sh.opKey = key || null;
-    sh.n = postGame('shop', op, key ? { key: key } : null);
+  // Why a price cannot be paid, in the stake chips' two sentences: there are not enough credits, or
+  // a table is holding them. One function because the shop's note and the appearance picker's ask
+  // the same question about a price, and two copies of the wording would be two answers
+  function shortOf(price) {
+    return prev.cr != null && prev.cr >= price ? HELD_ELSEWHERE + '.' : 'You need ' + fmtInt(price) + ' credits.';
+  }
+  // ONE REQUEST IN FLIGHT FOR THE WHOLE SHOP, whoever sent it. `extra` is what the message carries
+  // beyond the key (the agent an appearance is bought for) and `from` is who asked, so the answer
+  // and the silence are both told to the screen the press was made on. Returns whether it went
+  function shopSend(op, key, extra, from) {
+    if (sh.busy) return false;
+    sh.busy = true; sh.op = op; sh.opKey = key || null; sh.from = from || 'shop';
+    sh.n = postGame('shop', op, Object.assign(key ? { key: key } : {}, extra || {}));
     renderShop();                       // the button locks while the message is out
     clearTimeout(sh.to);
     sh.to = setTimeout(function () {
-      sh.busy = false; sh.op = null;
-      setErr('shErr', 'The shop didn’t respond. Try again.');
+      var who = sh.from;
+      sh.busy = false; sh.op = null; sh.opKey = null; sh.from = null;
+      if (who === 'crew') pickerAnswered({ error: 'The shop didn’t respond. Try again.' }, null);
+      else setErr('shErr', 'The shop didn’t respond. Try again.');
       renderShop();
     }, SHOP_T.noReply);
+    return true;
   }
   function shopAct() {
     var sale = shopOnSale((sh.st && sh.st.slots) || []);
@@ -2499,14 +2439,18 @@
   function shopReceive(m) {
     var current = sh.op != null && m.n === sh.n;
     if (!current && sh.op != null) return;   // an older reply while a newer request is still out
-    var was = sh.op, wasKey = sh.opKey;
+    var was = sh.op, wasKey = sh.opKey, who = sh.from;
     clearTimeout(sh.to);
-    sh.busy = false; sh.op = null; sh.opKey = null;
+    sh.busy = false; sh.op = null; sh.opKey = null; sh.from = null;
     setHeld('shop', m);
     // the reply moves the OWNED half of what is known and not the worn half, which it does not
     // carry (shopFromPush above)
     if (m.state) { sh.st = m.state; sh.sigOwned = shopOwnedSig(m.state); }
     settleHeader(m);                         // the balance moves quietly: a purchase is not an earning
+    // A PURCHASE MADE IN THE AGENT'S SHEET IS ANSWERED THERE, the sentence and the announcement
+    // both: this screen may not even be built, and a warning bar on it would be a refusal nobody
+    // sees. What it shares with the shop is everything above this line, which is the money
+    if (current && who === 'crew') { pickerAnswered(m, wasKey); renderShop(); return; }
     setErr('shErr', m.error || '');
     renderShop();
     if (current && was && was !== 'open' && !m.error && m.state) {
@@ -3160,6 +3104,7 @@
     renderWaiting(d.agentActivity); // always: a fold must not hide a row the user may need to clear
     applyFavs(d.favGames); // the host owns the set, so every window hears about a star through here
     shopFromPush(d);       // ...and about a seat bought in another window the same way
+    refreshPicker(true);   // ...and the agent's sheet, if it is open, about what is locked and worn
     applyTheme();          // ...and about the theme the panel is wearing, which is the same push
     applySnow();           // ...and about the weather, which the host decided (extension.js, snowNow)
     // compact usage HUD over the room (so session/weekly stay visible on the Agents tab)
@@ -3604,35 +3549,136 @@
   var CAT_LABEL = { human: 'Human', monster: 'Monster', animal: 'Animal', crab: 'Claude' };
   var CAT_ORDER = ['crab', 'human', 'monster', 'animal'];
   var amCat = null; // active appearance-picker tab
-  function buildAppearancePicker(name) {
+  // THE APPEARANCE THAT WAS JUST BOUGHT, between the reply that says so and the push that makes it
+  // the agent's. The reply arrives first (shop.js, settle) and still finds it on the lock list the
+  // last push carried, so for those few milliseconds the cell would be a price again and a second
+  // press would be a second purchase the host then refuses. Held as WAITING until the next push,
+  // which is the one that carries the answer, and cleared by that push whatever it says
+  var amHold = null;
+  // WHAT A LOCKED CELL OFFERS, as the facts the host decided plus the one comparison this file is
+  // allowed to make. The price and the name are the host's (shop.js, npcPrices); whether it can be
+  // paid for is the stake chips' own comparison, the price against what the shop may spend
+  // (freeFor), so a credit minted while the sheet is open lights the cell at once. `state` is one of
+  //   buy    it can be paid for now: pressing it buys it
+  //   short  it cannot, and `why` says which of the two reasons (shortOf)
+  //   wait   a purchase is out, here or on the Shop screen, and nothing can be pressed until it lands
+  // No row for the key is no offer at all, and the cell is drawn locked with nothing to press
+  function npcOffer(key) {
+    var row = npcPrices()[key];
+    if (!row || !(row.price > 0)) return null;
+    var room = freeFor('shop');
+    var state = (sh.busy || amHold === key) ? 'wait'
+      : (room != null && row.price <= room) ? 'buy' : 'short';
+    // which of the two reasons, when it is short: the header's balance covers it and a table is
+    // holding some of that, or it does not. Nothing at all before the first balance has landed
+    var held = room != null && prev.cr >= row.price;
+    return { key: key, name: row.name || key, price: row.price, state: state,
+      reason: room == null ? '' : held ? HELD_ELSEWHERE : 'Not enough credits',
+      why: room == null ? '' : shortOf(row.price) };
+  }
+  // ONE LOCKED CELL. Since 1.55.0 a price here is a purchase, made where the appearance is put on,
+  // and the cell says so in the shop's own words: the price as the shop writes it (shopTag, `100K`)
+  // where the tag glyph used to be, and the shop's Buy in the middle of the cell when a pointer is
+  // over it or the keyboard is on it, the price staying in its corner (styles.js, .am-buy). Nothing is said only on hover: the price is
+  // always drawn, the label says the price, the figure and that pressing it buys, and a cell that
+  // cannot be paid for says why in its label and, when pressed, in the line under the grid.
+  //
+  // A BUTTON, which the free cells are not, because this is the cell a keyboard has to be able to
+  // reach: it spends credits. One that cannot be paid for stays in the tab order with aria-disabled
+  // rather than disabled, so a reader on a keyboard can still land on it and hear its price.
+  //
+  // STILL AT FULL STRENGTH AND NOT HIDDEN, both measured rather than preferred: fading it loses the
+  // snowboarding crab outright (a white bobble hat over a cream body goes into --track), and hiding
+  // it is the 1.45.0 fault exactly, a drawing in the package that no reader can see
+  function pickerPricedHtml(key, pic) {
+    var o = npcOffer(key);
+    if (!o) return '<div class="am-npc locked" data-npc="' + esc(key) + '">' + pic + '</div>';
+    // the label is the shop cell's own ("Machete Claude, 100,000 credits") and then what pressing it
+    // does; the title is the stake chips' own words for a chip that cannot be pressed
+    var what = o.name + ', ' + fmtInt(o.price) + ' credits';
+    var label = o.state === 'buy' ? what + ', buy'
+      : o.state === 'wait' ? what + ', buying' : what + (o.reason ? ', ' + o.reason.toLowerCase() : '');
+    var title = o.state === 'buy' ? 'Buy for ' + fmtInt(o.price) + ' credits'
+      : o.state === 'wait' ? '' : o.reason;
+    return '<button type="button" class="am-npc locked ' + o.state + '" data-npc="' + esc(key) + '"'
+      + (o.state === 'buy' ? '' : ' aria-disabled="true"')
+      + ' aria-label="' + esc(label) + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>'
+      + pic + '<span class="am-price" aria-hidden="true"><span class="sh-tag am-tag">' + esc(shopTag(o.price))
+      + '</span></span>' + (o.state === 'buy' ? '<span class="am-buy" aria-hidden="true">Buy</span>' : '') + '</button>';
+  }
+  // `force` is for a press (the sheet opening, a tab): the grid is drawn whatever it held. Without
+  // it the grid is redrawn only when what it says has changed, because this is also called on every
+  // data push and every credit, and a redraw under the reader's pointer is a redraw for nothing
+  function buildAppearancePicker(name, force) {
     var wrap = el('amAppear'); if (!wrap) return;
     var cur = SHEET_MAP[name], byCat = {};
     for (var i = 0; i < NPC_KEYS.length; i++) { var k = NPC_KEYS[i], c = (ASSETS.npcs[k].cat || 'human'); (byCat[c] = byCat[c] || []).push(k); }
     var present = CAT_ORDER.filter(function (c) { return byCat[c] && byCat[c].length; });
-    if (!present.length) { wrap.innerHTML = ''; return; }
+    if (!present.length) { wrap.innerHTML = ''; wrap._html = ''; return; }
     var curCat = null; for (var cc = 0; cc < present.length; cc++) { if (byCat[present[cc]].indexOf(cur) >= 0) curCat = present[cc]; }
     if (present.indexOf(amCat) < 0) amCat = curCat || present[0];
     var tabs = present.map(function (c) { return '<button class="am-tab' + (c === amCat ? ' on' : '') + '" data-cat="' + c + '">' + CAT_LABEL[c] + ' ' + byCat[c].length + '</button>'; }).join('');
     // FOUR OF THE FIFTY ARE SOLD, and which four is the HOST's answer (shop.js, lockedNpcs): this
-    // asks whether a key is on that list and works nothing out.
-    //
-    // A LOCKED CELL IS DRAWN AT FULL STRENGTH AND IS NOT HIDDEN, and both halves were measured
-    // rather than preferred. Fading it loses the snowboarding crab outright, which is a white
-    // bobble hat over a cream body and goes straight into --track at reduced opacity; and hiding it
-    // is the 1.45.0 fault exactly, a drawing in the package that no reader can see. So what says
-    // "this one has a price" is a MARK on the cell, the same price-tag glyph the shop's own heading
-    // wears, at the body text colour. An inline SVG, which is the only kind of icon in this product
+    // asks whether a key is on that list and works nothing out. Every other cell is drawn exactly
+    // as it always was, and pressing it puts it on the agent
     var lock = npcLocked();
     var grid = byCat[amCat].map(function (key) {
       var meta = ASSETS.npcs[key];
-      var off = lock.indexOf(key) >= 0;
-      return '<div class="am-npc' + (key === cur ? ' on' : '') + (off ? ' locked' : '')
-        + '" data-npc="' + key + '"' + (off ? ' title="On the shop\'s shelf"' : '') + '>'
-        + '<div class="cr-sprite" style="' + cropStyle(meta, meta.idleRow || 0, meta.idleCol || 0, PICKER_T) + '"></div>'
-        + (off ? '<span class="am-lock" aria-hidden="true">' + (ASSET_UI.tag || '') + '</span>' : '')
-        + '</div>';
+      var pic = '<div class="cr-sprite" style="' + cropStyle(meta, meta.idleRow || 0, meta.idleCol || 0, PICKER_T) + '"></div>';
+      if (lock.indexOf(key) >= 0) return pickerPricedHtml(key, pic);
+      return '<div class="am-npc' + (key === cur ? ' on' : '') + '" data-npc="' + key + '">' + pic + '</div>';
     }).join('');
-    wrap.innerHTML = '<div class="am-tabs">' + tabs + '</div><div class="am-row">' + grid + '</div>';
+    var html = '<div class="am-tabs">' + tabs + '</div><div class="am-row">' + grid + '</div>';
+    if (!force && wrap._html === html) return;
+    // A REDRAW MAY NOT DROP THE KEYBOARD, the shop's rule (renderShop): which control it was on is
+    // read off the page before the replace and handed back after, through refocusIn, so a sheet
+    // that does not hold the focus is handed nothing. A cell that stopped being a button (it was
+    // just bought) has nothing to land on, and the sheet's own close button takes it instead
+    var a = document.activeElement;
+    var keep = (a && a.getAttribute && wrap.contains(a))
+      ? (a.getAttribute('data-npc') ? '[data-npc="' + a.getAttribute('data-npc') + '"]'
+        : a.getAttribute('data-cat') ? '[data-cat="' + a.getAttribute('data-cat') + '"]' : null)
+      : null;
+    wrap._html = html;
+    wrap.innerHTML = html;
+    if (keep) {
+      var again = wrap.querySelector('button' + keep);
+      refocusIn(el('agentModal'), again || el('amClose'), false);
+    }
+  }
+  // The sheet's grid brought up to date with a push or a credit, if the sheet is open. The hold on a
+  // purchase just answered is let go here when `pushed`, because a push is what carries the answer
+  function refreshPicker(pushed) {
+    if (pushed) amHold = null;
+    var m = el('agentModal');
+    if (!amAgent || !m || m.hidden) return;
+    buildAppearancePicker(amAgent, false);
+  }
+  // A PRESS ON A PRICE. The host decides (shop.js, whyNot and settle): this sends the shop's own
+  // `buy`, which is the one path a purchase takes anywhere in this product, with the agent the sheet
+  // is open for, so the appearance is put on that agent by the same write that buys it. A cell that
+  // cannot be paid for sends nothing and says why under the grid, in the shop's own sentence.
+  // The state is read off THE CELL and not worked out again, so what is pressed is what was drawn
+  function pickerBuy(cell) {
+    var key = cell.getAttribute('data-npc');
+    setNote('amNote', '');
+    if (cell.classList.contains('short')) { var o = npcOffer(key); setNote('amNote', o ? o.why : ''); return; }
+    if (!cell.classList.contains('buy') || !amAgent) return;
+    setErr('amErr', '');
+    if (shopSend('buy', key, { agent: amAgent }, 'crew')) buildAppearancePicker(amAgent, false);
+  }
+  // ...and the answer, told in the sheet. A refusal is the host's sentence in the sheet's warning
+  // bar; a purchase is read out once, and the cell is held as waiting until the push that follows
+  // (amHold above). `key` is null when nothing came back at all
+  function pickerAnswered(m, key) {
+    setErr('amErr', m.error || '');
+    if (!m.error && key) {
+      amHold = key;
+      var row = npcPrices()[key];
+      setLive('amLive', (row ? row.name : 'It') + ' bought' + (amAgent ? ' and put on ' + displayName(amAgent) : '')
+        + '. Balance ' + fmtInt(prev.cr || 0) + '.');
+    }
+    if (amAgent) buildAppearancePicker(amAgent, false);
   }
   function openAgentModal(name) {
     amAgent = name;
@@ -3656,7 +3702,9 @@
       el('amModel').disabled = isBuiltin;
       el('amModel').title = isBuiltin ? 'Built into Claude Code — model can’t be changed here' : '';
     }
-    buildAppearancePicker(name);
+    // a sentence left by another agent's sheet is not about this one
+    setNote('amNote', ''); setErr('amErr', ''); setLive('amLive', '');
+    buildAppearancePicker(name, true);
     var m = el('agentModal'); if (m) m.hidden = false;
   }
   function closeAgentModal() { var m = el('agentModal'); if (m) m.hidden = true; amAgent = null; }
@@ -3665,12 +3713,13 @@
   if (el('amModel')) el('amModel').addEventListener('change', function () { if (amAgent) vscode.postMessage({ type: 'setModel', name: amAgent, model: this.value }); });
   if (el('amAppear')) el('amAppear').addEventListener('click', function (e) {
     var tab = e.target.closest ? e.target.closest('.am-tab') : null;
-    if (tab) { amCat = tab.getAttribute('data-cat'); if (amAgent) buildAppearancePicker(amAgent); return; }
+    if (tab) { amCat = tab.getAttribute('data-cat'); if (amAgent) buildAppearancePicker(amAgent, true); return; }
     var n = e.target.closest ? e.target.closest('.am-npc') : null; if (!n || !amAgent) return;
-    // ...and one that has not been bought is not a choice. The HOST refuses it too (extension.js,
-    // setAppearance): this is here so the press does not look as though it worked and then get
-    // taken back by the next push
-    if (n.classList.contains('locked')) return;
+    // ...and one that has not been bought is not a choice but a price, and pressing a price is the
+    // purchase (pickerBuy). It never sends setAppearance: the HOST would refuse that too
+    // (extension.js), and a cell that lit up and was taken back by the next push is a lie
+    if (n.classList.contains('locked')) { pickerBuy(n); return; }
+    setNote('amNote', '');
     vscode.postMessage({ type: 'setAppearance', name: amAgent, appearance: n.getAttribute('data-npc') });
     var kids = this.querySelectorAll('.am-npc'); for (var i = 0; i < kids.length; i++) kids[i].classList.toggle('on', kids[i] === n);
   });
