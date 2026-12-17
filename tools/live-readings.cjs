@@ -209,7 +209,7 @@ const REQUIRED = [
     // without the two charts, not a picture of an idle day
     key: 'bars', what: 'today by hour and the last 7 days',
     from: 'the last eight days of ~/.claude transcripts (weekly.js, recentHours)',
-    ok: (d) => !!(d.bars && d.bars.tok && d.bars.usd),
+    ok: (d) => !!(d.bars && d.bars.hours && d.bars.week),
     why: 'the transcripts were not scanned before the push was taken.'
   },
   {

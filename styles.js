@@ -866,7 +866,7 @@ module.exports = `
   /* the 24 between the two charts is a flex gap, not a margin, because a gap is not laid out
      beside a display:none block: hide either chart (Settings, hours/days) and no space is left
      for it. Hide both and the whole box goes, divider included (webview.js, applyPanelVis) */
-  .ub-seg[hidden],.ub-tip[hidden]{display:none;}
+  .ub-tip[hidden]{display:none;}
   .ub[hidden]{display:none;}
   .ub-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
   .ub-head .mlabel{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -879,7 +879,7 @@ module.exports = `
   .ub-b.now i,.ub-d.now .ub-col i,.ub-b.hot i,.ub-d.hot .ub-col i{opacity:1;}
   .ub-b.now.z,.ub-b.hot.z,.ub-col.z.hot{background-image:linear-gradient(var(--accent),var(--accent));}
   .ub-d.hot .d{color:var(--text);}
-  /* THE HOVER CARD: one bar's models, in the unit on screen (usagebars.js, rowsOf). The panel's
+  /* THE HOVER CARD: one bar's models, in tokens (usagebars.js, rowsOf). The panel's
      own surfaces and sizes: --card on the --inner it floats over, 12 for the heading's total and
      10.5 for the rows. Placed and kept inside the box by webview.js (placeTip) */
   .ub-tip{position:absolute;z-index:6;pointer-events:none;background:var(--card);color:var(--text);
@@ -896,15 +896,6 @@ module.exports = `
   .ub-d .d{font-size:10.5px;line-height:14px;height:14px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip;}
   .ub-d.now .d{color:var(--text);font-weight:700;}
   .ub-col{width:100%;max-width:30px;height:48px;display:flex;align-items:flex-end;}
-  /* Tokens | $, the Weekly Recap's switch (letterstyles.js, .lt-seg) at the panel's sizes: the
-     unpressed label in --text on --track, the pressed one a chip of --card */
-  .ub-seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:var(--track);flex:none;}
-  .ub-seg button{-webkit-appearance:none;appearance:none;border:0;margin:0;font:inherit;font-size:10.5px;
-    font-weight:600;color:var(--text);background:transparent;min-width:26px;height:20px;padding:0 7px;
-    border-radius:5px;cursor:pointer;}
-  .ub-seg button[aria-pressed="true"]{background:var(--card);}
-  .ub-seg button:not([aria-pressed="true"]):not(:focus-visible):hover{outline:1px solid var(--card);outline-offset:-1px;}
-  .ub-seg button:focus-visible{outline:2px solid var(--focus);outline-offset:1px;}
   .mgrp{display:flex;align-items:baseline;gap:6px;}
   .srow{display:flex;align-items:baseline;gap:5px;}
   .delta,.sdelta{color:var(--accent);font-weight:700;opacity:0;}

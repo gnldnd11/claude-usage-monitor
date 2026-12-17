@@ -375,24 +375,21 @@ function renderHtml(vars) {
       <div class="stat"><div class="stop">${IC.doc}</div><div class="srow"><span class="sval" id="st_req">–</span><span class="sdelta" id="req_delta"></span></div><div class="slabel">Requests</div></div>
     </div>
     <!-- TODAY BY HOUR AND THE LAST SEVEN DAYS (1.56.0). Every figure, height and sentence in here
-         is the host's (usagebars.js) and the page only picks which unit to draw. Hidden until the
+         is the host's (usagebars.js), in tokens (1.56.2 took the Tokens | $ switch off). Hidden until the
          host has one: weekly.js reads the transcripts twenty seconds after activation, and before
-         that an empty chart would claim a day with nothing in it. One switch for both charts, the
-         same Tokens | $ the Weekly Recap has. Each chart is one role="img" with the host's sentence
+         that an empty chart would claim a day with nothing in it. Each chart is one role="img" with the host's sentence
          as its name, and every bar carries its own figure as a title. -->
     <!-- TWO BLOCKS, EACH ITS OWN SETTINGS KEY ("hours", "days"), like every other block on this tab.
-         The switch is drawn in the first block that is showing: the second copy (#ubSeg2) shows
-         only while the hours are hidden, so hiding one chart does not take the unit away from the
-         other. The hover card (#ubTip) is the panel's, placed by webview.js over whichever bar
+         The hover card (#ubTip) is the panel's, placed by webview.js over whichever bar
          the pointer is on. -->
     <div class="ub" id="pm_bars" hidden>
       <div class="ub-blk" id="pm_hours">
-        <div class="ub-head"><span class="mlabel">Today by hour</span><span class="ub-seg" id="ubSeg" role="group" aria-label="Show values as"><button type="button" data-unit="tok" aria-pressed="true">Tokens</button><button type="button" data-unit="usd" aria-pressed="false">$</button></span><span class="mval" id="ubHourTot"></span></div>
+        <div class="ub-head"><span class="mlabel">Today by hour</span><span class="mval" id="ubHourTot"></span></div>
         <div class="ub-hours" id="ubHours" role="img"></div>
         <div class="ub-axis" id="ubAxis" aria-hidden="true"></div>
       </div>
       <div class="ub-blk" id="pm_days">
-        <div class="ub-head"><span class="mlabel">Last 7 days</span><span class="ub-seg" hidden id="ubSeg2" role="group" aria-label="Show values as"><button type="button" data-unit="tok" aria-pressed="true">Tokens</button><button type="button" data-unit="usd" aria-pressed="false">$</button></span><span class="mval" id="ubWeekTot"></span></div>
+        <div class="ub-head"><span class="mlabel">Last 7 days</span><span class="mval" id="ubWeekTot"></span></div>
         <div class="ub-days" id="ubDays" role="img"></div>
       </div>
       <div class="ub-tip" id="ubTip" hidden aria-hidden="true"></div>

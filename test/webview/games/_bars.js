@@ -5,7 +5,8 @@
 //      (weekly.js has not scanned yet), and an empty chart would claim a day with nothing in it.
 //   2. 24 hour bars and 7 day bars, drawn from the host's composition (the real usagebars.js on a
 //      fixture), with exactly the running hour and today lit.
-//   3. the Tokens | $ switch flips every figure, total and name, and the choice outlives a push.
+//   3. tokens only: since 1.56.2 there is no Tokens | $ switch on this tab, each heading is its
+//      label and its total.
 //   4. each chart is named by the host's sentence and every bar carries its own figure as a title.
 'use strict';
 
@@ -38,8 +39,6 @@ module.exports = {
     const hourBars = () => $('ubHours').querySelectorAll('.ub-b');
     const dayBars = () => $('ubDays').querySelectorAll('.ub-d');
     const idx = (list, cls) => { const out = []; for (let i = 0; i < list.length; i++) if (list[i].classList.contains(cls)) out.push(i); return out; };
-    const pressed = () => { const b = $('ubSeg').querySelector('button[aria-pressed="true"]'); return b && b.getAttribute('data-unit'); };
-    const press = (u) => { $('ubSeg').querySelector('button[data-unit="' + u + '"]').click(); advance(5); };
 
     ok('2. shown once the host sends a reading', box.hidden === false);
     ok('2. 24 hour bars', hourBars().length === 24, 'got ' + hourBars().length);
@@ -49,37 +48,25 @@ module.exports = {
     ok('2. four clock marks under the hours', $('ubAxis').querySelectorAll('span').length === 4);
     ok('2. the day labels are the host\'s', dayBars()[6].querySelector('.d').textContent === bars.days[6]);
 
-    // 3. the switch, starting on tokens
+    // 3. TOKENS ONLY (1.56.2): no switch on this tab, and the figures are the host's tokens
     const hourTitle = (k) => hourBars()[k].getAttribute('title');
-    const height = (k) => hourBars()[k].querySelector('i').getAttribute('style');
-    ok('3. tokens is the first unit', pressed() === 'tok');
-    ok('3. the header total is the day in tokens', $('ubHourTot').textContent === bars.tok.hours.total, $('ubHourTot').textContent);
+    ok('3. there is no Tokens / $ switch on the Usage tab', box.querySelectorAll('.ub-seg, button[data-unit]').length === 0 && !$('ubSeg') && !$('ubSeg2'));
+    ok('3. each heading row is its label and its total', Array.from(box.querySelectorAll('.ub-head')).every((hd) => hd.children.length === 2 && hd.children[0].classList.contains('mlabel') && hd.children[1].classList.contains('mval')));
+    ok('3. the header total is the day in tokens', $('ubHourTot').textContent === bars.hours.total, $('ubHourTot').textContent);
+    ok('3. and the 7-day total too', $('ubWeekTot').textContent === bars.week.total);
     ok('3. no value is printed above a day bar (1.56.1), and no empty row is left for one', dayBars()[6].querySelectorAll('.n').length === 0 && dayBars()[6].children.length === 2);
-    ok('3. the day\'s value is still there without a pointer, in its title', dayBars()[6].getAttribute('title') === bars.tok.week.bars[6].t && bars.tok.week.bars[6].t.indexOf(bars.tok.week.bars[6].s) >= 0);
-    const tokTitle = hourTitle(15), tokHeight = height(15);
-    press('usd');
-    ok('3. pressing $ presses $', pressed() === 'usd');
-    ok('3. and the header total is the day in dollars', $('ubHourTot').textContent === bars.usd.hours.total, $('ubHourTot').textContent);
-    ok('3. and the 7-day total too', $('ubWeekTot').textContent === bars.usd.week.total);
-    ok('3. a bar\'s figure flips', hourTitle(15) !== tokTitle && hourTitle(15) === bars.usd.hours.bars[15].t, hourTitle(15));
-    ok('3. and its height (the local model costs nothing)', height(15) !== tokHeight && /height:0%/.test(height(15)), height(15));
-    ok('3. the day value flips, in its title', dayBars()[6].getAttribute('title') === bars.usd.week.bars[6].t);
-    ok('3. the chart\'s name flips', $('ubHours').getAttribute('aria-label') === bars.usd.hours.aria);
-    push(bars);
-    ok('3. the choice survives the next push', pressed() === 'usd' && $('ubHourTot').textContent === bars.usd.hours.total);
-    press('tok');
-    ok('3. and back to tokens', pressed() === 'tok' && hourTitle(15) === tokTitle);
+    ok('3. the day\'s value is still there without a pointer, in its title', dayBars()[6].getAttribute('title') === bars.week.bars[6].t && bars.week.bars[6].t.indexOf(bars.week.bars[6].s) >= 0);
+    ok('3. a model with no API price is drawn by its tokens', !/height:0%/.test(hourBars()[15].querySelector('i').getAttribute('style')) && hourTitle(15) === bars.hours.bars[15].t);
 
     // 4. names
     ok('4. the hour chart is an image named by the host\'s sentence',
-      $('ubHours').getAttribute('role') === 'img' && $('ubHours').getAttribute('aria-label') === bars.tok.hours.aria);
-    ok('4. the day chart too', $('ubDays').getAttribute('role') === 'img' && $('ubDays').getAttribute('aria-label') === bars.tok.week.aria);
+      $('ubHours').getAttribute('role') === 'img' && $('ubHours').getAttribute('aria-label') === bars.hours.aria);
+    ok('4. the day chart too', $('ubDays').getAttribute('role') === 'img' && $('ubDays').getAttribute('aria-label') === bars.week.aria);
     let titled = 0;
     for (const b of [].concat(Array.from(hourBars()), Array.from(dayBars()))) if (b.getAttribute('title')) titled++;
     ok('4. every bar carries its own figure as a title', titled === 31, titled + ' of 31');
-    ok('4. the switch is a labelled group of pressed buttons', $('ubSeg').getAttribute('role') === 'group' && !!$('ubSeg').getAttribute('aria-label'));
 
-    // 5. THE HOVER CARD (1.56.1): the bar lights, the card lists its models in the unit on screen
+    // 5. THE HOVER CARD (1.56.1): the bar lights, the card lists its models in tokens
     const tip = $('ubTip');
     const over = (node) => { node.dispatchEvent({ type: 'mouseover', target: node, stopPropagation() { this._stop = true; }, preventDefault() {} }); advance(1); };
     const leave = () => { box.dispatchEvent({ type: 'mouseleave', target: box, stopPropagation() {}, preventDefault() {} }); advance(1); };
@@ -88,18 +75,15 @@ module.exports = {
     over(hourBars()[14].querySelector('i'));
     ok('5. hovering a bar shows the card', tip.hidden === false);
     ok('5. the bar under the pointer is lit, and only it', JSON.stringify(idx(hourBars(), 'hot')) === '[14]' && idx(dayBars(), 'hot').length === 0);
-    ok('5. the heading names the hour and its total', tip.querySelector('.th').textContent === '14:00' + bars.tok.hours.bars[14].s, tip.querySelector('.th').textContent);
+    ok('5. the heading names the hour and its total', tip.querySelector('.th').textContent === '14:00' + bars.hours.bars[14].s, tip.querySelector('.th').textContent);
     ok('5. one row per model that ran, biggest first', JSON.stringify(rows()) === JSON.stringify(['Opus 5.53k tokens', 'Sonnet 4200 tokens']), JSON.stringify(rows()));
     ok('5. the rows are in the bar\'s title too, so they are not hover-only', /\nOpus 5\.5  3k tokens\nSonnet 4  200 tokens$/.test(hourTitle(14)), hourTitle(14));
     over(dayBars()[6]);
     ok('5. a day bar has its card, headed by its day', tip.querySelector('.th').textContent.indexOf(bars.days[6]) === 0 && rows().length === 2);
     ok('5. moving to another bar moves the light', JSON.stringify(idx(dayBars(), 'hot')) === '[6]' && idx(hourBars(), 'hot').length === 0);
-    press('usd');
-    over(dayBars()[6]);
-    ok('5. in dollars the rows are dollars, and the local model says local at the bottom (the recap\'s rule)',
-      JSON.stringify(rows()) === JSON.stringify(['Opus 5.5$7.7', 'qwen3.8:27blocal']), JSON.stringify(rows()));
-    press('tok');
-    ok('5. the switch drops the card', tip.hidden === true);
+    ok('5. a day card lists its models in tokens, a local one included', JSON.stringify(rows()) === JSON.stringify(['Opus 5.510k tokens', 'qwen3.8:27b8k tokens']), JSON.stringify(rows()));
+    push(bars);
+    ok('5. a repaint drops the card', tip.hidden === true);
     over(hourBars()[3]);
     ok('5. a bar with no split by model still says what it is', rows().length === 1 && rows()[0] === 'no activity');
     leave();
@@ -119,15 +103,12 @@ module.exports = {
     const gone = (id) => $(id).style.display === 'none';
     ok('6. the sheet has a checkbox for each chart', !!doc.querySelector('.pmk[data-k="hours"]') && !!doc.querySelector('.pmk[data-k="days"]'));
     pushHidden([]);
-    ok('6. both shown by default, the switch in the hours header only', !gone('pm_hours') && !gone('pm_days') && !gone('pm_bars') && $('ubSeg2').hidden === true);
+    ok('6. both shown by default', !gone('pm_hours') && !gone('pm_days') && !gone('pm_bars'));
     pushHidden(['hours']);
     ok('6. hiding the hours hides that block', gone('pm_hours') && !gone('pm_days') && !gone('pm_bars'));
-    ok('6. and the switch moves to the 7-day header', $('ubSeg2').hidden === false);
-    press('usd');
-    ok('6. which still flips the unit', $('ubWeekTot').textContent === bars.usd.week.total && $('ubSeg2').querySelector('button[aria-pressed="true"]').getAttribute('data-unit') === 'usd');
-    press('tok');
+    ok('6. and the 7-day chart keeps its total', $('ubWeekTot').textContent === bars.week.total);
     pushHidden(['days']);
-    ok('6. hiding the days hides only that block', !gone('pm_hours') && gone('pm_days') && !gone('pm_bars') && $('ubSeg2').hidden === true);
+    ok('6. hiding the days hides only that block', !gone('pm_hours') && gone('pm_days') && !gone('pm_bars'));
     pushHidden(['hours', 'days']);
     ok('6. hiding both removes the whole box, divider and all', gone('pm_bars'));
     doc.querySelector('.pmk[data-k="hours"]').checked = true;

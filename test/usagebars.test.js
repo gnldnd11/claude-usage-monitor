@@ -90,42 +90,37 @@ test('seven days, oldest first, today last, and an eighth day back is not one of
   assert.equal(sumOf(r.days, 't'), 110 + 330 + r.days[6].t, 'the 999,999 of eight days back is nowhere');
 });
 
-test('both units are composed, with heights, figures and a sentence for each chart', () => {
+test('both charts are composed in tokens, with heights, figures and a sentence for each', () => {
   const raw = weekly.recentHours(NOW);
   const b = usagebars.compose(raw);
   assert.equal(b.hour, 15);
   assert.equal(b.today, 6);
   assert.deepEqual(b.axis, ['00:00', '06:00', '12:00', '18:00']);
   assert.equal(b.days.length, 7);
-  for (const k of ['tok', 'usd']) {
-    assert.equal(b[k].hours.bars.length, 24, k + ' hours');
-    assert.equal(b[k].week.bars.length, 7, k + ' days');
-    for (const x of b[k].hours.bars.concat(b[k].week.bars)) assert.ok(x.h >= 0 && x.h <= 100 && typeof x.t === 'string');
-    assert.equal(Math.max(...b[k].hours.bars.map((x) => x.h)), 100, k + ': the busiest hour is full height');
-    assert.ok(/^Today by hour: /.test(b[k].hours.aria) && /^Last 7 days: /.test(b[k].week.aria));
-  }
+  assert.equal(b.hours.bars.length, 24, 'hours');
+  assert.equal(b.week.bars.length, 7, 'days');
+  for (const x of b.hours.bars.concat(b.week.bars)) assert.ok(x.h >= 0 && x.h <= 100 && typeof x.t === 'string');
+  assert.equal(Math.max(...b.hours.bars.map((x) => x.h)), 100, 'the busiest hour is full height');
+  assert.ok(/^Today by hour: /.test(b.hours.aria) && /^Last 7 days: /.test(b.week.aria));
+  // TOKENS ONLY (1.56.2): the Tokens | $ switch is gone from this tab, so no dollar series is sent
+  assert.deepEqual(Object.keys(b).sort(), ['axis', 'days', 'hour', 'hours', 'today', 'week']);
+  assert.ok(!/\$/.test(JSON.stringify(b)), 'no dollar figure anywhere in the push');
   // the header's totals are the sums of what is drawn, in the recap's formats
-  assert.equal(b.tok.hours.total, recappage.fmtBig(sumOf(raw.hours, 't')));
-  assert.equal(b.usd.hours.total, recappage.dollars(sumOf(raw.hours, 'c')));
-  assert.equal(b.tok.week.total, recappage.fmtBig(sumOf(raw.days, 't')));
-  // the units really differ: in tokens hour 15 is the busiest, in dollars it is nothing at all
-  assert.equal(b.tok.hours.bars[15].h, 100);
-  assert.equal(b.usd.hours.bars[15].h, 0);
-  assert.match(b.usd.hours.bars[15].t.split('\n')[0], /^15:00 · \$0$/, 'ran, but on a model with no price');
-  assert.equal(b.tok.hours.bars[2].t, '02:00 · no activity', 'an empty hour has no model rows');
+  assert.equal(b.hours.total, recappage.fmtBig(sumOf(raw.hours, 't')));
+  assert.equal(b.week.total, recappage.fmtBig(sumOf(raw.days, 't')));
+  // a model with no API price is still work, and in tokens it is the busiest hour
+  assert.equal(b.hours.bars[15].h, 100);
+  assert.equal(b.hours.bars[2].t, '02:00 · no activity', 'an empty hour has no model rows');
   // a day bar carries its own figure, and an empty day carries none
   // NO FIGURE IS PRINTED ON A DAY BAR (1.56.1): the day's value is in its title, in the chart's
   // sentence and on the hover card instead, so it is still there without a pointer
-  assert.ok(!('v' in b.tok.week.bars[6]));
-  assert.equal(b.tok.week.bars[6].s, recappage.fmtBig(raw.days[6].t));
-  assert.ok(b.tok.week.bars[6].t.split('\n')[0].endsWith(recappage.fmtBig(raw.days[6].t) + ' tokens'));
-  assert.ok(b.tok.week.aria.indexOf(b.days[6] + ' ' + recappage.fmtBig(raw.days[6].t)) >= 0);
-  assert.match(b.tok.week.bars[2].t, /no activity$/);
-  const big = usagebars.compose({ hour: 0, minute: 0, hours: raw.hours, days: raw.days.map((d, i) => Object.assign({}, d, { c: i === 6 ? 1052.56 : d.c })) });
-  assert.equal(big.usd.week.bars[6].s, '$1,053', 'the card heading keeps the whole figure');
-  assert.match(big.usd.week.bars[6].t.split('\n')[0], /\$1,053 at API prices$/, 'the hover keeps the whole figure');
+  assert.ok(!('v' in b.week.bars[6]));
+  assert.equal(b.week.bars[6].s, recappage.fmtBig(raw.days[6].t));
+  assert.ok(b.week.bars[6].t.split('\n')[0].endsWith(recappage.fmtBig(raw.days[6].t) + ' tokens'));
+  assert.ok(b.week.aria.indexOf(b.days[6] + ' ' + recappage.fmtBig(raw.days[6].t)) >= 0);
+  assert.match(b.week.bars[2].t, /no activity$/);
   // a small entry is still a mark
-  assert.ok(b.tok.week.bars[5].h >= usagebars.MIN_H);
+  assert.ok(b.week.bars[5].h >= usagebars.MIN_H);
 });
 
 // THE HOVER CARD'S ROWS (1.56.1): per model, under the Weekly Details' names, adding up to the slot
@@ -141,16 +136,15 @@ test('each slot is split by model, the split adds up, and an empty model is left
   assert.equal(raw.days[6].m['Opus 5.5'].t + raw.days[6].m['qwen3.8:27b'].t, raw.days[6].t);
   const b = usagebars.compose(raw);
   // today has both models; an hour with one model has one row, an empty hour none
-  assert.deepEqual(b.tok.week.bars[6].r.map((r) => r.n), ['Opus 5.5', 'qwen3.8:27b'], 'biggest first (9,500 against 7,900)');
-  assert.deepEqual(b.tok.hours.bars[14].r, [{ n: 'Opus 5.5', v: recappage.fmtBig(2700) + ' tokens' }]);
-  assert.deepEqual(b.tok.hours.bars[2].r, []);
-  // in dollars the local model follows the recap: `local`, at the bottom
-  assert.deepEqual(b.usd.week.bars[6].r.map((r) => r.n + '=' + r.v), ['Opus 5.5=' + recappage.dollars(raw.days[6].m['Opus 5.5'].c), 'qwen3.8:27b=local']);
-  assert.deepEqual(b.usd.hours.bars[15].r, [{ n: 'qwen3.8:27b', v: 'local' }]);
+  assert.deepEqual(b.week.bars[6].r.map((r) => r.n), ['Opus 5.5', 'qwen3.8:27b'], 'biggest first (9,500 against 7,900)');
+  assert.deepEqual(b.hours.bars[14].r, [{ n: 'Opus 5.5', v: recappage.fmtBig(2700) + ' tokens' }]);
+  assert.deepEqual(b.hours.bars[2].r, []);
+  // a model with no API price is listed by its tokens like any other
+  assert.deepEqual(b.hours.bars[15].r, [{ n: 'qwen3.8:27b', v: recappage.fmtBig(7900) + ' tokens' }]);
   // the heading and the rows are also in the title, so none of it is hover-only
-  assert.equal(b.tok.hours.bars[14].k, '14:00');
-  assert.equal(b.tok.week.bars[6].k, b.days[6]);
-  assert.equal(b.tok.hours.bars[14].t, '14:00 · 3k tokens\nOpus 5.5  3k tokens');
+  assert.equal(b.hours.bars[14].k, '14:00');
+  assert.equal(b.week.bars[6].k, b.days[6]);
+  assert.equal(b.hours.bars[14].t, '14:00 · 3k tokens\nOpus 5.5  3k tokens');
 });
 
 (async () => {

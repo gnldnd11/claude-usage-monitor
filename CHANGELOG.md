@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.56.2: The Usage-tab charts count tokens only
+
+- **Today by hour and Last 7 days have no Tokens / $ switch any more, and show tokens only.** Each heading is its label and its total, and the hover card lists each model's tokens, a model that is not Claude included. The extension no longer sends a dollar series for these charts. The Weekly Recap keeps its own switch, unchanged.
+
 ## 1.56.1: Room around the two charts
 
 - **The two Usage-tab charts no longer sit pressed against the meters and each other.** A thin line now opens the block, each chart's heading has more space under it, and the gap between Today by hour and Last 7 days is twice what it was.

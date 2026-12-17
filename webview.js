@@ -915,12 +915,10 @@
   // had turned the ring off does not get it back on upgrade, the checkbox shows the state they
   // actually have, and the next write through the sheet (which lists only the live checkboxes)
   // replaces the old name on its own.
-  // TODAY BY HOUR AND THE LAST 7 DAYS (html.js, #pm_bars). The host sends both units composed
+  // TODAY BY HOUR AND THE LAST 7 DAYS (html.js, #pm_bars). The host sends them composed, in tokens
   // (usagebars.js): heights in per cent, figures as strings, the sentence each chart is named by.
-  // This picks the unit and writes it out, and compares nothing but the index of the lit bar. The
-  // choice of unit is kept in the page's state, so it survives the panel being hidden and shown
+  // This writes them out and compares nothing but the index of the lit bar
   var lastBars = null;
-  function barsUnit() { return (vscode.getState() || {}).barsUnit === 'usd' ? 'usd' : 'tok'; }
   function renderBars(b) {
     var box = el('pm_bars');
     if (!box) return;
@@ -928,26 +926,23 @@
     hideTip();
     box.hidden = !b;
     if (!b) return;
-    var unit = barsUnit(), u = b[unit] || b.tok;
-    var seg = box.querySelectorAll('.ub-seg button[data-unit]');
-    for (var i = 0; i < seg.length; i++) seg[i].setAttribute('aria-pressed', String(seg[i].getAttribute('data-unit') === unit));
-    el('ubHourTot').textContent = u.hours.total;
-    el('ubHours').setAttribute('aria-label', u.hours.aria);
-    el('ubHours').innerHTML = u.hours.bars.map(function (x, k) {
+    el('ubHourTot').textContent = b.hours.total;
+    el('ubHours').setAttribute('aria-label', b.hours.aria);
+    el('ubHours').innerHTML = b.hours.bars.map(function (x, k) {
       return '<span class="ub-b' + (k === b.hour ? ' now' : '') + (x.h ? '' : ' z') + '" data-i="' + k + '" title="' + esc(x.t) + '"><i style="height:' + x.h + '%"></i></span>';
     }).join('');
     el('ubAxis').innerHTML = b.axis.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('');
-    el('ubWeekTot').textContent = u.week.total;
-    el('ubDays').setAttribute('aria-label', u.week.aria);
-    el('ubDays').innerHTML = u.week.bars.map(function (x, k) {
+    el('ubWeekTot').textContent = b.week.total;
+    el('ubDays').setAttribute('aria-label', b.week.aria);
+    el('ubDays').innerHTML = b.week.bars.map(function (x, k) {
       return '<div class="ub-d' + (k === b.today ? ' now' : '') + '" data-i="' + k + '" title="' + esc(x.t) + '">'
         + '<span class="ub-col' + (x.h ? '' : ' z') + '"><i style="height:' + x.h + '%"></i></span><span class="d">' + esc(b.days[k] || '') + '</span></div>';
     }).join('');
   }
   // THE HOVER CARD. The bar under the pointer is lit (.hot, the same full accent as the hour that is
-  // running) and the card lists its models in the unit on screen; both come from the host
+  // running) and the card lists its models; both come from the host
   // (usagebars.js, rowsOf), and the same rows are in the bar's title, so nothing here is hover-only.
-  // A repaint (a push, the switch) drops the card rather than leaving it over a bar that moved
+  // A repaint (a push) drops the card rather than leaving it over a bar that moved
   function hideTip() {
     var t = el('ubTip'); if (t) t.hidden = true;
     var hot = document.querySelectorAll('#pm_bars .hot');
@@ -958,7 +953,7 @@
   function showTip(bar) {
     var box = el('pm_bars'), tip = el('ubTip'), b = lastBars;
     if (!box || !tip || !b) return;
-    var day = bar.classList.contains('ub-d'), x = (b[barsUnit()] || b.tok)[day ? 'week' : 'hours'].bars[+bar.getAttribute('data-i')];
+    var day = bar.classList.contains('ub-d'), x = b[day ? 'week' : 'hours'].bars[+bar.getAttribute('data-i')];
     if (!x) return;
     hideTip();
     bar.classList.add('hot');
@@ -972,12 +967,6 @@
     tip.style.top = (top >= 0 ? top : bar.offsetTop + bar.offsetHeight + 6) + 'px';
   }
   if (el('pm_bars')) {
-    el('pm_bars').addEventListener('click', function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest('.ub-seg button[data-unit]') : null;
-      if (!btn) return;
-      vscode.setState(Object.assign({}, vscode.getState() || {}, { barsUnit: btn.getAttribute('data-unit') }));
-      renderBars(lastBars);
-    });
     el('pm_bars').addEventListener('mouseover', function (e) {
       var bar = e.target && e.target.closest ? e.target.closest('.ub-b,.ub-d') : null;
       if (bar) showTip(bar); else hideTip();
@@ -1001,12 +990,10 @@
     // that still says `ring` arrives here as `session` (normalizeHidden above)
     setVis('pm_ring', hid.indexOf('session') < 0);
     setVis('pm_tiles', hid.indexOf('tiles') < 0);
-    // the two charts, each its own key, and their box with its divider when both are off. The
-    // switch moves to the 7-day header while the hours are hidden, so the unit stays reachable
+    // the two charts, each its own key, and their box with its divider when both are off
     setVis('pm_hours', hid.indexOf('hours') < 0);
     setVis('pm_days', hid.indexOf('days') < 0);
     setVis('pm_bars', hid.indexOf('hours') < 0 || hid.indexOf('days') < 0);
-    if (el('ubSeg2')) el('ubSeg2').hidden = hid.indexOf('hours') < 0;
     // the wrap, not the image: the box has a fixed height of its own now, so hiding the picture
     // alone would leave 74px of nothing where the crab was
     setVis('pm_mascot', hid.indexOf('mascot') < 0);
