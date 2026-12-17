@@ -852,6 +852,41 @@ module.exports = `
   .stat .slabel{color:var(--muted);font-size:10.5px;white-space:nowrap;}
   /* narrow panel: hide the stat tiles so values never truncate */
   body.narrow .stats{display:none;}
+  /* TODAY BY HOUR AND THE LAST 7 DAYS (html.js, #pm_bars). The panel's own vocabulary and no new
+     one: the label is a meter's .mlabel, the total a meter's .mval, the bars the meter fill's
+     --accent. A bar that is not the one now is the same accent at .45, the weekly sheet's second
+     shade (.wk-bar .sub), so the hour that is running and today read as the lit ones without a
+     second colour. An empty slot (.z) keeps a 2px foot of --track, so a quiet hour is a place on
+     the axis rather than a gap in it; only an empty one, since the foot shows through a .45 bar. Sizes are the gate's (test/panel-css.test.js): 12 and 10.5. */
+  .ub{margin-top:13px;}
+  .ub[hidden]{display:none;}
+  .ub-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .ub-head .mlabel{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ub-head .mval{flex:none;white-space:nowrap;}
+  .ub-head2{margin-top:12px;}
+  .ub-hours,.ub-axis{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;}
+  .ub-hours{height:40px;align-items:end;}
+  .ub-b{height:100%;display:flex;align-items:flex-end;}
+  .ub-b.z,.ub-col.z{background:linear-gradient(var(--track),var(--track)) bottom/100% 2px no-repeat;}
+  .ub-b i,.ub-col i{display:block;width:100%;background:var(--accent);opacity:.45;border-radius:2px 2px 1px 1px;}
+  .ub-b.now i,.ub-d.now .ub-col i{opacity:1;}
+  .ub-b.now.z{background-image:linear-gradient(var(--accent),var(--accent));}
+  .ub-axis{margin-top:3px;}
+  .ub-axis span{grid-column:span 6;font-size:10.5px;color:var(--muted);white-space:nowrap;}
+  .ub-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
+  .ub-d{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;}
+  .ub-d .n,.ub-d .d{font-size:10.5px;line-height:14px;height:14px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip;}
+  .ub-d.now .d,.ub-d.now .n{color:var(--text);font-weight:700;}
+  .ub-col{width:100%;max-width:30px;height:48px;display:flex;align-items:flex-end;}
+  /* Tokens | $, the Weekly Recap's switch (letterstyles.js, .lt-seg) at the panel's sizes: the
+     unpressed label in --text on --track, the pressed one a chip of --card */
+  .ub-seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:var(--track);flex:none;}
+  .ub-seg button{-webkit-appearance:none;appearance:none;border:0;margin:0;font:inherit;font-size:10.5px;
+    font-weight:600;color:var(--text);background:transparent;min-width:26px;height:20px;padding:0 7px;
+    border-radius:5px;cursor:pointer;}
+  .ub-seg button[aria-pressed="true"]{background:var(--card);}
+  .ub-seg button:not([aria-pressed="true"]):not(:focus-visible):hover{outline:1px solid var(--card);outline-offset:-1px;}
+  .ub-seg button:focus-visible{outline:2px solid var(--focus);outline-offset:1px;}
   .mgrp{display:flex;align-items:baseline;gap:6px;}
   .srow{display:flex;align-items:baseline;gap:5px;}
   .delta,.sdelta{color:var(--accent);font-weight:700;opacity:0;}

@@ -60,6 +60,7 @@ const live = require(path.join(HERE, 'live-readings.cjs'));
 // The forecast line's own formatters, so the invented wall below is drawn with the PRODUCT's
 // strings rather than a copy of them here (usageData, `wall`)
 const forecast = require(path.join(ROOT, 'forecast.js'))._internal;
+const usagebars = require(path.join(ROOT, 'usagebars.js'));
 
 // ---------------------------------------------------------------------------------------------
 // the house style of the existing media/*.png, MEASURED off them rather than chosen here.
@@ -852,8 +853,29 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     // reached by a shot asking for them (weekly-letter below). The other way round would have put
     // an envelope on the header of every measuring shot and made the ordinary panel the odd one.
     recap: { n: (recap && recap.n) || 0, unread: (recap && recap.unread) || 0 },
+    // THE USAGE TAB'S TWO CHARTS, composed by the product's own usagebars.js from an invented day
+    // (fixtureBars below). Invented like every other figure in this push, which is why only the
+    // live shots may go to media/; the composition, the formats and the heights are the product's
+    bars: usagebars.compose(fixtureBars(now)),
     cfg: { statusBar: 'session+weekly', panelHidden: hide || [], burnRate: true }
   };
+}
+
+// AN INVENTED DAY FOR THE CHARTS: work from 09:00 with a lunch dip and a busy afternoon, scaled so
+// the day adds up to this push's own `today` (10.886M, above), at a cache-heavy
+// $0.6 a million. Six earlier days around it. The hour now is the one being drawn as running.
+function fixtureBars(now) {
+  const shape = [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 6, 8, 2, 5, 9, 10, 7, 4, 2, 0, 0, 3, 1, 0];
+  const dayT = 10886000, per = dayT / shape.reduce((a, b) => a + b, 0), usd = 0.6 / 1e6;
+  const hours = shape.map((w) => ({ t: Math.round(w * per), c: Math.round(w * per) * usd }));
+  hours[15].t += dayT - hours.reduce((a, e) => a + e.t, 0);
+  const past = [8.2e6, 0, 14.1e6, 6.5e6, 11.9e6, 3.1e6];
+  const days = past.concat([dayT]).map((t, i) => {
+    const d = new Date(now); d.setDate(d.getDate() - 6 + i);
+    const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return { day: key, t, c: t * usd };
+  });
+  return { at: now, hour: 15, minute: 0, hours, days };
 }
 
 // One shot's `usage` block and the flags that override it, as the push and the line printed

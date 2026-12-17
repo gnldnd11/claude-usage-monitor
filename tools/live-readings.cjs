@@ -204,6 +204,15 @@ const REQUIRED = [
     why: 'the ledger has never been written on this machine.'
   },
   {
+    // ALWAYS THERE ONCE weekly.js HAS SCANNED, and this file scans before it reads (capture,
+    // afterScan). Null is the extension still waiting on that first scan, which is a picture
+    // without the two charts, not a picture of an idle day
+    key: 'bars', what: 'today by hour and the last 7 days',
+    from: 'the last eight days of ~/.claude transcripts (weekly.js, recentHours)',
+    ok: (d) => !!(d.bars && d.bars.tok && d.bars.usd),
+    why: 'the transcripts were not scanned before the push was taken.'
+  },
+  {
     key: 'drive', what: 'how hard the machine is being worked (the crab)',
     from: 'the last hour of ~/.claude replies (drive.js)',
     ok: (d) => d.drive != null,
@@ -432,21 +441,35 @@ function capture(opts) {
   const posted = [];
   const webview = {
     cspSource: 'csp', asWebviewUri: (u) => u,
-    onDidReceiveMessage: () => noop(),
+    onDidReceiveMessage: (f) => { onMessage = f; return noop(); },
     postMessage: (m) => { posted.push(m); return Promise.resolve(true); }
   };
+  let onMessage = null;
   held.provider.resolveWebviewView({ webview, visible: true, onDidChangeVisibility: noop });
 
-  const data = (posted.filter((m) => m.type === 'data').pop() || {}).data;
+  const lastData = () => (posted.filter((m) => m.type === 'data').pop() || {}).data;
+  const data = lastData();
   reopen();
   if (!data) throw new Error('the extension did not push a reading; nothing was captured');
+  const metaOf = (d) => ({
+    db,
+    configDir: (logged.find((l) => /config dir:/.test(l)) || '').replace(/^.*config dir: /, ''),
+    ageMs: d.usageAt ? Date.now() - d.usageAt : null,
+    missing: missingReadings(d).map((m) => m.key)
+  });
   return {
     data,
-    meta: {
-      db,
-      configDir: (logged.find((l) => /config dir:/.test(l)) || '').replace(/^.*config dir: /, ''),
-      ageMs: data.usageAt ? Date.now() - data.usageAt : null,
-      missing: missingReadings(data).map((m) => m.key)
+    meta: metaOf(data),
+    // THE USAGE TAB'S CHARTS WAIT FOR weekly.js's FIRST SCAN, which the extension starts twenty
+    // seconds after activation on a timer this run does not wait for (extension.js, usageBars).
+    // So the push above carries `bars: null`, and this is the same scan run now, followed by the
+    // page's own 'ready', which is what makes the real provider push again. Async, and the
+    // synchronous capture above is left as it was for whoever reads only the limits.
+    async afterScan() {
+      await require(path.join(ROOT, 'weekly.js')).scan();
+      if (onMessage) onMessage({ type: 'ready' });
+      const d = lastData();
+      return { data: d, meta: metaOf(d) };
     }
   };
 }
@@ -485,10 +508,14 @@ if (require.main === module) {
   const argv = process.argv.slice(2);
   const dbAt = argv.indexOf('--state-db');
   const fdAt = argv.indexOf('--folder');
-  const r = capture({
+  const first = capture({
     stateDb: dbAt >= 0 ? argv[dbAt + 1] : null,
     folder: fdAt >= 0 ? argv[fdAt + 1] : null
   });
+  first.afterScan().then((r) => emit(r), (e) => { process.stderr.write(String(e && e.stack || e) + '\n'); process.exit(1); });
+}
+function emit(r) {
+  const argv = process.argv.slice(2);
   // THE READING LEAVES BEFORE THE PROCESS DOES, and that is why the exit is in a callback. The
   // extension's own timers (the credit sweep over the whole of ~/.claude, the usage loop) hold
   // this process open, so it has to be told to go; but a write to a pipe is not finished when

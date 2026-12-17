@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.56.0: Today by hour and the last 7 days, on the Usage tab
+
+- **The Usage tab draws today hour by hour, under the stat tiles.** Twenty-four bars, one per hour of your local day, with the hour that is running drawn in full colour and the rest at a lighter shade, and the day's total at the right of the header. Until now the only hourly picture was the Weekly Recap, which is about a week that has ended. Hovering a bar gives its hour and its figure.
+- **The last seven days are drawn beside it, each bar carrying its value.** Seven calendar days ending today, with today lit and last. This is the same per-day count the Weekly Details sheet already had folded away as `Tokens per day`, counted by the same rules, so the two agree; it is seven calendar days rather than the weekly window because the window can span eight and would grow an eighth bar on reset morning.
+- **One Tokens / $ switch for both charts, the Weekly Recap's own.** Dollars are the API-equivalent price the rest of the extension uses, so a model that is not Claude is in the tokens and costs nothing. The panel keeps your choice while it is open. On a day bar a dollar figure from a thousand up is written `$1k`, because the whole figure does not fit a column at a 300px sidebar; the hover keeps it whole.
+- **Every figure is the extension's, and the panel only picks which half to draw.** Both units arrive together on the panel's ordinary update, composed from the transcripts the weekly sheet already reads, so pressing the switch asks the extension for nothing. Each chart has one sentence for a screen reader, its total and its busiest hour or its seven days.
+- **Nothing is drawn before the transcripts have been read.** That read waits twenty seconds after the editor starts, as it always has, and until it lands the two charts are absent rather than a day of empty bars. After that a refresh that finds the read older than a minute asks for another, which only reads what was appended, so the running hour moves while you work instead of every five minutes.
+
 ## 1.55.0: A crew look is bought in the agent's own sheet
 
 - **The Shop sells only what the Usage tab shows.** That is the five scenes, the Random row and the panel themes. The Crew row is gone from it, because what it sold is not worn on the Usage tab: an appearance goes on one agent, and the Shop has no agent on it, so buying one meant paying on one screen and putting it on in another.

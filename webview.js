@@ -915,6 +915,41 @@
   // had turned the ring off does not get it back on upgrade, the checkbox shows the state they
   // actually have, and the next write through the sheet (which lists only the live checkboxes)
   // replaces the old name on its own.
+  // TODAY BY HOUR AND THE LAST 7 DAYS (html.js, #pm_bars). The host sends both units composed
+  // (usagebars.js): heights in per cent, figures as strings, the sentence each chart is named by.
+  // This picks the unit and writes it out, and compares nothing but the index of the lit bar. The
+  // choice of unit is kept in the page's state, so it survives the panel being hidden and shown
+  var lastBars = null;
+  function barsUnit() { return (vscode.getState() || {}).barsUnit === 'usd' ? 'usd' : 'tok'; }
+  function renderBars(b) {
+    var box = el('pm_bars');
+    if (!box) return;
+    lastBars = b || null;
+    box.hidden = !b;
+    if (!b) return;
+    var unit = barsUnit(), u = b[unit] || b.tok;
+    var seg = el('ubSeg').querySelectorAll('button[data-unit]');
+    for (var i = 0; i < seg.length; i++) seg[i].setAttribute('aria-pressed', String(seg[i].getAttribute('data-unit') === unit));
+    el('ubHourTot').textContent = u.hours.total;
+    el('ubHours').setAttribute('aria-label', u.hours.aria);
+    el('ubHours').innerHTML = u.hours.bars.map(function (x, k) {
+      return '<span class="ub-b' + (k === b.hour ? ' now' : '') + (x.h ? '' : ' z') + '" title="' + esc(x.t) + '"><i style="height:' + x.h + '%"></i></span>';
+    }).join('');
+    el('ubAxis').innerHTML = b.axis.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('');
+    el('ubWeekTot').textContent = u.week.total;
+    el('ubDays').setAttribute('aria-label', u.week.aria);
+    el('ubDays').innerHTML = u.week.bars.map(function (x, k) {
+      return '<div class="ub-d' + (k === b.today ? ' now' : '') + '" title="' + esc(x.t) + '"><span class="n">' + esc(x.v) + '</span>'
+        + '<span class="ub-col' + (x.h ? '' : ' z') + '"><i style="height:' + x.h + '%"></i></span><span class="d">' + esc(b.days[k] || '') + '</span></div>';
+    }).join('');
+  }
+  if (el('ubSeg')) el('ubSeg').addEventListener('click', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button[data-unit]') : null;
+    if (!btn) return;
+    vscode.setState(Object.assign({}, vscode.getState() || {}, { barsUnit: btn.getAttribute('data-unit') }));
+    renderBars(lastBars);
+  });
+
   function normalizeHidden(hid) {
     var out = (hid || []).slice(), r = out.indexOf('ring');
     if (r < 0) return out;
@@ -3149,6 +3184,7 @@
     paintWeeklySub(d);
     meter('f', d.fable, true, d.usageLoading);
     meter('c', d.ctx, false, false);
+    renderBars(d.bars);
     if (d.ctx && d.ctx.window && el('c_sub')) el('c_sub').textContent = '/ ' + (d.ctx.window >= 1e6 ? '1M' : '200K');
 
     // the session, whole: the ring is the percentage and #s_sub under it is the time left in the

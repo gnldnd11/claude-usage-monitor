@@ -10,6 +10,7 @@ const spriteData = require('./sprite-data'); // character sprites as base64 (not
 const { USAGE_FIELDS, zeroTokens, lineUsage, usageKey, usageVec, addUsageOnce, localDayKey } = require('./usage');
 const credits = require('./credits');
 const weekly = require('./weekly'); // this PC's 7 days + its share of the account's week
+const usagebars = require('./usagebars'); // the Usage tab's two charts, composed from weekly's hours
 const drive = require('./drive');   // how hard this machine is being worked right now (the crab's axis)
 const forecast = require('./forecast'); // when the nearer of the two limits fills, if it fills at all
 const recap = require('./recap');   // the week that ended, copied down before forecast.js forgets it
@@ -2101,9 +2102,23 @@ function push() {
   // letters and zero unread are different answers: with no letter the bubble does not change by one
   // pixel from what fifty-one weeks of this panel have drawn
   data.recap = recap.counts();
+  data.bars = usageBars();
   if (statusItem) renderStatusBar(data);
   if (provider) provider.post(data);
   gamesAfterPush(); // the data push carries no game state, and a market position is shared
+}
+
+// THE USAGE TAB'S TWO CHARTS (usagebars.js), off the hours weekly.js last scanned. That scan runs
+// every five minutes for the weekly sheet, which is too slow for a bar that says "this hour": so a
+// push that finds it older than a minute asks for another, and the scan's end pushes again. The
+// scan is incremental (appended bytes only), and a push right after it finds it fresh, so this
+// cannot loop. Nothing is asked before the FIRST scan: that one waits 20 seconds after activation
+// on purpose (activate, weeklyFirst), and until it lands the charts are absent rather than empty.
+const BARS_STALE_MS = 60 * 1000;
+function usageBars() {
+  const at = weekly.scannedAt();
+  if (at && Date.now() - at > BARS_STALE_MS) weekly.scan().then(scheduleRefresh, () => {});
+  return usagebars.compose(weekly.recentHours(Date.now()));
 }
 
 function scheduleRefresh() {
@@ -2423,7 +2438,7 @@ function activate(context) {
     // refusal can be seen from
     log: logLine
   });
-  const weeklyFirst = setTimeout(() => { weekly.scan().catch(() => {}); }, 20000);
+  const weeklyFirst = setTimeout(() => { weekly.scan().then(scheduleRefresh, () => {}); }, 20000); // the charts appear when it lands (usageBars)
   const weeklyTimer = setInterval(() => { weekly.scan().catch(() => {}); }, 5 * 60 * 1000);
   teamMigrateAndAsk(context);
   // Team rows stay current for the others even when nobody here opens the page; an open Details

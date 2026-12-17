@@ -45,6 +45,8 @@ function wholeReading() {
     usageAt: Date.now() - 1000,
     credits: { balance: 10 },
     drive: 1.2,
+    // the Usage tab's two charts, which arrive once weekly.js has scanned (usagebars.js)
+    bars: { tok: {}, usd: {} },
     // the host says so on every push, and the five-hour check reads it: a reading that has not
     // arrived yet is not the same thing as a reading that does not exist
     usageLoading: false

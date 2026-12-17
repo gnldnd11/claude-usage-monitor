@@ -656,8 +656,50 @@ async function report(sevenDay, now, tier, until, detail) {
   };
 }
 
+// --- the Usage tab's two charts ----------------------------------------------------------
+// TODAY HOUR BY HOUR AND THE LAST SEVEN DAYS, read off the same hours report() reads and by the
+// same rules: a bucket belongs to the local day its first moment falls in (report's `dayOf`), and
+// it is priced by costOf, so a local model is in the tokens and not in the dollars. Seven calendar
+// days ending today, not the weekly window: the window can span eight days and starts mid-morning,
+// and a chart of "the last 7 days" that grew an eighth column on reset morning would be lying about
+// its own title.
+//
+// NULL UNTIL THE FIRST SCAN HAS FINISHED. Before it `files` is empty, and an empty map would draw
+// as a day with nothing in it, which is a reading rather than the absence of one. Synchronous,
+// because push() is: it reads what the last scan left and does not wait for the next one.
+function recentHours(now) {
+  if (!lastScanAt) return null;
+  now = now || Date.now();
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - 6);
+  const days = [];
+  for (let k = 0; k < 7; k++, d.setDate(d.getDate() + 1)) days.push({ day: U.localDayKey(d.getTime()), t: 0, c: 0 });
+  const dayOf = new Map(days.map((e) => [e.day, e]));
+  const today = days[6];
+  const hours = Array.from({ length: 24 }, () => ({ t: 0, c: 0 }));
+  for (const c of files.values()) {
+    for (const [h, byModel] of c.hours) {
+      const day = dayOf.get(U.localDayKey(h));
+      if (!day) continue;
+      let t = 0, cost = 0;
+      for (const [model, v] of byModel) { t += U.tokenTotal(v); cost += costOf(model, v); }
+      day.t += t; day.c += cost;
+      // getHours of the bucket's start: in a half-hour zone that is the hour the bucket opens in
+      if (day === today) { const e = hours[new Date(h).getHours()]; e.t += t; e.c += cost; }
+    }
+  }
+  // the bucket now is running, and it is highlighted only if it is today's (in a half-hour zone the
+  // first half hour after midnight is still yesterday's bucket)
+  const cur = now - (now % HOUR);
+  const hour = U.localDayKey(cur) === today.day ? new Date(cur).getHours() : -1;
+  return { at: now, hour, minute: new Date(cur).getMinutes(), hours, days };
+}
+
 module.exports = {
   init, scan, sample, report, setProjectsDir, windowTotals,
+  // the Usage tab's charts (recentHours above) and whether a scan has landed yet
+  recentHours, scannedAt: () => lastScanAt,
   // WHAT A REPLY COST, which is not only this file's business any more. The crab's drive ring
   // (drive.js) prices each reply as it is parsed, and it has to price it the way the weekly share
   // does or the panel would hold two answers to "what did that cost". It is a real export rather

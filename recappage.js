@@ -395,5 +395,7 @@ function compose(l, prev) {
 
 module.exports = {
   compose, label, span, dayLabels, tokenTotal,
+  // the two figure formats, for the Usage tab's charts (usagebars.js): one way to write 1.2M and $4.1
+  fmtBig, dollars,
   _internal: { MAX_SPAN, FEW_HOURS, TOP, BLANK, fmtBig, dollars, share, vs, costComparable, hourGrid, levelsOf, heat, rowsOf, dayCols }
 };

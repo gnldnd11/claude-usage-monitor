@@ -374,6 +374,19 @@ function renderHtml(vars) {
       <div class="stat" id="st_tok_tile"><div class="stop">${IC.bolt}</div><div class="srow"><span class="sval" id="st_tok">–</span><span class="sdelta" id="tok_delta"></span></div><div class="slabel">Tokens</div></div>
       <div class="stat"><div class="stop">${IC.doc}</div><div class="srow"><span class="sval" id="st_req">–</span><span class="sdelta" id="req_delta"></span></div><div class="slabel">Requests</div></div>
     </div>
+    <!-- TODAY BY HOUR AND THE LAST SEVEN DAYS (1.56.0). Every figure, height and sentence in here
+         is the host's (usagebars.js) and the page only picks which unit to draw. Hidden until the
+         host has one: weekly.js reads the transcripts twenty seconds after activation, and before
+         that an empty chart would claim a day with nothing in it. One switch for both charts, the
+         same Tokens | $ the Weekly Recap has. Each chart is one role="img" with the host's sentence
+         as its name, and every bar carries its own figure as a title. -->
+    <div class="ub" id="pm_bars" hidden>
+      <div class="ub-head"><span class="mlabel">Today by hour</span><span class="ub-seg" id="ubSeg" role="group" aria-label="Show values as"><button type="button" data-unit="tok" aria-pressed="true">Tokens</button><button type="button" data-unit="usd" aria-pressed="false">$</button></span><span class="mval" id="ubHourTot"></span></div>
+      <div class="ub-hours" id="ubHours" role="img"></div>
+      <div class="ub-axis" id="ubAxis" aria-hidden="true"></div>
+      <div class="ub-head ub-head2"><span class="mlabel">Last 7 days</span><span class="mval" id="ubWeekTot"></span></div>
+      <div class="ub-days" id="ubDays" role="img"></div>
+    </div>
   </div>
   <!-- THE CRAB STANDS ON THE CARD AND NOT IN THE RING BOX (2026-12-03). It was the last thing
        inside .ringbox, beside the session ring, and what moved it out is a BAND: while a theme is
