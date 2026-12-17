@@ -83,15 +83,45 @@ const PRICES = [
 ];
 const DEFAULT_PRICE = [5, 25, 0.5];
 
+// WHICH NAMES ARE CLAUDE'S, and so which models have an API price at all. Until 1.54.0 every name
+// the table above did not know fell to DEFAULT_PRICE, which is Opus-class, so a local model run
+// through a gateway (a qwen, a llama) was priced as Opus: a week of local runs inflated the
+// API-equivalent total, the drive ring and the weekly share alike. An unknown CLAUDE model still
+// takes the default, because a new Claude model is the case that default was written for; any
+// other name has no API price and costs nothing here. The recap page labels such rows `local`.
+const CLAUDE_RE = /claude|opus|sonnet|haiku|fable|mythos/;
+function isClaude(model) { return CLAUDE_RE.test(String(model || '').toLowerCase()); }
+
+// [input, output, cache read] per million, or null for a model with no API price (see CLAUDE_RE)
 function priceOf(model) {
   const m = String(model || '').toLowerCase();
   for (const row of PRICES) if (row[0].test(m)) return [row[1], row[2], row[3]];
-  return DEFAULT_PRICE;
+  return CLAUDE_RE.test(m) ? DEFAULT_PRICE : null;
 }
 
 function costOf(model, v) {
   const p = priceOf(model);
+  if (!p) return 0;
   return (v.input * p[0] + v.cache_creation * p[0] * 1.25 + v.output * p[1] + v.cache_read * p[2]) / 1e6;
+}
+
+// HOW MUCH WORK A REPLY WAS, for the mascot's drive ring, which is not the same question as what it
+// cost. Since 1.54.0 a model with no API price (a local one) costs nothing, and that is right for
+// every dollar figure; but the drive reads "is Claude Code busy", and a local model answering is
+// Claude Code busy. So a reply with no price is weighed at DEFAULT_PRICE here, exactly as every
+// model was before 1.54.0, and a priced one weighs what it costs
+function workOf(model, v) {
+  const p = priceOf(model) || DEFAULT_PRICE;
+  return (v.input * p[0] + v.cache_creation * p[0] * 1.25 + v.output * p[1] + v.cache_read * p[2]) / 1e6;
+}
+
+// The same price, split by the four kinds of token in USAGE order (usage.js): input, output,
+// cache write, cache read. The recap's token-type list has a dollar column, and costOf has already
+// folded the four together by the time anything else sees it
+function costParts(model, v) {
+  const p = priceOf(model);
+  if (!p) return [0, 0, 0, 0];
+  return [v.input * p[0] / 1e6, v.output * p[1] / 1e6, v.cache_creation * p[0] * 1.25 / 1e6, v.cache_read * p[2] / 1e6];
 }
 
 // Short display name: claude-opus-5-5 -> Opus 5.5
@@ -444,14 +474,73 @@ function sample(pct, resetsAt) {
 }
 
 // --- report ------------------------------------------------------------------------
-function bump(map, key, label, v, cost) {
+// `local` is how many of the row's tokens came from a model with no API price (CLAUDE_RE), so a
+// reader can tell a row that cost nothing because it ran locally from one that rounds to nothing
+function bump(map, key, label, v, cost, priced) {
   let e = map.get(key);
-  if (!e) { e = { name: label, tokens: 0, cost: 0, req: 0 }; map.set(key, e); }
-  e.tokens += U.tokenTotal(v); e.cost += cost; e.req += v.req || 0;
+  if (!e) { e = { key, name: label, tokens: 0, cost: 0, req: 0, local: 0 }; map.set(key, e); }
+  const tk = U.tokenTotal(v);
+  e.tokens += tk; e.cost += cost; e.req += v.req || 0;
+  if (!priced) e.local += tk;
 }
 function ranked(map, total, limit) {
   return Array.from(map.values()).sort((a, b) => b.cost - a.cost).slice(0, limit)
     .map((e) => Object.assign(e, { share: total > 0 ? e.cost / total : 0 }));
+}
+
+// --- the recap's reading of the same pass --------------------------------------------
+// recap.js writes one record per finished week, and the page it is read on draws what the
+// sidebar's sheet never asked for: the week hour by hour, the agents with how many times each ran,
+// and what each kind of token cost. All of it is already in `files` when report() runs, so it is
+// collected inside the same loop, and only when asked for: the sheet's own message would otherwise
+// carry up to 168 hours that nothing draws.
+const KINDS = ['input', 'output', 'cache_creation', 'cache_read'];   // costParts' order
+
+// THE FIRST WHOLE HOUR OF A WINDOW, which is what an hour index counts from. Buckets start on the
+// hour (parseText) and report() drops the bucket the window opened inside, so every bucket it keeps
+// is at or after this moment and its index is a whole number. THE ONE COPY OF THIS RULE: recap.js
+// lays the stored hours from it and recappage.js reads them back from it, so an index written here
+// and one read there cannot be counted from two different hours
+function hourBase(from) { return Math.ceil(from / HOUR) * HOUR; }
+
+function newDetail() {
+  return { hours: new Map(), runs: new Map(), types: KINDS.map(() => ({ tokens: 0, cost: 0, priced: 0 })) };
+}
+
+function addDetail(d, h, model, v, cost) {
+  let e = d.hours.get(h);
+  if (!e) { e = { t: 0, c: 0 }; d.hours.set(h, e); }
+  e.t += U.tokenTotal(v); e.c += cost;
+  const parts = costParts(model, v), priced = priceOf(model) != null;
+  KINDS.forEach((k, i) => {
+    const ty = d.types[i];
+    ty.tokens += v[k]; ty.cost += parts[i];
+    if (priced) ty.priced += v[k];
+  });
+}
+
+// THE TOP `n` BY TOKENS AND THE TOP `n` BY COST, as one list ordered by tokens. The page sorts by
+// whichever of the two it is showing, and a list ranked by one of them and cut is a list the other
+// cannot be read from: that was the reported fault, rows drawn as tokens in an order set by cost
+function both(map, n) {
+  const all = Array.from(map.values()).filter((e) => e.tokens > 0);
+  const byTok = all.slice().sort((a, b) => b.tokens - a.tokens).slice(0, n);
+  const byCost = all.slice().sort((a, b) => b.cost - a.cost).slice(0, n);
+  return byTok.concat(byCost.filter((e) => byTok.indexOf(e) < 0)).sort((a, b) => b.tokens - a.tokens);
+}
+
+// Sparse hours as [index from hourBase, tokens, cost in whole cents], oldest first. Cents and not
+// dollars because a stored letter is read for a year and the page never shows a finer figure
+function detailOf(d, from, lists) {
+  const base = hourBase(from);
+  const hours = Array.from(d.hours.entries()).filter((e) => e[1].t > 0).sort((a, b) => a[0] - b[0])
+    .map(([h, e]) => [Math.round((h - base) / HOUR), e.t, Math.round(e.c * 100)]);
+  const agents = both(lists.kinds, 6).map((e) => Object.assign({}, e, { runs: d.runs.get(e.key) || 0 }));
+  const types = KINDS.map((k, i) => {
+    const ty = d.types[i];
+    return { kind: k, tokens: ty.tokens, cost: ty.cost, local: ty.tokens > 0 && ty.priced === 0 };
+  });
+  return { base, hours, projects: both(lists.projects, 6), models: both(lists.models, 6), agents, types };
 }
 
 // `until` BOUNDS THE AGGREGATION AT THE TOP, and it exists because the loop below had no ceiling.
@@ -475,7 +564,10 @@ function ranked(map, total, limit) {
 // would mean a second definition of the same window in the same function. The letter does not keep
 // `plan` for exactly that reason (see recap.js, and the design's "what is left out"), so nothing reads
 // an estimate about a finished week. A FUTURE CALLER THAT PASSES `until` MUST NOT READ `plan`.
-async function report(sevenDay, now, tier, until) {
+//
+// `detail` asks for the recap's extra reading of the same loop (detailOf above). It is bounded by
+// `from` and `until` exactly as the totals are, because it is read off the same hours.
+async function report(sevenDay, now, tier, until, detail) {
   await scan(now);
   now = now || Date.now();
   // `Number.isFinite`, not the global `isFinite`, which coerces: isFinite(null) is true and null
@@ -498,22 +590,30 @@ async function report(sevenDay, now, tier, until) {
   const projects = new Map(), models = new Map(), kinds = new Map(), sessions = new Map();
   const titles = new Map();
   for (const c of files.values()) if (c.title && !titles.has(c.session)) titles.set(c.session, c.title);
+  // the recap's extra reading, only when it asked (see detailOf)
+  const det = detail ? newDetail() : null;
   for (const c of files.values()) {
+    let used = false;
     for (const [h, byModel] of c.hours) {
       if (h < from || h >= top) continue;
+      used = true;
       const day = dayOf.get(U.localDayKey(h));
       for (const [model, v] of byModel) {
         const cost = costOf(model, v);
         const tk = U.tokenTotal(v);
+        const priced = priceOf(model) != null;
         total.input += v.input; total.output += v.output; total.cache_creation += v.cache_creation; total.cache_read += v.cache_read;
         total.req += v.req; total.cost += cost;
         if (day) { day.tokens += tk; day.cost += cost; if (c.kind === 'main') day.main += tk; else day.sub += tk; }
-        bump(projects, c.project, c.project, v, cost);
-        bump(models, modelLabel(model), modelLabel(model), v, cost);
-        bump(kinds, c.kind, c.kind === 'main' ? 'Main sessions' : c.kind, v, cost);
-        bump(sessions, c.session, '', v, cost);
+        bump(projects, c.project, c.project, v, cost, priced);
+        bump(models, modelLabel(model), modelLabel(model), v, cost, priced);
+        bump(kinds, c.kind, c.kind === 'main' ? 'Main sessions' : c.kind, v, cost, priced);
+        bump(sessions, c.session, '', v, cost, priced);
+        if (det) addDetail(det, h, model, v, cost);
       }
     }
+    // A RUN IS A TRANSCRIPT FILE: one per main session, one per subagent invocation (newFile)
+    if (det && used) det.runs.set(c.kind, (det.runs.get(c.kind) || 0) + 1);
   }
   const topSessions = ranked(sessions, total.cost, 5);
   for (const [id, e] of sessions) if (!e.name) e.name = titles.get(id) || id.slice(0, 8);
@@ -551,7 +651,8 @@ async function report(sevenDay, now, tier, until) {
     kinds: ranked(kinds, total.cost, 6),
     sessions: topSessions,
     plan: { pct, resetsAt, windowStart: wStart, windowCost, share, others, basis, rate, tier: tk, tierKnown: !!tk, perPoint: rate > 0 ? 1 / rate : null, rough: est.rough, readings: est.n, needed: MIN_RATIOS, minStep: MIN_DP, samples: samples.length },
-    scannedAt: lastScanAt
+    scannedAt: lastScanAt,
+    detail: det ? detailOf(det, from, { projects, models, kinds }) : undefined
   };
 }
 
@@ -566,6 +667,9 @@ module.exports = {
   // `priceOf` stays inside, because nothing outside this file has a use for the per-million rates
   // on their own and an export with no reader is a promise nobody asked for
   costOf,
+  // ...and what the drive ring weighs a reply at, which differs from costOf only for a model with
+  // no price (workOf, above): the ring asks whether work is happening, not what it cost
+  workOf,
   // HOW FAR BACK THE TRANSCRIPTS ARE READ, which recap.js refuses on: a window that ended longer
   // ago than this cannot have a letter written about it, because the hours it was made of have
   // already been pruned out of `files` by scan() and no report can bring them back. A real export
@@ -574,5 +678,12 @@ module.exports = {
   // writing its own division out because a test asserts the two agree
   KEEP_MS,
   // exposed for tests
-  _internal: { tierKey, REFERENCE_RATE, CEILING_RATE, MAX_SAMPLES, costOf, priceOf, modelLabel, estimateRate, othersFloor, costSince, files, getSamples: () => samples, setSamples: (s) => { samples = s; } }
+  // WHICH MODELS HAVE AN API PRICE, for the recap page, which says `local` where one has none and
+  // has to know whether an older letter's dollar figure was priced by the same rule (recap.js)
+  isClaude,
+  // WHERE A WINDOW'S HOUR INDEX STARTS (see hourBase), for the two files that write and read the
+  // recap's hours. Exported rather than copied: three copies of it were the case until 1.54.0's
+  // review, and a mutation of any one of them passed every suite
+  hourBase,
+  _internal: { tierKey, REFERENCE_RATE, CEILING_RATE, MAX_SAMPLES, costOf, costParts, priceOf, modelLabel, estimateRate, othersFloor, costSince, files, getSamples: () => samples, setSamples: (s) => { samples = s; } }
 };

@@ -615,6 +615,24 @@ module.exports = `
      measured colour (icons.js) rather than a second one. */
   .bubble.letter{padding:5px 6px;border-color:#c25a34;cursor:pointer;}
   .bubble.letter svg{width:14px;height:14px;}
+  /* ...AND SINCE 1.54.0 IT SAYS SO IN WORDS. While a recap is waiting the bubble is a speech
+     bubble: the glyph and a line beside it, standing off the crab's upper right (left 29) and 22
+     tall, y 31..53 in the panel, which is clear of the credits row at 54. Three widths, chosen by
+     measurement in webview.js (fitBubble, the fitCredits ladder): the long line, the short one
+     (fit1), and the glyph alone in the old right-pinned place (fit2). Measured in the mockup at
+     SF: 155 x 22 long at a 351 sidebar, 98 x 22 short at 250, 28 x 26 glyph at 170.
+     #1d1d1f IS A LITERAL ON PURPOSE. The bubble's own ground is white on every theme (--bubble is
+     #fff in the dark and the light block alike, and no panel theme moves it), so the text is the
+     light theme's ink on white, 16.83:1, rather than a token that a dark editor theme would turn
+     white on white. */
+  .bubble .say1,.bubble .say2{display:none;}
+  .bubble.letter.say{right:auto;left:29px;display:flex;align-items:center;gap:5px;padding:3px 8px 3px 6px;}
+  .bubble.letter.say .say1{display:block;}
+  .bubble.letter.say.fit1 .say1{display:none;}
+  .bubble.letter.say.fit1 .say2{display:block;}
+  .bubble.letter.say.fit2{left:auto;right:-13px;padding:5px 6px;}
+  .bubble.letter.say.fit2 .say2{display:none;}
+  .bubble.say span{font-size:11px;font-weight:600;line-height:14px;white-space:nowrap;color:#1d1d1f;}
   /* ONE POP, ON THE FIRST PAINT AFTER IT ARRIVES, AND THEN NOTHING. A pulse would be a loop in the
      header of a panel that is open all day, which is the one thing the product's own rule about
      motion refuses (a mark that never stops is a mark the reader stops seeing). transform only, so

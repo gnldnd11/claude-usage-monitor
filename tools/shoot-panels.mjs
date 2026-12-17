@@ -420,6 +420,15 @@ export const SHOTS = {
     file: 'measure-weekly-plain', tab: 'usage', weekly: true, measure: true, still: true,
     usage: { pct: 42, weekly: 61, recap: { n: 0, unread: 0 } }
   },
+  // ...AND THE HEADER ITSELF WITH A RECAP WAITING, which the two above cannot show: their sheet is
+  // open over it. Since 1.54.0 the bubble says so in words ("Check your weekly recap!", then
+  // "Weekly recap", then the glyph alone as the sidebar narrows; webview.js, fitBubble), and which
+  // of the three a width gets is a measurement, so this is the picture of it. Probe it at 351, 250
+  // and 170 with rect:#bubble,rect:.hactions
+  'bubble-letter': {
+    file: 'measure-bubble-letter', tab: 'usage', measure: true, still: true,
+    usage: { pct: 42, weekly: 61, recap: { n: 1, unread: 1 } }
+  },
   // --- THE DASHBOARD, WITH THIS MACHINE'S OWN READINGS --------------------------------------
   // THE ONE SHOT THAT IS NOT THE SAME PICTURE TWICE, and the only one allowed to write
   // media/usage-panel.png. Every figure in it was read off this disk by tools/live-readings.cjs
@@ -649,37 +658,53 @@ export const SHOTS = {
     file: 'measure-mine-rest', tab: 'games', door: 'mine', measure: true,
     quiet: true, mine: { tok: 13000000, step: 1, depth: 1301 }
   },
-  // --- THE WEEKLY LETTER, WHICH IS NOT THE SIDEBAR -------------------------------------------
+  // --- THE WEEKLY RECAP, WHICH IS NOT THE SIDEBAR --------------------------------------------
   // A different document (letter.js, an editor tab) and the only shots in this file that do not go
-  // through renderPage. Both are MEASURING shots and both have to be, for two reasons that agree:
-  // the letter behind them is invented, which is rule 2 of this file; and a real one's project rows
-  // are the reader's own FOLDER NAMES, so a picture of this screen taken from a record would
+  // through renderPage. All of them are MEASURING shots and have to be, for two reasons that agree:
+  // the letters behind them are invented, which is rule 2 of this file; and a real one's project
+  // rows are the reader's own FOLDER NAMES, so a picture of this screen taken from a record would
   // publish somebody's directory tree. Nothing about this screen may reach media/.
   //
   // WIDTH IS THE SHOT'S OWN, which nothing else here needs: every other picture is a 351px sidebar
-  // and this is a 720px sheet centred in an editor group. 880 leaves 80 either side, which is what
-  // the sheet is measured against. --width still overrides it.
-  // `still` because every bar on the page is a block with a height, and a transition caught
+  // and this is an 840px sheet centred in an editor group. 900 is the width the design was drawn at
+  // (30 either side of the sheet). --width still overrides it, and 600 is the other width it is
+  // measured at, just over the one breakpoint (560px).
+  // `still` because every bar on the page is a block with a width, and a transition caught
   // mid-flight under the virtual clock is the defect that shipped a listing picture of an empty
   // bar once already (see `usage-live`).
   recap: {
     file: 'measure-recap', letter: true, measure: true, still: true,
-    width: 880, bg: { light: '#ffffff', dark: '#1f1f1f' }
+    width: 900, bg: { light: '#ffffff', dark: '#1f1f1f' }
   },
   // ...and the first seven days of every install, which is a screen and not an absence: no letter
   // is written until a week has ended (recap.js refuses a made-up one), so the command opens the
   // tab and the page says so. It is the one state of this screen a letter cannot produce.
   'recap-empty': {
     file: 'measure-recap-empty', letter: 'empty', measure: true, still: true,
-    width: 880, bg: { light: '#ffffff', dark: '#1f1f1f' }
+    width: 900, bg: { light: '#ffffff', dark: '#1f1f1f' }
   },
-  // ...and the week this PC was only on for an hour of, which is the design's THIN state: under
-  // four readings the curve is not drawn at all, the day bars take its height, and the head gains
-  // a line saying how many readings there were (recap.js, MIN_HERO_PTS and thinNote). It is a
-  // layout only a short curve produces, and the fixture above cannot be short and long at once
+  // ...and the week this PC was barely on, which is the design's THIN state: a handful of active
+  // hours drawn at full strength rather than split into quartiles, and hours the transcripts no
+  // longer held left out of the grid with one sentence saying so (recappage.js, FEW_HOURS and
+  // hoursNote). It is a layout only a short week produces, and the fixture above cannot be short
+  // and long at once
   'recap-thin': {
     file: 'measure-recap-thin', letter: 'thin', measure: true, still: true,
-    width: 880, bg: { light: '#ffffff', dark: '#1f1f1f' }
+    width: 900, bg: { light: '#ffffff', dark: '#1f1f1f' }
+  },
+  // ...and a letter 1.53 wrote, which every reader who updates has on their machine and which is
+  // never rewritten. It has no hours, so it is drawn with the day columns it stored and with no
+  // dollar switch (recappage.js, dayCols)
+  'recap-v1': {
+    file: 'measure-recap-v1', letter: 'v1', measure: true, still: true,
+    width: 900, bg: { light: '#ffffff', dark: '#1f1f1f' }
+  },
+  // ...and the same week in dollars, as a reader who last left the switch on $ opens it: the tab
+  // remembers the unit (letterview.js, vscode.setState), so `state` is what the page is reopened
+  // with. The lists re-rank by cost and the local model drops to the bottom with no bar
+  'recap-usd': {
+    file: 'measure-recap-usd', letter: true, measure: true, still: true, state: { unit: 'usd' },
+    width: 900, bg: { light: '#ffffff', dark: '#1f1f1f' }
   }
 };
 
@@ -1420,10 +1445,10 @@ ${PROBE_JS}
 // script can lie to. So a letter is measured at whatever --width the window really is, and the
 // folded layout cannot be shot below about 500px at all. Said rather than worked around: a faked
 // innerWidth would move nothing here and would read as though it had.
-function renderLetterPage({ message, theme, width, bg, probe, still }) {
+function renderLetterPage({ message, theme, width, bg, probe, still, state }) {
   const letter = require(path.join(ROOT, 'letter.js'));
   let page = letter.renderLetter({
-    csp: '*', scriptUri: 'letterview.js', title: 'Weekly letter',
+    csp: '*', scriptUri: 'letterview.js', title: 'Weekly Recap',
     // the same resolution the host makes, from the same flag the sidebar's shots use: --panel-theme
     theme: PANEL_THEME, themeOwned: null
   });
@@ -1434,10 +1459,12 @@ function renderLetterPage({ message, theme, width, bg, probe, still }) {
 <base href="${pathToFileURL(ROOT + path.sep).href}">
 <style>
   /* the editor's background, which this page does not own: body is transparent in styles.js and
-     what is beside the 720px sheet belongs to the editor theme */
+     what is beside the 840px sheet belongs to the editor theme */
   html,body{background:${bg};margin:0;}
   html{-webkit-font-smoothing:antialiased;}
-  #shot-vp{position:relative;}
+  /* flow-root, so the sheet's own margins are inside the box whose height is the picture's: they
+     collapsed through it and the last 24px of the sheet, its bottom edge, were cut off */
+  #shot-vp{position:relative;display:flow-root;}
 </style>
 <script>
 (function () {
@@ -1447,7 +1474,8 @@ function renderLetterPage({ message, theme, width, bg, probe, still }) {
   });
   window.acquireVsCodeApi = function () {
     return {
-      getState: function () { return {}; },
+      // what the tab remembered (letterview.js keeps the reader's unit here), or nothing
+      getState: function () { return ${JSON.stringify(state || {})}; },
       setState: function (s) { return s; },
       postMessage: function (m) { (window.__posted = window.__posted || []).push(m); }
     };
@@ -1480,17 +1508,20 @@ ${PROBE_JS}
   return page;
 }
 
-// ONE FIXED LETTER, BUILT THROUGH THE REAL READER. The four letters below are invented (which is
+// ONE FIXED RECORD, DRAWN THROUGH THE REAL READER. The four letters below are invented (which is
 // why the shots that use them are measuring shots and may never write into media/), but the page
 // is not assembled here: they are handed to recap.init as the record, and recap.page() produces
-// the title, the date range, the row of older dates and EVERY SENTENCE. So this shot measures the
-// shipped prose composer and not a copy of its output, which is the same discipline every game
-// shot in this file keeps about its engine.
+// the title, the date range, the row of older dates and, through recappage.js, EVERY FIGURE AND
+// SENTENCE. So these shots measure the shipped composer and not a copy of its output, which is the
+// same discipline every game shot in this file keeps about its engine.
 //
-// WHY FOUR. The head sentence is a comparison with the week before, so one letter cannot produce
-// it; the date row is the OTHER letters, so it cannot be seen with fewer than two. Four is the
-// design's own example (NOV 28 - DEC 5, with Nov 21, Nov 14 and Nov 7 behind it) and the one that
-// shows the row wrapping or not.
+// WHY FOUR. The summary compares with the week before, so one letter cannot produce it; the date
+// row is the OTHER letters, so it cannot be seen with fewer than two. Four shows the row as a
+// reader with a month of weeks has it.
+//
+// THE NEWEST IS V2 AND THE OLDER THREE ARE V1, which is the record of every reader who updates to
+// 1.54.0: the weeks 1.53 wrote stay as they were written and the next one is written in the new
+// shape. `recap-v1` draws the newest as a V1 letter instead, which is the fallback page.
 //
 // THE NAMES ARE MADE UP ON PURPOSE. A real letter's project rows are the reader's own folder names,
 // which is the second reason these shots are fenced off from the listing: a picture of this screen
@@ -1502,75 +1533,155 @@ ${PROBE_JS}
 // ships as source whether or not a picture of it does. One of these was `room-planner`, which is a
 // real sibling of this checkout, sitting directly under a comment declaring that none of them are.
 const LETTER_WEEKS = [
-  // [from, end %, tokens, requests, cost] -- oldest first, one week apart
+  // oldest first, one week apart; `end` is where the account's percentage finished
   { from: Date.UTC(2026, 10, 7, 9, 0), end: 58 },
   { from: Date.UTC(2026, 10, 14, 9, 0), end: 71 },
   { from: Date.UTC(2026, 10, 21, 9, 0), end: 75 },
   { from: Date.UTC(2026, 10, 28, 9, 0), end: 64 }
 ];
-// The newest week in full. Its day rows sum to the token total above them, because they are two
-// readings of one aggregation in a real letter and a picture in which they disagree is a picture of
-// a bug nobody has
+// The newest week as V1 wrote it (`recap-v1`). Its day rows sum to the token total above them,
+// because they are two readings of one aggregation in a real letter and a picture in which they
+// disagree is a picture of a bug nobody has
 const LETTER_DAYS = [
   ['2026-11-28', 420000, 300000], ['2026-11-29', 180000, 180000],
   ['2026-11-30', 1250000, 820000], ['2026-12-01', 980000, 610000],
   ['2026-12-02', 1540000, 960000], ['2026-12-03', 1120000, 780000],
   ['2026-12-04', 1310000, 870000], ['2026-12-05', 300000, 240000]
 ];
-function letterFixture(kind) {
-  const empty = kind === 'empty';
-  const thin = kind === 'thin';
-  const recap = require(path.join(ROOT, 'recap.js'));
+// How a working day is shaped, by hour of the day counted from the window's opening hour
+// (09:00 UTC). Shares of a busy hour, zero for the hours nobody works
+const DAY_SHAPE = [
+  0.7, 0.9, 0.4, 0.2, 0.6, 0.8, 0.5, 0.3, 0.1, 0, 0, 0,
+  0, 0, 0, 0, 0, 0.5, 0.9, 1, 0.8, 0.4, 0.7, 0.9
+];
+// one multiplier per day of the week, the second day a quiet one
+const DAY_LOAD = [0.9, 0.15, 1.1, 0.9, 1.3, 1.0, 1.2, 0.6];
+// Shares of the week's tokens and of its cost, which differ on purpose: the lists are sorted by
+// the value shown, and the order changing with the switch is the fix this version is about
+const LETTER_PROJECTS = [
+  ['usage-crab', 0.34, 0.30], ['ledger-api', 0.19, 0.22], ['atlas-viewer', 0.14, 0.12],
+  ['pixel-town', 0.11, 0.13], ['bench-runner', 0.08, 0.07], ['notes', 0.06, 0.07],
+  ['kiosk-ui', 0.05, 0.06], ['tide-tables', 0.03, 0.03]
+];
+// a model with no API price runs on this PC too: it is a token figure and, in dollars, `local`
+const LETTER_MODELS = [
+  ['claude-opus-5-5', 0.52, 0.71], ['claude-sonnet-4-6', 0.30, 0.24],
+  ['claude-haiku-4-5', 0.10, 0.05], ['qwen3:32b', 0.08, 0, true]
+];
+// [key, token share, cost share, runs]. `main` is the reader's own sessions
+const LETTER_AGENTS = [
+  ['main', 0.58, 0.62, 23], ['general-purpose', 0.17, 0.15, 41], ['Explore', 0.11, 0.08, 64],
+  ['Plan', 0.06, 0.07, 9], ['doc-writer', 0.05, 0.05, 12], ['lint-fixer', 0.03, 0.03, 18]
+];
+const KIND_COST = [['input', 0.12], ['output', 0.38], ['cache_creation', 0.31], ['cache_read', 0.19]];
+
+// recap.js's money(): dollars to four places, which is what a letter stores
+function money4(v) { return Math.round(v * 10000) / 10000; }
+// Shares of a whole, rounded, with the last one taking what rounding left over so the parts add up
+function split(total, shares, round) {
+  let left = total;
+  return shares.map((f, i) => {
+    const v = i === shares.length - 1 ? round(left) : round(total * f);
+    left -= v;
+    return v;
+  });
+}
+
+// The newest week hour by hour, as recap.js's build() stores it: tokens and whole cents per hour
+// from the window's first whole hour. Deterministic, so every run draws the same grid
+function v2Hours(thin) {
+  const t = new Array(168).fill(0), c = new Array(168).fill(0);
+  for (let i = 0; i < 168; i++) {
+    const shape = DAY_SHAPE[i % 24] * DAY_LOAD[Math.floor(i / 24) % DAY_LOAD.length];
+    // the thin week is five hours on its last day and nothing else
+    const on = thin ? (i >= 150 && i < 155) : shape > 0;
+    if (!on) continue;
+    const jitter = 0.75 + ((i * 37) % 11) / 20;
+    t[i] = Math.round((thin ? 60000 : 95000 * shape) * jitter);
+    // dollars per million tokens move from hour to hour (cache reads are cheap, output is not),
+    // so the dollar grid is not the token grid at another scale
+    c[i] = Math.max(1, Math.round(t[i] * (0.4 + ((i * 13) % 7) / 10) / 1e4));
+  }
+  return { t, c };
+}
+
+function v2Letter(w, to, thin) {
+  const HOUR = 3600 * 1000;
+  const hours = v2Hours(thin);
+  const T = hours.t.reduce((s, v) => s + v, 0);
+  const cost = money4(hours.c.reduce((s, v) => s + v, 0) / 100);
+  const [input, output, cache_creation, cache_read] = split(T, [0.06, 0.045, 0.16, 0.735], Math.round);
+  const kcv = split(cost, KIND_COST.map((k) => k[1]), money4);
+  const list = (rows) => {
+    const tk = split(T, rows.map((r) => r[1]), Math.round);
+    const ck = split(cost, rows.map((r) => r[2]), money4);
+    return rows.map((r, i) => Object.assign({ n: r[0], t: tk[i], c: r[3] ? 0 : ck[i] }, r[3] ? { l: 1 } : {}));
+  };
+  const at = (rows) => {
+    const tk = split(T, rows.map((r) => r[1]), Math.round);
+    const ck = split(cost, rows.map((r) => r[2]), money4);
+    return rows.map((r, i) => ({ k: r[0], t: tk[i], c: ck[i], r: r[3] }));
+  };
+  const firstAt = w.from + 2 * HOUR;
+  // THE THIN WEEK WAS WRITTEN FOUR DAYS LATE, which is the one way a recap loses hours: the editor
+  // was not opened until then, and weekly.js reads eight days back, so the window's first three
+  // days were past its reach. `since` is worked out the way build() works it
+  const takenAt = thin ? to + 4 * 24 * HOUR : to + 60000;
+  const since = Math.max(w.from, Math.ceil((takenAt - 8 * 24 * HOUR) / HOUR) * HOUR);
+  return {
+    v: 2, id: to, from: w.from, to, takenAt, read: true,
+    end: { p: w.end, at: to - HOUR },
+    tokens: { input, output, cache_creation, cache_read },
+    req: thin ? 38 : 1605,
+    cost,
+    hours,
+    projects: thin ? [{ n: 'notes', t: T, c: cost }] : list(LETTER_PROJECTS),
+    models: thin ? [{ n: 'claude-sonnet-4-6', t: T, c: cost }] : list(LETTER_MODELS),
+    agents: thin ? [{ k: 'main', t: T, c: cost, r: 2 }] : at(LETTER_AGENTS),
+    kc: { input: kcv[0], output: kcv[1], cache_creation: kcv[2], cache_read: kcv[3] },
+    // hours before `since` are not drawn, and the page says why (recappage.js, hoursNote)
+    cover: { pts: w.end - 1, firstAt, since },
+    tier: 'max_20x'
+  };
+}
+
+// A week as 1.53 wrote it: a curve of one pair per whole point and a row per day. The newest of
+// these (`recap-v1`) carries the full day rows; the older ones are what the summary compares with
+function v1Letter(w, to, newest) {
   const DAY_MS = 24 * 3600 * 1000;
   const HOUR = 3600 * 1000;
+  const curve = [];
+  for (let p = 2; p <= w.end; p++) {
+    curve.push([p, w.from + 2 * HOUR + Math.round((p - 2) / (w.end - 2) * 6.6 * DAY_MS)]);
+  }
+  const days = newest ? LETTER_DAYS.map(([d, t, m]) => ({ d, t, m }))
+    : [{ d: '2026-11-21', t: 6150000, m: 4100000 }];
+  return {
+    v: 1, id: to, from: w.from, to, takenAt: to + 60000, read: true,
+    curve, end: { p: curve[curve.length - 1][0], at: curve[curve.length - 1][1] },
+    tokens: newest ? { input: 420000, output: 310000, cache_creation: 1120000, cache_read: 5250000 }
+      : { input: 380000, output: 270000, cache_creation: 990000, cache_read: 4510000 },
+    req: newest ? 1605 : 1480,
+    cost: newest ? 4.0218 : 3.6204,
+    days,
+    projects: newest ? LETTER_PROJECTS.slice(0, 6).map(([n, f, g]) => ({ n, t: Math.round(7100000 * f), c: money4(4.0218 * g) }))
+      : [{ n: 'usage-crab', t: 6150000, c: 3.6204 }],
+    models: newest ? LETTER_MODELS.slice(0, 3).map(([n, f, g]) => ({ n, t: Math.round(7100000 * f), c: money4(4.0218 * g) }))
+      : [{ n: 'claude-opus-5-5', t: 6150000, c: 3.6204 }],
+    cover: { pts: curve.length, firstAt: curve[0][1], lastAt: curve[curve.length - 1][1], days: days.length },
+    tier: 'max_20x'
+  };
+}
+
+function letterFixture(kind) {
+  const empty = kind === 'empty';
+  const recap = require(path.join(ROOT, 'recap.js'));
+  const DAY_MS = 24 * 3600 * 1000;
   const letters = LETTER_WEEKS.map((w, i) => {
     const to = w.from + 7 * DAY_MS;
     const newest = i === LETTER_WEEKS.length - 1;
-    // one pair per whole point, which is what forecast.js hands over (recap.js, snapshot)
-    //
-    // AND ONE OVERNIGHT GAP IN THE WEEK THAT IS DRAWN, because the dashed segment is a state of
-    // this screen that an evenly spaced curve cannot show. Everything past the halfway point is
-    // pushed eight hours later, which leaves one gap of about ten hours and every other gap at
-    // about two and a half: the same shape as the longest real gap measured on the author's own
-    // machine (9.76 h, recap.js MAX_GAP_MS). The span is 6.0 days rather than 6.6 so the shifted
-    // tail still lands inside the window
-    const curve = [];
-    const span = newest ? 6.0 * DAY_MS : 6.6 * DAY_MS;
-    for (let p = 2; p <= w.end; p++) {
-      const f = (p - 2) / (w.end - 2);
-      curve.push([p, w.from + 2 * HOUR + Math.round(f * span) + (newest && f > 0.5 ? 8 * HOUR : 0)]);
-    }
-    // ...and the window this PC was on for an hour of: three readings, which is under the floor a
-    // curve is drawn at, so the page says so in a sentence instead (recap.js, thinNote)
-    if (newest && thin) curve.splice(3, curve.length - 3);
-    const days = newest ? LETTER_DAYS.map(([d, t, m]) => ({ d, t, m }))
-      : [{ d: '2026-11-21', t: 1000, m: 1000 }];
-    return {
-      v: 1, id: to, from: w.from, to, takenAt: to + 60000, read: true,
-      // the right end read off the curve's own tail rather than off the week's figure, so that the
-      // cut-down curve above cannot end at a percentage its last point never reached
-      curve, end: { p: curve[curve.length - 1][0], at: curve[curve.length - 1][1] },
-      tokens: newest ? { input: 420000, output: 310000, cache_creation: 1120000, cache_read: 5250000 }
-        : { input: 1000, output: 0, cache_creation: 0, cache_read: 0 },
-      req: newest ? 1605 : 12,
-      cost: newest ? 4.0218 : 0.004,
-      days,
-      projects: newest ? [
-        { n: 'usage-crab', t: 2610000, c: 1.5208 },
-        { n: 'ledger-api', t: 1480000, c: 0.8602 },
-        { n: 'atlas-viewer', t: 1060000, c: 0.6141 },
-        { n: 'pixel-town', t: 790000, c: 0.4433 },
-        { n: 'bench-runner', t: 620000, c: 0.3507 },
-        { n: 'notes', t: 310000, c: 0.1802 }
-      ] : [],
-      models: newest ? [
-        { n: 'claude-opus-5-5', t: 3900000, c: 2.7104 },
-        { n: 'claude-sonnet-4-6', t: 2350000, c: 0.9811 },
-        { n: 'claude-haiku-4-5', t: 850000, c: 0.2103 }
-      ] : [],
-      cover: { pts: curve.length, firstAt: curve[0][1], lastAt: curve[curve.length - 1][1], days: days.length },
-      tier: 'max_20x'
-    };
+    if (newest && kind !== 'v1') return v2Letter(w, to, kind === 'thin');
+    return v1Letter(w, to, newest);
   });
   const record = empty ? [] : letters;
   recap.init({
@@ -1584,16 +1695,19 @@ function letterFixture(kind) {
     return { message: { type: 'empty', text: e.text }, note: 'no letter in the record: ' + e.text };
   }
   const p = recap.page();
+  const v = p.view;
+  const when = v.units ? v.units.tok.when : null;
   return {
+    // the message extension.js's sendLetter posts, field for field
     message: {
-      type: 'letter', letter: p.letter, head: p.head, note: p.note, range: p.range, nav: p.nav,
-      dayLabels: p.dayLabels, tok: p.tok, hero: p.hero, thin: p.thin
+      type: 'letter', id: p.letter.id, range: p.range, nav: p.nav,
+      sum: v.sum, units: v.units, blank: v.blank, note: v.note
     },
-    note: p.title + ' / ' + p.range + ' / ' + JSON.stringify(p.head)
-      + ' / ' + p.nav.length + ' older (invented letters)'
-      + (p.hero ? ' / curve ' + p.hero.runs.length + ' run(s), '
-        + p.hero.runs.filter((r) => r.gap).length + ' dashed, ends at ' + p.hero.last.label
-        : ' / no curve: ' + JSON.stringify(p.thin))
+    note: p.title + ' / ' + p.range + ' / ' + p.nav.length + ' older (invented letters) / v' + p.letter.v
+      + ' / ' + v.sum.map((c) => c.v + (c.d ? ' (' + c.d + ')' : '')).join(', ')
+      + (when ? ' / ' + when.kind + (when.rows ? ' ' + when.rows.length + ' rows' : ' ' + when.cols.length + ' cols') : '')
+      + ' / units ' + (v.units ? Object.keys(v.units).join('+') : 'none')
+      + (v.note ? ' / note: ' + JSON.stringify(v.note) : '')
   };
 }
 
@@ -1866,7 +1980,7 @@ async function main() {
         const page = renderLetterPage({
           message: fx.message, theme, width: lw,
           bg: f.bg || (shot.bg || HOUSE.bg)[theme],
-          probe: probeSel, still: !!f.still || !!shot.still
+          probe: probeSel, still: !!f.still || !!shot.still, state: shot.state
         });
         const pagePath = path.join(work, shot.file + '-' + theme + '.html');
         fs.writeFileSync(pagePath, page);

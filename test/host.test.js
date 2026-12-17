@@ -1867,6 +1867,22 @@ test('drive: one response written as several lines is one response', () => {
   near(ring[cells(ring)[0]], 3, 1e-9, 'the response');
 });
 
+// A LOCAL MODEL ANSWERING IS WORK. Since 1.54.0 a model with no API price costs nothing (weekly.js,
+// CLAUDE_RE), and the ring is fed by weekly.workOf, which weighs such a reply at the default rate,
+// rather than by costOf, which would weigh it at nothing: drive.add refuses a weight of zero, so a
+// machine running only a local model would read as idle while it worked. This goes through the
+// real parse path (readTokens) to the ring and on to the push, which is the line in extension.js
+// the CHANGELOG's "it does not change the mascot" rests on
+test('drive: a local model\'s reply moves the ring, weighed as work although it costs nothing', () => {
+  const T = Date.now() - 5000;
+  onlyTranscript('local.jsonl', [usageLine('m-q', T, 'qwen3.8:27b', { input_tokens: 1000000 })]);
+  const ring = ringOf();
+  assert.equal(cells(ring).length, 1, 'the reply opened a cell');
+  near(ring[cells(ring)[0]], 5, 1e-9, 'a million input tokens at the default rate');
+  onMessage({ type: 'ready' });
+  assert.ok(lastPush().drive > 0, 'and the push reads the machine as working: ' + lastPush().drive);
+});
+
 test('drive: ...and it is still one response when the snapshots land in different reads', () => {
   const T = Date.now() - 5000;
   // THE CORE REGRESSION POINT. Only appended bytes are parsed (CLAUDE.md), so the second snapshot

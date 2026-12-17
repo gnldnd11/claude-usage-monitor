@@ -34,6 +34,41 @@ test('weights follow the model price, cache reads count for little', () => {
   assert.equal(W.modelLabel('claude-sonnet-4-20250514'), 'Sonnet 4');
 });
 
+// A LOCAL MODEL HAS NO API PRICE. Until 1.54.0 any name the price table did not know fell to the
+// Opus-class default, so a week of qwen runs through a gateway was priced as Opus in the
+// API-equivalent total and the share estimate (the drive ring keeps that weight, below). The default is for an unknown CLAUDE
+// model, which is the case it was written for
+test('a model that is not Claude costs nothing, and an unknown Claude model still has a price', () => {
+  const v = { input: 1e6, output: 0, cache_creation: 0, cache_read: 0 };
+  assert.equal(W.costOf('qwen3.8:27b', v), 0, 'a local model');
+  assert.equal(W.costOf('unknown', v), 0, 'a line with no model named');
+  assert.equal(W.priceOf('llama-4-70b'), null);
+  assert.deepEqual(W.priceOf('claude-zeta-9'), [5, 25, 0.5], 'a Claude model the table has not met');
+  assert.equal(W.costOf('claude-zeta-9', v), 5);
+  assert.equal(weekly.isClaude('Opus 5.5'), true, 'a display label is still a Claude name');
+  assert.equal(weekly.isClaude('qwen3.8-27b-64k'), false);
+  // the split by kind adds back up to the whole, in costParts' order
+  const mix = { input: 1e6, output: 2e6, cache_creation: 3e6, cache_read: 4e6 };
+  const parts = W.costParts('claude-opus-5-5', mix);
+  assert.deepEqual(parts, [4, 40, 15, 0.8]);
+  assert.ok(Math.abs(parts.reduce((a, b) => a + b, 0) - W.costOf('claude-opus-5-5', mix)) < 1e-9);
+  assert.deepEqual(W.costParts('qwen3.8:27b', mix), [0, 0, 0, 0]);
+});
+
+// ...BUT A LOCAL MODEL ANSWERING IS STILL WORK, and the drive ring reads "is Claude Code busy", not
+// "what did it cost". Weighed by costOf, a machine that only runs a local model would draw the
+// mascot at rest while it works. workOf weighs an unpriced reply at the default rate, as every
+// model was weighed before 1.54.0, and a priced one at exactly its cost
+test('the drive ring weighs a local model as work even though it costs nothing', () => {
+  const v = { input: 1e6, output: 1e6, cache_creation: 0, cache_read: 1e6 };
+  assert.equal(W.costOf('qwen3.8:27b', v), 0);
+  assert.equal(weekly.workOf('qwen3.8:27b', v), 5 + 25 + 0.5, 'a local reply weighed nothing in the ring');
+  assert.equal(weekly.workOf('unknown', v), 5 + 25 + 0.5);
+  for (const m of ['claude-opus-5-5', 'claude-sonnet-4-6', 'claude-haiku-4-5', 'claude-zeta-9']) {
+    assert.equal(weekly.workOf(m, v), W.costOf(m, v), m + ' is weighed differently from its price');
+  }
+});
+
 test('share is unknown until the account % has moved enough', () => {
   const r = Math.floor(Date.now() / 1000) + 86400;
   assert.equal(W.estimateRate([]).rate, null);
@@ -201,6 +236,147 @@ test('report: duplicate content-block lines count once, subagents are labelled b
   // no measured rate yet: the reference for the plan applies, capped at the account total
   assert.equal(r.plan.basis, 'reference');
   assert.ok(Math.abs(r.plan.share - r.plan.windowCost * W.REFERENCE_RATE.max_20x) < 1e-12);
+});
+
+// THE RECAP'S READING OF THE SAME PASS (weekly.js, detailOf). Asked for, it carries the week hour
+// by hour, the agents with their run counts and the cost of each kind of token; not asked for, the
+// sidebar's message carries none of it
+test('report: the recap\'s detail is the same hours, by the hour, and only when asked', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cuc-detail-'));
+  const proj = path.join(root, '-work-detail');
+  const sess = path.join(proj, 'sessA');
+  fs.mkdirSync(path.join(sess, 'subagents'), { recursive: true });
+  const R = Math.floor(Date.now() / HOUR) * HOUR + 3 * DAY;      // a reset on the hour, ahead
+  const from = R - 7 * DAY;
+  fs.writeFileSync(path.join(proj, 'sessA.jsonl'), [
+    line('d1', 'r1', from + 5 * 60e3, 'claude-opus-5-5', [1000, 100, 0, 0]),    // hour 0
+    line('d2', 'r2', from + 2 * HOUR + 60e3, 'qwen3.8:27b', [500, 50, 0, 0]),  // hour 2, local
+    ''
+  ].join('\n'));
+  for (const id of ['a1', 'a2']) {
+    fs.writeFileSync(path.join(sess, 'subagents', 'agent-' + id + '.jsonl'),
+      line('s' + id, 'rs' + id, from + 2 * HOUR + 120e3, 'claude-sonnet-5-5', [200, 0, 0, 0]) + '\n');
+    fs.writeFileSync(path.join(sess, 'subagents', 'agent-' + id + '.meta.json'), JSON.stringify({ agentType: 'designer' }));
+  }
+  weekly.setProjectsDir(root);
+  try {
+    const sd = { used_percentage: 10, resets_at: R / 1000 };
+    const plain = await weekly.report(sd, from + 3 * HOUR);
+    assert.equal(plain.detail, undefined, 'the sidebar is not sent the recap\'s hours');
+    const d = (await weekly.report(sd, from + 3 * HOUR, '', R, true)).detail;
+    assert.equal(d.base, from, 'a reset on the hour: the window\'s first hour is its opening');
+    assert.equal(d.hours.length, 2, 'two hours with tokens, and nothing for the empty one between');
+    assert.deepEqual(d.hours[0], [0, 1100, Math.round(W.costOf('claude-opus-5-5', { input: 1000, output: 100, cache_creation: 0, cache_read: 0 }) * 100)]);
+    assert.equal(d.hours[1][0], 2);
+    assert.equal(d.hours[1][1], 550 + 400, 'the local hour still counts its tokens');
+    // the agents, with what each RAN: one main session, two designer runs
+    const main = d.agents.find((a) => a.key === 'main');
+    const des = d.agents.find((a) => a.key === 'designer');
+    assert.equal(main.runs, 1);
+    assert.equal(des.runs, 2);
+    assert.equal(main.local, 550, 'the main session\'s local tokens are counted as such');
+    // a local model is a row of its own with every token local and no cost
+    const q = d.models.find((m) => m.name === 'qwen3.8:27b');
+    assert.equal(q.cost, 0);
+    assert.equal(q.local, q.tokens);
+    // and the four kinds carry a price, the local tokens in none of them
+    const inp = d.types.find((t) => t.kind === 'input');
+    assert.equal(inp.tokens, 1000 + 500 + 400);
+    assert.equal(inp.local, false, 'input was priced in part, so it is not a local row');
+    assert.ok(inp.cost > 0);
+    assert.equal(d.types.find((t) => t.kind === 'cache_read').local, false, 'no tokens at all is not local');
+  } finally {
+    weekly.setProjectsDir(TMP);
+  }
+});
+
+// A usage line from a folder of its own: a project is named by the first cwd its file carries
+function lineIn(cwd, id, t, model, v) {
+  return JSON.stringify(Object.assign(JSON.parse(line(id, id + '-req', t, model, v)), { cwd }));
+}
+
+// A RESET TWENTY MINUTES INTO ITS HOUR, which every other fixture of the recap's detail avoids by
+// resetting on the hour. There the window's opening and its first whole hour are one moment, and
+// counting the hours from the hour the window opened inside (floor, not ceil) passed every suite.
+// Here they are forty minutes apart, so an index counted from the wrong hour is off by one
+test('report: a reset at :20 counts the recap\'s hours from the first whole hour after it', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cuc-base-'));
+  const proj = path.join(root, '-work-base');
+  fs.mkdirSync(proj, { recursive: true });
+  const R = Math.floor(Date.now() / HOUR) * HOUR + 3 * DAY + 20 * 60e3;   // ahead, at :20
+  const from = R - 7 * DAY;
+  fs.writeFileSync(path.join(proj, 'b1.jsonl'), [
+    lineIn('/work/base', 'b0', from + 10 * 60e3, 'claude-opus-5-5', [700, 0, 0, 0]),   // the hour it opened in
+    lineIn('/work/base', 'b1', from + 50 * 60e3, 'claude-opus-5-5', [100, 0, 0, 0]),   // first whole hour
+    lineIn('/work/base', 'b2', from + 3 * HOUR, 'claude-opus-5-5', [300, 0, 0, 0]),    // two hours on
+    ''
+  ].join('\n'));
+  weekly.setProjectsDir(root);
+  try {
+    const d = (await weekly.report({ used_percentage: 5, resets_at: R / 1000 }, from + 4 * HOUR, '', R, true)).detail;
+    assert.equal(d.base, from + 40 * 60e3, 'the first whole hour, not the hour the window opened in');
+    assert.equal(weekly.hourBase(from), d.base, 'and it is the one rule recap.js and recappage.js read');
+    assert.deepEqual(d.hours.map((h) => [h[0], h[1]]), [[0, 100], [2, 300]],
+      'the hour the window opened inside is not the week\'s, and the rest count from the next');
+  } finally {
+    weekly.setProjectsDir(TMP);
+  }
+});
+
+// THE TOP SIX BY TOKENS AND THE TOP SIX BY COST, BOTH. This is the list-order fix 1.54.0 shipped:
+// the page sorts by whichever unit it shows, and a list cut by one ranking cannot be re-sorted by
+// the other. Eight projects whose two orders differ: six that ran many cheap tokens and one that
+// ran few dear ones, which is first by cost and seventh by tokens
+test('report: the recap\'s lists keep the top six by tokens and the top six by cost', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cuc-both-'));
+  const proj = path.join(root, '-work-both');
+  fs.mkdirSync(proj, { recursive: true });
+  const R = Math.floor(Date.now() / HOUR) * HOUR + 3 * DAY;
+  const from = R - 7 * DAY, t = from + HOUR;
+  const cheap = [60000, 50000, 40000, 30000, 25000, 20000];      // Haiku input: $1 a million
+  cheap.forEach((n, i) => fs.writeFileSync(path.join(proj, 'p' + (i + 1) + '.jsonl'),
+    lineIn('/work/p' + (i + 1), 'c' + i, t, 'claude-haiku-4-5', [n, 0, 0, 0]) + '\n'));
+  fs.writeFileSync(path.join(proj, 'p7.jsonl'),                    // Opus output: $0.10 for 5,000
+    lineIn('/work/p7', 'dear', t, 'claude-opus-5-5', [0, 5000, 0, 0]) + '\n');
+  fs.writeFileSync(path.join(proj, 'p8.jsonl'),                    // last by both
+    lineIn('/work/p8', 'tail', t, 'claude-haiku-4-5', [1000, 0, 0, 0]) + '\n');
+  weekly.setProjectsDir(root);
+  try {
+    const r = await weekly.report({ used_percentage: 5, resets_at: R / 1000 }, from + 2 * HOUR, '', R, true);
+    assert.deepEqual(r.detail.projects.map((e) => e.name), ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'],
+      'six by tokens, the dear one by cost, ordered by tokens; the eighth is in neither');
+    // ...where the sidebar's sheet, which ranks by cost, cut p6 and put p7 first
+    assert.deepEqual(r.projects.map((e) => e.name), ['p7', 'p1', 'p2', 'p3', 'p4', 'p5']);
+  } finally {
+    weekly.setProjectsDir(TMP);
+  }
+});
+
+// A RUN IS A TRANSCRIPT THAT RAN IN THE WINDOW. A file is read when it was written to in the last
+// eight days, which is wider than a week, so a subagent that ran only before the reset has a file
+// in `files` with every hour outside the window. It ran last week, not this one
+test('report: a transcript with no hour in the window is not a run of it', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cuc-runs-'));
+  const sess = path.join(root, '-work-runs', 'sessR');
+  fs.mkdirSync(path.join(sess, 'subagents'), { recursive: true });
+  const R = Math.floor(Date.now() / HOUR) * HOUR + 3 * DAY;
+  const from = R - 7 * DAY;
+  const run = (id, t) => {
+    fs.writeFileSync(path.join(sess, 'subagents', 'agent-' + id + '.jsonl'),
+      lineIn('/work/runs', 's' + id, t, 'claude-sonnet-5-5', [200, 0, 0, 0]) + '\n');
+    fs.writeFileSync(path.join(sess, 'subagents', 'agent-' + id + '.meta.json'), JSON.stringify({ agentType: 'checker' }));
+  };
+  run('in', from + 2 * HOUR);
+  run('before', from - 2 * HOUR);
+  weekly.setProjectsDir(root);
+  try {
+    const d = (await weekly.report({ used_percentage: 5, resets_at: R / 1000 }, from + 3 * HOUR, '', R, true)).detail;
+    const ch = d.agents.find((a) => a.key === 'checker');
+    assert.equal(ch.tokens, 200, 'the earlier run\'s tokens are not this week\'s');
+    assert.equal(ch.runs, 1, 'and neither is the run');
+  } finally {
+    weekly.setProjectsDir(TMP);
+  }
 });
 
 test('report covers the weekly window since the reset, not the last seven days', async () => {

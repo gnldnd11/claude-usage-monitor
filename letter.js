@@ -1,4 +1,5 @@
-// THE PAGE THE WEEKLY LETTER IS READ ON: one editor tab, served by extension.js.
+// THE PAGE THE WEEKLY LETTER IS READ ON: one editor tab, served by extension.js. The reader knows
+// it as the Weekly Recap (1.54.0); in code it is still the letter the record is made of.
 //
 // recap.js writes a letter once a week and knows nothing about a screen; this file is the screen's
 // markup, as html.js is the sidebar's. It is the product's FIRST editor-tab webview -- there were
@@ -47,7 +48,7 @@ function renderLetter(vars) {
   const t = THEME_RE.test(theme || '') ? theme : '';
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${csp} 'unsafe-inline'; script-src ${csp};">
-<title>${String(title || 'Weekly letter').replace(/[<&]/g, '')}</title>
+<title>${String(title || 'Weekly Recap').replace(/[<&]/g, '')}</title>
 <style>${CSS}${themes.css(themeOwned)}${LETTER_CSS}</style></head><body data-theme="${t}">
 <!-- EMPTY ON THE FIRST PAINT, and the one thing that would be worse is a skeleton: this page draws
      one of two things (a letter, or the sentence that says no week has ended yet) and which one is

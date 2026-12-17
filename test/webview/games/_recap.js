@@ -29,19 +29,23 @@
 //   no letter       heart, `disabled`, `aria-hidden="true"`, no accessible name at all. Not a
 //                   control: there is nothing behind it, and a focusable thing with nothing behind
 //                   it is worse than an ornament
-//   unread          the envelope, enabled, named "Open the weekly letter", one 240ms scale pop
+//   unread          the envelope, enabled, one 240ms scale pop, and since 1.54.0 the words "Check
+//                   your weekly recap!" beside it (or "Weekly recap", or the glyph alone, as the
+//                   sidebar narrows). The words it shows are its name; only the glyph alone carries
+//                   an aria-label, because only then is there nothing to read
 //   read            the heart again, and `disabled` again. A read letter is still reachable from
 //                   the command palette; what the header stops doing is pointing at it
 //
-// AND THE SENTENCE IS THE HOST'S. The page is given one letter's numbers and a finished `head`
-// string; it is not given the week before, so there is nothing on that page that COULD compare two
-// weeks (recap.js says why at length, and games/README.md says it about every panel). The nav
-// entries carry an id and a date label and no numbers, which is what makes that structural rather
-// than a promise.
+// AND EVERY FIGURE AND SENTENCE IS THE HOST'S. The page is given the recap already composed
+// (recappage.js): the summary's figures with their comparisons as words, the hour grid's levels, the
+// lists in their order. It is not given the letter, nor the week before, so there is nothing on that
+// page that COULD compare two weeks (recap.js says why at length, and games/README.md says it about
+// every panel). The nav entries carry an id and a date label and no numbers, which is what makes
+// that structural rather than a promise.
 'use strict';
 
 const path = require('path');
-const { createDocument } = require('../minidom');
+const { createDocument, makeEvent } = require('../minidom');
 const shop = require(path.join(__dirname, '..', '..', '..', 'shop.js'));
 const themes = require(path.join(__dirname, '..', '..', '..', 'themes', 'registry.js'));
 
@@ -54,19 +58,19 @@ const DAY_MS = 24 * 3600 * 1000;
 // otherwise turn this into a mode that silently stopped wearing anything
 const WORN = themes.THEMES.filter((t) => t.price && !t.retired)[0] || null;
 
-// Two weeks, oldest first, in the shape recap.js writes (build()). Small on purpose: what is being
-// measured here is the header and the tab, and the page's own drawing is letterview.js's.
+// Two weeks, oldest first. Small on purpose: what is being measured here is the header and the tab,
+// and the page's own drawing is letterview.js's (test/letter.test.js).
 //
-// `hours` IS THE CURVE, as [percentage, hours after the window opened], and it is here because the
-// two states of the chart are a property of the LETTER and reach the page through the host. A week
-// with two readings in it is under the floor a curve is drawn at (recap.js, MIN_HERO_PTS) and the
-// page is sent a sentence instead; one with five is sent runs. Both are asserted below, which is
-// what holds the two fields on extension.js's own postMessage
-const BIG_CURVE = [[2, 1], [20, 5], [38, 9], [52, 40], [64, 166]];
-function week(from, end, read, hours) {
+// THE OLDER ONE IS A V1 LETTER AND THE NEWER ONE IS A V2 LETTER, which is the record every reader
+// who updates to 1.54.0 has: weeks written by 1.53 stay on the machine as they were written (recap.js
+// never rewrites one) and the next week is written in the new shape. Both go through extension.js's
+// own postMessage below, which is the one place neither test/recap.test.js nor test/letter.test.js
+// can see.
+//
+// The V1 week is the shape 1.53 wrote: a curve of [percentage, moment] and a row per day.
+function v1week(from, end, read) {
   const to = from + 7 * DAY_MS;
-  const curve = hours ? hours.map(([p, h]) => [p, from + h * 3600 * 1000])
-    : [[2, from + 3600 * 1000], [end, to - 3600 * 1000]];
+  const curve = [[2, from + 3600 * 1000], [end, to - 3600 * 1000]];
   const tail = curve[curve.length - 1];
   return {
     v: 1, id: to, from, to, takenAt: to + 60000, read: !!read,
@@ -77,6 +81,28 @@ function week(from, end, read, hours) {
     projects: [{ n: 'one', t: 11900, c: 0.1234 }],
     models: [{ n: 'claude-opus-5-5', t: 11900, c: 0.1234 }],
     cover: { pts: curve.length, firstAt: curve[0][1], lastAt: tail[1], days: 1 },
+    tier: 'max_20x'
+  };
+}
+// The V2 week is the shape recap.js's build() writes now: the week hour by hour (tokens and whole
+// cents, one slot per hour from the window's first whole hour), no curve and no day rows. The five
+// busy hours add up to the token total, as build()'s do, because both come from one aggregation
+const BUSY = [[1, 1000, 1], [5, 2000, 2], [9, 4000, 4], [40, 900, 1], [166, 4000, 4]];
+function v2week(from, end, read) {
+  const to = from + 7 * DAY_MS;
+  const t = new Array(168).fill(0), c = new Array(168).fill(0);
+  for (const [i, tok, cents] of BUSY) { t[i] = tok; c[i] = cents; }
+  return {
+    v: 2, id: to, from, to, takenAt: to + 60000, read: !!read,
+    end: { p: end, at: to - 3600 * 1000 },
+    tokens: { input: 1000, output: 900, cache_creation: 2000, cache_read: 8000 },
+    req: 42, cost: 0.12,
+    hours: { t, c },
+    projects: [{ n: 'one', t: 11900, c: 0.12 }],
+    models: [{ n: 'claude-opus-5-5', t: 11900, c: 0.12 }],
+    agents: [{ k: 'main', t: 11900, c: 0.12, r: 3 }],
+    kc: { input: 0.01, output: 0.05, cache_creation: 0.04, cache_read: 0.02 },
+    cover: { pts: 5, firstAt: from + 3600 * 1000, since: from },
     tier: 'max_20x'
   };
 }
@@ -91,8 +117,8 @@ const HEART = 'BUTTON aria-hidden="true" class="bubble" disabled="" id="bubble" 
 
 const OLDER = Date.UTC(2026, 10, 7, 9, 0);
 const NEWER = OLDER + 7 * DAY_MS;
-const BOTH_READ = [week(OLDER, 75, true), week(NEWER, 64, true, BIG_CURVE)];
-const ONE_NEW = [week(OLDER, 75, true), week(NEWER, 64, false, BIG_CURVE)];
+const BOTH_READ = [v1week(OLDER, 75, true), v2week(NEWER, 64, true)];
+const ONE_NEW = [v1week(OLDER, 75, true), v2week(NEWER, 64, false)];
 
 module.exports = {
   id: 'recap',
@@ -149,7 +175,7 @@ module.exports = {
       const e = panels[0].posted[0];
       ok('no letter: the tab states the empty state', e && e.type === 'empty' && !!e.text,
         JSON.stringify(e));
-      ok('no letter: and no letter was invented', !e.letter);
+      ok('no letter: and no letter was invented', !e.letter && !e.sum && !e.units);
       ok('no letter: the header is still the pinned markup', live() === HEART, diff());
     }
 
@@ -159,13 +185,44 @@ module.exports = {
       ok('unread: it is the envelope', b.className.indexOf('letter') >= 0, 'class=' + b.className);
       ok('unread: it is a control', b.disabled === false);
       ok('unread: it is not hidden', has('aria-hidden') === null);
-      ok('unread: it is named', has('aria-label') === 'Open the weekly letter');
-      ok('unread: the name is also the tooltip', has('title') === has('aria-label'));
+      // THE WORDS ARE ITS NAME. Both lines are in the markup and CSS shows one; with nothing laid out
+      // here fitBubble measures nothing and leaves the long line on, which is the state a reader
+      // with room for it sees. A label on top of visible words would be read out twice
+      ok('unread: it says so in words', b.className.indexOf('say') >= 0
+        && /Check your weekly recap!/.test(b.textContent) && /Weekly recap/.test(b.textContent),
+        'class=' + b.className + ' text=' + b.textContent);
+      ok('unread: the words are its name, so it carries no label and no tooltip',
+        has('aria-label') === null && has('title') === null,
+        'aria-label=' + has('aria-label') + ' title=' + has('title'));
       ok('unread: the glyph changed', /evenodd/.test(b.innerHTML), 'svg=' + b.innerHTML.slice(0, 40));
       // the pop is one arrival, not a loop, and reduced motion is the one thing that takes it away
       const popped = b.className.indexOf('pop') >= 0;
       if (MODE === 'recap-reduce') ok('reduced motion: no pop', !popped, 'class=' + b.className);
       else ok('arrival: one pop', popped, 'class=' + b.className);
+
+      // ...AND WHERE THE SIDEBAR IS TOO NARROW FOR EITHER LINE, THE GLYPH ALONE IS NAMED. Boxes are
+      // stubbed so that nothing fits (the bubble's right edge past the fold button's left edge), and
+      // the end of the pop is what asks for a fit again. The real widths are measured in a browser
+      // (tools/shoot-panels.mjs --probe); this is the naming of the state, which a browser cannot see
+      const tog = b.closest('.head') && b.closest('.head').querySelector('.hactions');
+      if (tog) {
+        const realB = b.getBoundingClientRect, realT = tog.getBoundingClientRect;
+        b.getBoundingClientRect = () => ({ left: 30, right: 200, top: 0, bottom: 20, width: 170, height: 20 });
+        tog.getBoundingClientRect = () => ({ left: 150, right: 170, top: 0, bottom: 20, width: 20, height: 20 });
+        b.classList.remove('pop');
+        b.dispatchEvent(makeEvent('animationend', { animationName: 'bubPop' }));
+        ok('narrow: the glyph alone', b.className.indexOf('fit2') >= 0, 'class=' + b.className);
+        ok('narrow: and only then is it named, the name also its tooltip',
+          has('aria-label') === 'Check your weekly recap' && has('title') === has('aria-label'),
+          'aria-label=' + has('aria-label') + ' title=' + has('title'));
+        // a sidebar widened again: the long line fits, and the label goes with the glyph-only state
+        tog.getBoundingClientRect = () => ({ left: 400, right: 420, top: 0, bottom: 20, width: 20, height: 20 });
+        b.dispatchEvent(makeEvent('animationend', { animationName: 'bubPop' }));
+        ok('wide again: the long line, and no label on top of it',
+          b.className.indexOf('fit1') < 0 && b.className.indexOf('fit2') < 0 && has('aria-label') === null
+          && has('title') === null, 'class=' + b.className + ' aria-label=' + has('aria-label'));
+        b.getBoundingClientRect = realB; tog.getBoundingClientRect = realT;
+      } else ok('the header has the fold button the bubble is fitted against', false);
 
       // --- the press, the tab, and the read ------------------------------------------------
       h.mouseClick(b);
@@ -182,44 +239,41 @@ module.exports = {
       ok('ready: the newest letter is sent', p.posted.length === 1 && p.posted[0].type === 'letter',
         JSON.stringify(p.posted.map((m) => m.type)));
       const m = p.posted[0];
-      ok('it is the newest week', m.letter && m.letter.id === NEWER + 7 * DAY_MS,
-        'id=' + (m.letter && m.letter.id));
-      // THE SENTENCE ARRIVED FINISHED. Both halves matter: the string is there, and it is the
-      // comparison, which is the thing a page with one week's numbers could not have worked out
-      ok('the host composed the head sentence',
-        m.head === 'The week ended at 64%, eleven points under the week before.', 'head=' + m.head);
-      ok('the range is a finished string too', m.range === 'NOV 14 - NOV 21', 'range=' + m.range);
-      ok('the tab is named after the week', p.title === 'Week of Nov 14', 'title=' + p.title);
-      // THE LABELS AND THE TOTAL ARRIVED WORKED OUT TOO, which is the same rule as the sentence: a
-       // weekday is a date being parsed and a total is four fields being added, and the page does
-      // neither of them (recap.js, dayLabels and tokenTotal)
-      ok('the day labels are the host\'s own, one per row',
-        Array.isArray(m.dayLabels) && m.dayLabels.length === m.letter.days.length
-        && m.dayLabels[0] === 'Sat', JSON.stringify(m.dayLabels));
-      ok('the token total arrived added up', m.tok === 11900, 'tok=' + m.tok);
-      // THE CURVE ARRIVED AS RUNS WITH THE JUDGMENT ALREADY MADE. Which stretches of a week nobody
-      // was watching is a statement about the week and is the host's (recap.js, MAX_GAP_MS); the
-      // page is handed the answer and draws it. This mode is where the two fields are held to
-      // extension.js's own postMessage, which is the one place neither test/recap.test.js nor
-      // test/letter.test.js can see
-      ok('the curve arrived split into runs',
-        m.hero && Array.isArray(m.hero.runs) && m.hero.runs.length === 3,
-        'runs=' + JSON.stringify(m.hero && m.hero.runs && m.hero.runs.map((r) => r.gap)));
-      ok('and the two overnight stretches are the dashed ones',
-        m.hero.runs.map((r) => r.gap).join() === '0,1,1',
-        'gaps=' + m.hero.runs.map((r) => r.gap).join());
-      ok('the curve ends where the week ended', m.hero.last && m.hero.last.label === '64%',
-        'last=' + JSON.stringify(m.hero.last));
-      // AND IT CARRIES NO DAY RULES. Six of them were sent until 2026-12-07; recap.js's heroOf
-      // says at length why they went, and this is that removal held at the boundary only this file
-      // can see. The three places are deliberate: the host does not compose them, the page does
-      // not read the field (test/letter.test.js), and the message does not carry one
-      ok('the message carries no vertical day rules', !('ticks' in m.hero),
-        'hero keys=' + Object.keys(m.hero).sort().join());
-      ok('a week with a curve says nothing about how few readings it had', m.thin === '',
-        'thin=' + JSON.stringify(m.thin));
-      // and what it was NOT given: the week before. Six numbers of it would be enough to compare
-      ok('the page is given one letter and no other', !Array.isArray(m.letters) && !m.prev);
+      ok('it is the newest week', m.id === NEWER + 7 * DAY_MS, 'id=' + m.id);
+      ok('the range is a finished string', m.range === 'NOV 14 - NOV 21', 'range=' + m.range);
+      ok('the tab is named after the week', p.title === 'Weekly Recap · Nov 14', 'title=' + p.title);
+      // THE FIGURES ARRIVED FINISHED, AND THE COMPARISON WITH THEM. The week before is a V1 letter
+      // and this one is V2, and the limit, the tokens and the requests are compared across the two;
+      // the cost is too, because that V1 week ran nothing but Claude (recappage.js, costComparable).
+      // A page with one week's numbers could not have worked out a single one of these words
+      const cell = (i) => (m.sum && m.sum[i]) || {};
+      ok('the summary is four figures, the limit first',
+        Array.isArray(m.sum) && m.sum.length === 4 && cell(0).v === '64%' && cell(0).d === 'last week 75%',
+        JSON.stringify(m.sum && m.sum[0]));
+      ok('the meter\'s tick is last week, placed by the host', cell(0).meter && cell(0).meter.w === 64
+        && cell(0).meter.tick === 75, JSON.stringify(cell(0).meter));
+      ok('tokens and requests are compared in words',
+        cell(1).v === '12k' && cell(1).d === 'same as last week' && cell(2).d === 'same as last week',
+        JSON.stringify([cell(1), cell(2)]));
+      ok('the cost is compared with a V1 week that ran only Claude',
+        cell(3).v === '$0.12' && cell(3).d === '\u22123% vs last week', JSON.stringify(cell(3)));
+      // A V2 WEEK IS SENT BOTH UNITS AND THE HOUR GRID. Which hours are where is the host's, and
+      // depends on the clock's time zone, so what is held here is the shape that crossed the wire
+      const tok = m.units && m.units.tok, usd = m.units && m.units.usd;
+      ok('a V2 week is sent the hour grid', tok && tok.when && tok.when.kind === 'heat'
+        && Array.isArray(tok.when.rows) && tok.when.rows.length > 0, JSON.stringify(tok && tok.when && tok.when.kind));
+      ok('and the same week in dollars, for the switch', usd && usd.when && usd.when.kind === 'heat',
+        'units=' + Object.keys(m.units || {}).join());
+      ok('the lists arrived composed, two pairs', tok && Array.isArray(tok.lists) && tok.lists.length === 2
+        && tok.lists[0][0].label === 'By project' && tok.lists[0][0].rows[0].n === 'one',
+        JSON.stringify(tok && tok.lists && tok.lists[0]));
+      ok('every hour the transcripts held was drawn, so there is no note', m.note === '' && m.blank === '',
+        'note=' + JSON.stringify(m.note) + ' blank=' + JSON.stringify(m.blank));
+      // and what it was NOT given: the letter, or the week before. Six numbers of it would be enough
+      // to compare, and the record itself would be enough to work anything out
+      ok('the page is given no letter and no other week',
+        !('letter' in m) && !Array.isArray(m.letters) && !m.prev,
+        'keys=' + Object.keys(m).sort().join());
       ok('the nav carries dates and no numbers',
         Array.isArray(m.nav) && m.nav.length === 1
         && Object.keys(m.nav[0]).sort().join() === 'id,label'
@@ -241,16 +295,15 @@ module.exports = {
       ok('a date button opens no second tab', panels.length === 1, 'panels=' + panels.length);
       const m2 = p.posted[p.posted.length - 1];
       ok('the same tab was sent the older letter',
-        m2.type === 'letter' && m2.letter.id === OLDER + 7 * DAY_MS, 'id=' + (m2.letter && m2.letter.id));
+        m2.type === 'letter' && m2.id === OLDER + 7 * DAY_MS, 'id=' + m2.id);
       ok('the older letter has no week before it to compare with',
-        m2.head === 'The week ended at 75%.', 'head=' + m2.head);
-      // ...and that week had two readings in it, which is under the floor: no curve is sent at all
-      // and the sentence that stands in for it is the host's, like every other sentence here
-      ok('a week with two readings is sent no curve', m2.hero === null, 'hero=' + JSON.stringify(m2.hero));
-      ok('and the page is told how few there were, in words',
-        m2.thin === 'Two readings of the account\'s percentage were taken in this window.',
-        'thin=' + JSON.stringify(m2.thin));
-      ok('and the tab was renamed with it', p.title === 'Week of Nov 7', 'title=' + p.title);
+        m2.sum && m2.sum[0].v === '75%' && m2.sum.every((c) => c.d === ''), JSON.stringify(m2.sum));
+      // ...AND IT IS A V1 LETTER, WRITTEN BY 1.53 AND NEVER REWRITTEN. It has no hours, so it is
+      // drawn as the day columns it stored, in tokens only: there is no hour-by-hour cost to switch to
+      ok('a V1 letter is sent its day columns', m2.units && m2.units.tok && m2.units.tok.when.kind === 'days'
+        && m2.units.tok.when.cols.length === 1, JSON.stringify(m2.units && m2.units.tok && m2.units.tok.when));
+      ok('and no dollar view, so no switch', !('usd' in m2.units), 'units=' + Object.keys(m2.units).join());
+      ok('and the tab was renamed with it', p.title === 'Weekly Recap · Nov 7', 'title=' + p.title);
 
       // --- pressing again reveals the tab rather than opening another ----------------------
       const before = p.revealed;
@@ -259,7 +312,7 @@ module.exports = {
       ok('the command opens no second tab', panels.length === 1, 'panels=' + panels.length);
       ok('it reveals the one that is open', p.revealed === before + 1, 'revealed=' + p.revealed);
       ok('and it stays on the letter the tab was showing',
-        p.posted[p.posted.length - 1].letter.id === OLDER + 7 * DAY_MS);
+        p.posted[p.posted.length - 1].id === OLDER + 7 * DAY_MS);
 
       // --- and a closed tab is forgotten, not reused ---------------------------------------
       p.dispose();
@@ -312,7 +365,7 @@ module.exports = {
       ok('the command still opens the tab', panels.length === 1, 'panels=' + panels.length);
       panels[0]._onMsg({ type: 'ready' });
       advance(50);
-      ok('and it is the newest letter', panels[0].posted[0].letter.id === NEWER + 7 * DAY_MS);
+      ok('and it is the newest letter', panels[0].posted[0].id === NEWER + 7 * DAY_MS);
     }
 
     ok('nothing threw', errors.length === 0, errors.map((e) => e && e.message).join(' | '));

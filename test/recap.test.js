@@ -2,7 +2,8 @@
 // node's assert only. Run: node test/recap.test.js
 //
 // Nothing under ~/.claude is read: weekly.js is pointed at an empty temp directory, so every letter
-// here has a real (zero) aggregation and a real curve. The curve is what this suite is about.
+// here has a real (zero) aggregation and a real curve. The curve is what the ORDER is about: it is
+// no longer stored (1.54.0), but `end` and `cover` are read off it, so it is still copied.
 'use strict';
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -15,6 +16,8 @@ const forecast = require(path.join(ROOT, 'forecast.js'));
 const weekly = require(path.join(ROOT, 'weekly.js'));
 const R = recap._internal;
 const F = forecast._internal;
+const P = require(path.join(ROOT, 'recappage.js'));
+const Pi = P._internal;
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
@@ -91,7 +94,7 @@ test('the first reading this PC ever takes writes no letter, only the mark', asy
   assert.deepEqual(box.seen, { reset: A, p: 40, at: A - 6 * HOUR }, 'the mark is stored, and survives a restart');
 });
 
-test('a weekly reset writes one letter, and its curve is not empty', async () => {
+test('a weekly reset writes one letter, read off a curve that is not empty', async () => {
   const box = fresh();
   const A = T0, B = T0 + 7 * DAY;
   // six hours of readings inside the window that is about to end
@@ -103,13 +106,12 @@ test('a weekly reset writes one letter, and its curve is not empty', async () =>
   assert.equal(box.letters.length, 1);
   const l = box.letters[0];
 
-  // THE CURVE IS THE WHOLE POINT. One pair per whole point, oldest first, in the shape the design
-  // fixed: [[p, at], ...] rather than objects
-  assert.ok(l.curve.length > 0, 'an empty curve is a letter with no hero in it');
-  assert.equal(l.curve.length, 7, 'seven readings, each a point higher than the last');
-  assert.deepEqual(l.curve[0], [40, A - 6 * HOUR]);
-  assert.deepEqual(l.curve[6], [46, A]);
-  assert.deepEqual(l.end, { p: 46, at: A }, 'the right end of the curve is the last real reading');
+  // THE CURVE WAS COPIED WHOLE AND IS NOT STORED (1.54.0: nothing draws it). What the letter keeps
+  // of it is how many readings there were, when the first was taken, and the last real reading
+  assert.ok(!('curve' in l), 'the curve is not part of a V2 letter');
+  assert.equal(l.cover.pts, 7, 'seven readings, each a point higher than the last');
+  assert.equal(l.cover.firstAt, A - 6 * HOUR);
+  assert.deepEqual(l.end, { p: 46, at: A }, 'the last real reading of the window');
 
   // the window it is about, and the fields a reader is promised
   assert.equal(l.v, R.V);
@@ -124,10 +126,16 @@ test('a weekly reset writes one letter, and its curve is not empty', async () =>
   assert.equal(l.cost, 0);
   assert.deepEqual(l.projects, []);
   assert.deepEqual(l.models, []);
-  assert.equal(l.days.length, 8, 'a window that opens mid-morning spans eight calendar days');
-  for (const d of l.days) assert.deepEqual(Object.keys(d), ['d', 't', 'm'], 'sub is t - m, so it is not stored');
-  assert.deepEqual(l.cover, { pts: 7, firstAt: A - 6 * HOUR, lastAt: A, days: 8 },
-    'written at the reset, so every day of it is still backed by transcripts');
+  assert.deepEqual(l.agents, []);
+  assert.deepEqual(l.kc, { input: 0, output: 0, cache_creation: 0, cache_read: 0 });
+  assert.ok(!('kl' in l), 'no kind ran on local models only, so the field is not written');
+  // THE HOURS, DENSE: one slot per hour of the window, all of them nought in an empty directory
+  assert.equal(l.hours.t.length, 168, 'seven days of hours');
+  assert.equal(l.hours.c.length, 168);
+  assert.ok(l.hours.t.every((v) => v === 0));
+  assert.ok(!('days' in l), 'the day rows are not stored: the hours hold everything they held');
+  assert.deepEqual(l.cover, { pts: 7, firstAt: A - 6 * HOUR, since: A - 7 * DAY },
+    'written at the reset, so every hour of it is still backed by transcripts');
   // and the mark now describes the NEW window, so the same roll cannot be seen twice
   assert.deepEqual(box.seen, { reset: B, p: 2, at: A + MIN });
 });
@@ -141,10 +149,9 @@ test('a reset seen after a restart still writes the letter: the mark came off di
   assert.equal(await reading(3, B, A + 3 * HOUR), true);
   assert.equal(box.letters.length, 1);
   const l = box.letters[0];
-  assert.equal(l.curve.length, 5);
-  // the mark is two hours newer than the last rise, so IT is the right end
+  assert.equal(l.cover.pts, 5, 'the restored series was copied whole');
+  // the mark is two hours newer than the last rise, so IT is the end
   assert.deepEqual(l.end, { p: 61, at: A - 2 * HOUR });
-  assert.equal(l.cover.lastAt, A - 2 * HOUR);
 });
 
 test('a mark older than the last rise still cannot pin the end behind the curve', async () => {
@@ -159,7 +166,8 @@ test('a mark older than the last rise still cannot pin the end behind the curve'
   assert.equal(await reading(1, B, A + MIN), true);
   const l = box.letters[0];
   assert.deepEqual(l.end, { p: 53, at: A - 3 * HOUR }, 'the newer of the two real readings');
-  assert.ok(l.end.at >= l.curve[l.curve.length - 1][1], 'a tail that goes backwards is not drawable');
+  assert.ok(l.end.at >= A - 3 * HOUR, 'never behind the last rise, which is A - 3h here');
+  assert.equal(l.cover.pts, 4);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -191,11 +199,17 @@ test('a letter counts the hours of ITS week, not every hour since', async () => 
     const l = box.letters[0];
     assert.equal(l.tokens.input, 1000, 'the new week\'s hours are not in the old week\'s letter');
     assert.equal(l.req, 1);
-    // and the same ceiling reaches the rankings and the day rows, which are read off the same loop
+    // and the same ceiling reaches the rankings and the hours, which are read off the same loop
     assert.equal(l.projects.length, 1);
     assert.equal(l.projects[0].t, 1000);
     assert.equal(l.models[0].t, 1000);
-    assert.equal(l.days.reduce((a, d) => a + d.t, 0), 1000);
+    assert.equal(l.hours.t.reduce((a, v) => a + v, 0), 1000, 'the hours hold the old week and nothing else');
+    // ...in the slot of the hour it ran: three hours before the reset is index 168 - 3
+    assert.equal(l.hours.t[165], 1000);
+    const cents = Math.round(weekly.costOf('claude-opus-5-5', { input: 1000, output: 0, cache_creation: 0, cache_read: 0 }) * 100);
+    assert.equal(l.hours.c[165], cents, 'and its cost in whole cents');
+    // one main session ran, and it is the only agent
+    assert.deepEqual(l.agents, [{ k: 'main', t: 1000, c: l.cost, r: 1 }]);
   } finally {
     weekly.setProjectsDir(TMP);          // every test after this one is back on the empty directory
   }
@@ -332,9 +346,10 @@ test('the copy happens in the caller\'s own tick, not merely before the next awa
   assert.equal(forecast.curve('seven_day', A), null, 'the hazard is live, so this is not vacuous');
   assert.equal(await pending, true, 'the curve was read after the series had been thrown away');
   assert.equal(box.letters.length, 1);
-  assert.equal(box.letters[0].curve.length, 6, 'and it is the whole curve, not a tail of it');
-  assert.deepEqual(box.letters[0].curve[0], [56, A - 12 * HOUR]);
-  assert.deepEqual(box.letters[0].curve[5], [61, A - 2 * HOUR]);
+  // the curve is not stored, so what proves it was copied whole is what the letter read off it
+  assert.equal(box.letters[0].cover.pts, 6, 'and it is the whole curve, not a tail of it');
+  assert.equal(box.letters[0].cover.firstAt, A - 12 * HOUR, 'from its first row');
+  assert.deepEqual(box.letters[0].end, { p: 61, at: A - HOUR }, 'to the mark, which is newer than its last');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -370,11 +385,12 @@ test('a hand-edited record cannot make this write a letter a poll', async () => 
   // THE TWO FIELDS THE WEEK IS NAMED BY GO THROUGH THE SAME DOOR, and they are here because the
   // page reads them UNCONDITIONALLY: label() and span() are `new Date(Number(ms))`, so a `from` of
   // null used to print as "Week of Jan 1" in the tab, "JAN 1 - JAN 1" at the head of the sheet and
-  // "Jan 1" in the row of other weeks. heroOf asked Number.isFinite of the same field and refused
-  // to draw, so one field was being read by two standards in one file.
+  // "Jan 1" in the row of other weeks. Since 1.54.0 the page also lays the hour grid between them
+  // (recappage.js, hourGrid), which asks only whether `to - from` is a span it can lay, so this
+  // door is the one place both fields are asked whether they are numbers at all.
   //
   // Every value Number() turns INTO a number is in this list, which is the only spelling that can
-  // tell the two guards apart (the lesson heroPoints's fixture was rewritten for)
+  // tell a coercing guard from this one
   for (const bad of [null, '', true, [], '1800000000000', NaN, undefined]) {
     const tag = ' = ' + JSON.stringify(bad);
     assert.deepEqual(R.saneLetters([{ id: 5, from: bad, to: 2 }]), [], 'from' + tag);
@@ -394,8 +410,8 @@ test('a hand-edited record cannot make this write a letter a poll', async () => 
   }
   assert.deepEqual(R.saneLetters([{ id: R.MAX_TIME, from: 1, to: R.MAX_TIME }]),
     [{ id: R.MAX_TIME, from: 1, to: R.MAX_TIME }], 'and the edge of the range is inside it');
-  // ...AND THE WEEK HAS TO RUN FORWARDS. heroOf asks `to > from` of the same two fields before it
-  // will draw, so the door asks all three of its questions rather than two of them: span() prints
+  // ...AND THE WEEK HAS TO RUN FORWARDS. The hour grid is laid between the same two fields
+  // (recappage.js, hourGrid), so the door asks all three of its questions rather than two: span() prints
   // both ends unconditionally, and a range at the head of the sheet that ends before it starts is
   // a fabricated week rather than a sentence that can be left out
   assert.equal(R.span(W2, W1), 'JAN 22 - JAN 15', 'what a reversed letter would have printed');
@@ -440,9 +456,10 @@ test('a reading whose percentage is not a figure is not a reading of the week', 
   // THE SAME COERCION, ON THE WIRE. readingOf asked `used_percentage != null` and then
   // Math.round(Number(...)), so a body answering an empty string arrived as a reading of NOUGHT: it
   // became the mark's `p`, then the letter's `end.p`, and then the head sentence "The week ended at
-  // 0%." in a record that is written once and can never be corrected. headline() guards its own
-  // field and that is not enough on its own, because the same nought reaches the curve through
-  // forecast.js and build() takes the LATER of the mark and the curve's tail.
+  // 0%." in a record that is written once and can never be corrected (the head sentence went in
+  // 1.54.0; the same nought would now be the limit figure). Guarding it where it is drawn is not
+  // enough on its own, because the same nought reaches the curve through forecast.js and build()
+  // takes the LATER of the mark and the curve's tail.
   //
   // extension.js's pctOf now refuses this a step earlier, which is what keeps the live meters from
   // drawing it too, so this door is the belt -- and a belt with no assertion is the thing this file
@@ -479,36 +496,141 @@ test('a mark no Date can take is dropped, and the next reading replaces it', asy
 // ---------------------------------------------------------------------------------------------
 // 5. what it costs to store
 // ---------------------------------------------------------------------------------------------
-test('a full-length letter is a few KB, so eight of them are a per-cent of the state row', async () => {
-  // The curve cannot be longer than forecast.js's series (one row per whole point, 101 of them at
-  // the very most, capped at 128), so this is the worst letter that can exist
-  const A = T0, B = T0 + 7 * DAY;
-  const box = fresh({ seen: { reset: A, p: 100, at: A } });
-  curveFor(A, 101, 0, A - 100 * HOUR, HOUR);
-  assert.equal(await reading(1, B, A + MIN), true);
-  const l = box.letters[0];
-  assert.equal(l.curve.length, 101);
-  assert.ok(l.curve.length <= R.MAX_CURVE, 'and the cap is above that: ' + R.MAX_CURVE);
-  const bytes = JSON.stringify(l).length;
-  // THE ROW THIS IS A FRACTION OF MOVES, so the bound is written under every measurement of it
-  // rather than at one. The same state row (globalState, saegim.claude-usage-crab) measured 555,843
-  // bytes on 2026-12-06 and 500,461 on 2026-12-07, which puts these eight letters at 3.62% and at
-  // 4.02% of it; recap.js's header carries both figures and says so. 536KB stood here, which is
-  // forecast.js's own measurement of the same row and not the one recap.js quotes. Eight letters
-  // have to stay a rounding error on the smaller of them, or the once-a-week write stops being free
-  assert.ok(bytes < 4096, 'one letter is ' + bytes + ' bytes');
+test('the worst week is a few KB, so eight of them stay under a tenth of 500KB', () => {
+  // THE WORST LETTER THAT CAN EXIST, built through the real build(): every one of the window's 168
+  // hours active at a nine-digit token count and five-digit cents (a cache-read-heavy hour of a
+  // billion tokens costs about $500), and all three lists at their twelve-row ceiling (the top six
+  // by tokens and the top six by cost, disjoint) with names of 255 characters, the longest a folder
+  // name can be, which build() cuts to NAME_BYTES. ASCII is the longest a cut name comes out (a
+  // wider character leaves a byte or two of the budget unused). The curve is the longest
+  // forecast.js can hold, 101 rows, and none of it is stored
+  const A = T0, from = A - 7 * DAY;
+  const name = (i) => ('project-folder-name-' + i).padEnd(255, 'x');
+  const ent = (i) => ({ key: name(i), name: name(i), tokens: 99999999999, cost: 99999.9999, local: 0, runs: 999 });
+  const twelve = () => Array.from({ length: 12 }, (_, i) => ent(i));
+  const hours = Array.from({ length: 168 }, (_, i) => [i, 999999999, 99999]);
+  const types = ['input', 'output', 'cache_creation', 'cache_read']
+    .map((kind) => ({ kind, tokens: 99999999999, cost: 99999.9999, local: true }));
+  const big = 99999999999;
+  const r = {
+    from,
+    total: { input: big, output: big, cache_creation: big, cache_read: big, req: 9999999, cost: 999999.9999 },
+    detail: { hours, projects: twelve(), models: twelve(), agents: twelve(), types }
+  };
+  const curve = Array.from({ length: 101 }, (_, i) => [i, from + i * HOUR]);
+  const l = R.build({ reset: A, p: 100, at: A }, curve, A + MIN, TIER, r);
+  assert.equal(l.hours.t.length, 168, 'every hour of the week');
+  assert.ok(l.hours.t.every((v) => v === 999999999), 'and every one of them at the nine-digit ceiling');
+  assert.equal(l.projects.length, 12);
+  assert.equal(l.kl.length, 4);
+  assert.ok(!('curve' in l));
+  // every name at the ceiling and none past it, so this IS the worst a letter's names can be
+  const names = l.projects.map((e) => e.n).concat(l.models.map((e) => e.n), l.agents.map((e) => e.k));
+  assert.equal(names.length, 36);
+  for (const n of names) assert.equal(Buffer.byteLength(JSON.stringify(n)) - 2, R.NAME_BYTES, n);
+  // bytes, which is what the state row is measured in (and what a non-ASCII name costs more of)
+  const bytes = Buffer.byteLength(JSON.stringify(l));
+  // MEASURED 6,233 BYTES (2026-12-17; 5,945 before names were cut, when the test assumed 32-character
+  // names and a 255-character one made 13,973), against 2,517 for a V1 letter with its 101-row curve and no
+  // names counted at all. THE ROW THIS IS A FRACTION OF MOVES (555,843 bytes on 2026-12-06 and
+  // 500,461 the day after), so the bound is written under the smaller: eight letters have to stay
+  // under a tenth of 500KB, or the once-a-week letter becomes a real share of the row that every
+  // other write in the extension rewrites whole. The per-letter cap is that bound over eight
   assert.ok(bytes * R.MAX_LETTERS < 0.1 * 500 * 1024, 'eight letters are ' + (bytes * 8) + ' bytes');
+  assert.ok(bytes < 0.1 * 500 * 1024 / R.MAX_LETTERS, 'one letter is ' + bytes + ' bytes');
+  // ...and the dense hours are the cheaper encoding exactly here, which is why they are dense
+  const sparse = JSON.stringify(hours).length;
+  assert.ok(JSON.stringify(l.hours).length < sparse, 'dense ' + JSON.stringify(l.hours).length + ' against sparse ' + sparse);
+});
+
+// A NAME IS CUT BY THE BYTES IT IS STORED IN, ON A WHOLE CHARACTER. A cut by characters would let a
+// name of wide characters (three bytes each in Korean, four outside the basic plane, six for a
+// control character once JSON escapes it) cost several times the budget, which is the one way the
+// worst letter above could be beaten
+test('a long name is cut to its byte budget, on a whole character, and says it was cut', () => {
+  const bytesOf = (s) => Buffer.byteLength(JSON.stringify(s)) - 2;
+  assert.equal(R.clipName('notes'), 'notes', 'a short name is kept as it is');
+  assert.equal(R.clipName(null), '');
+  const ascii = 'x'.repeat(R.NAME_BYTES);
+  assert.equal(R.clipName(ascii), ascii, 'a name exactly at the budget is not cut');
+  for (const ch of ['x', '한', '\u{20000}', '\u0001', '"', '\\']) {
+    const cut = R.clipName(ch.repeat(255));
+    assert.ok(bytesOf(cut) <= R.NAME_BYTES, JSON.stringify(cut) + ' is ' + bytesOf(cut) + ' bytes');
+    assert.ok(cut.endsWith('…'), 'a cut name says so');
+    const kept = cut.slice(0, -1);
+    assert.equal(kept, ch.repeat(Array.from(kept).length), 'cut on a whole character: ' + JSON.stringify(cut));
+    assert.ok(Array.from(kept).length > 0);
+  }
+});
+
+// THE WINDOW'S HOURS COUNT FROM ITS FIRST WHOLE HOUR, which is weekly.js's rule (hourBase) and the
+// only copy of it. Every other fixture here resets on the hour, where that hour and the window's
+// opening are one moment; a reset at :20 is where counting from the wrong hour shows, both in the
+// slots build() lays and in where the page puts them
+test('a reset at :20: the stored hours and the grid both start at the next whole hour', () => {
+  const A = T0 + 20 * MIN, from = A - 7 * DAY;
+  const r = {
+    from,
+    total: { input: 900, output: 0, cache_creation: 0, cache_read: 0, req: 3, cost: 0.09 },
+    detail: { hours: [[0, 100, 1], [2, 300, 3], [167, 500, 5]], projects: [], models: [], agents: [], types: [] }
+  };
+  const l = R.build({ reset: A, p: 50, at: A }, [[1, from + HOUR], [50, A - MIN]], A + MIN, TIER, r);
+  assert.equal(l.hours.t.length, 168, 'the last slot is the hour the reset falls in');
+  assert.deepEqual([l.hours.t[0], l.hours.t[2], l.hours.t[167]], [100, 300, 500]);
+  const g = Pi.hourGrid(l);
+  assert.equal(g.base, from + 40 * MIN);
+  assert.equal(g.cells.find((c) => c.t === 100).at, from + 40 * MIN, 'the first slot is the first whole hour');
+  assert.equal(g.cells.find((c) => c.t === 500).at, from + 40 * MIN + 167 * HOUR, 'and the last is the reset\'s');
+  assert.ok(g.cells.every((c) => c.at >= from && c.at < A), 'no cell is drawn outside the window');
+});
+
+// A LETTER WRITTEN LATE has lost the window's first hours: weekly.js reads eight days back, so a
+// letter written thirty hours after its reset can only vouch for the hours from six hours after the
+// window opened. build() works that moment out itself; every page-side test hands it in by hand
+test('a letter written thirty hours late says its hours start six hours into the window', () => {
+  const A = T0, from = A - 7 * DAY;
+  const r = {
+    from,
+    total: { input: 100, output: 0, cache_creation: 0, cache_read: 0, req: 1, cost: 0.01 },
+    detail: { hours: [[100, 100, 1]], projects: [], models: [], agents: [], types: [] }
+  };
+  const curve = [[1, from + HOUR], [50, A - MIN]];
+  assert.equal(R.build({ reset: A, p: 50, at: A }, curve, A + MIN, TIER, r).cover.since, from, 'on time');
+  assert.equal(R.build({ reset: A, p: 50, at: A }, curve, A + 30 * HOUR, TIER, r).cover.since, from + 6 * HOUR);
+});
+
+// `l: 1` IS FOR A ROW THAT RAN ONLY ON LOCAL MODELS. A project that ran a local model AND Claude has
+// a real cost, so in dollars it is a figure with a bar, ranked with the rest, and not `local`
+test('a row that ran partly on a local model is not a local row', () => {
+  const A = T0, from = A - 7 * DAY;
+  const r = {
+    from,
+    total: { input: 1600, output: 0, cache_creation: 0, cache_read: 0, req: 2, cost: 0.5 },
+    detail: {
+      hours: [[3, 1600, 50]],
+      projects: [{ key: 'mix', name: 'mix', tokens: 1000, cost: 0.5, local: 400 },
+        { key: 'qwen-only', name: 'qwen-only', tokens: 600, cost: 0, local: 600 }],
+      models: [], agents: [], types: []
+    }
+  };
+  const l = R.build({ reset: A, p: 50, at: A }, [[1, from + HOUR], [50, A - MIN]], A + MIN, TIER, r);
+  assert.equal(l.projects[0].l, undefined, 'partly local');
+  assert.equal(l.projects[1].l, 1, 'wholly local');
+  const rows = P.compose(l, null).units.usd.lists[0][0].rows;
+  assert.deepEqual(rows.map((x) => [x.n, x.v, x.local]), [['mix', '$0.50', false], ['qwen-only', 'local', true]]);
 });
 
 // ---------------------------------------------------------------------------------------------
 // 6. the reading side
 // ---------------------------------------------------------------------------------------------
 // There was no reader when the writing above was built, on purpose (recap.js says why). This is
-// what the page asks for, and every assertion here is about one of two things: that the sentences
-// are made HERE and not on the page, and that what is handed out is a copy.
+// what the page asks for, and every assertion here is about one of two things: that the figures
+// and sentences are made on the HOST (recap.js and recappage.js) and not on the page, and that what
+// is handed out is a copy.
 
-// A letter as the store holds one, short of the fields only the page's drawing reads. `id` is the
-// reset moment, which is what every door below takes
+// A letter as the store holds one. `id` is the reset moment, which is what every door below takes.
+// It is a V1 letter, the shape every reader who updates to 1.54.0 already has on disk: the doors
+// do not care which version wrote a row, and the page has to draw both (see section 7 for V2)
 function row(from, endP, read, firstAt) {
   const to = from + 7 * DAY;
   return {
@@ -536,7 +658,7 @@ test('the newest letter is the default page, with its title, range and nav', () 
   fresh({ letters: [row(W1, 75, true), row(W2, 64, false)] });
   const p = recap.page();
   assert.equal(p.letter.id, W2 + 7 * DAY, 'the newest');
-  assert.equal(p.title, 'Week of ' + R.label(W2));
+  assert.equal(p.title, 'Weekly Recap \u00b7 ' + R.label(W2));
   assert.equal(p.range, R.span(W2, W2 + 7 * DAY));
   assert.deepEqual(p.nav, [{ id: W1 + 7 * DAY, label: R.label(W1) }],
     'the other letters, newest first, and never the one being read');
@@ -669,55 +791,66 @@ test('the token total is every kind the letter stored, not four named ones', () 
   }
 });
 
-test('the head sentence is the comparison, and it is made here', () => {
-  const H = (a, b) => R.headline(row(W2, a, true), b == null ? null : row(W1, b, true));
-  assert.equal(H(64, null), 'The week ended at 64%.', 'nothing to compare with: one clause');
-  assert.equal(H(64, 75), 'The week ended at 64%, eleven points under the week before.');
-  assert.equal(H(75, 64), 'The week ended at 75%, eleven points over the week before.');
-  assert.equal(H(64, 64), 'The week ended at 64%, the same as the week before.');
-  assert.equal(H(64, 63), 'The week ended at 64%, one point over the week before.', 'singular');
-  assert.equal(H(63, 64), 'The week ended at 63%, one point under the week before.');
-  assert.equal(H(100, 0), 'The week ended at 100%, a hundred points over the week before.');
-  // ...and it never judges, advises or asks. The one rule the letter's voice has
-  for (const s of [H(64, null), H(64, 75), H(75, 64), H(64, 64), H(2, 99)]) {
-    assert.ok(!/[!?]/.test(s), 'no exclamation and no question: ' + s);
-    assert.ok(!/—/.test(s), 'no em dash: ' + s);
-    assert.ok(!/\b(should|try|good|bad|too much|well done|careful)\b/i.test(s), 'no verdict: ' + s);
+test('the comparison with last week is made here, as words, and never judges', () => {
+  // THE "VS" LINE UNDER EACH FIGURE. Its arithmetic is the host's (recappage.js, vs): a page that
+  // subtracted two weeks itself would be the screen deciding what the week meant
+  const vs = Pi.vs;
+  assert.equal(vs(82, 100), '−18% vs last week', 'the minus is a minus sign, not a hyphen');
+  assert.equal(vs(113, 100), '+13% vs last week');
+  assert.equal(vs(100, 100), 'same as last week');
+  assert.equal(vs(1004, 1000), 'same as last week', 'under half a per cent rounds to the same');
+  assert.equal(vs(0, 0), 'same as last week');
+  assert.equal(vs(5, 0), '', 'growth from nothing is not a percentage, so nothing is said');
+  for (const bad of [null, '', true, [], undefined, NaN, '5']) {
+    assert.equal(vs(5, bad), '', 'nothing to compare with = ' + JSON.stringify(bad));
+    assert.equal(vs(bad, 5), '', 'and nothing to compare = ' + JSON.stringify(bad));
   }
-  assert.equal(R.headline({ end: { p: 'x' } }, null), '', 'a letter with no reading says nothing');
-  assert.equal(R.headline(null, null), '');
-  assert.equal(R.headline({ end: {} }, null), '');
-  assert.equal(R.headline({}, null), '');
-  // AND EVERY VALUE Number() TURNS INTO A NUMBER, which the first version of this read let
-  // through: Number(null) is nought, so an `end.p` of null printed "The week ended at 0%." as a
-  // fact about a week, in a record that is written once and can never be corrected. A string and a
-  // NaN cannot catch that, because Number() makes NaN of both (the lesson heroPoints was fixed by)
+  // ...and it never judges, advises or asks. The one rule the recap's voice has
+  for (const t of [vs(82, 100), vs(113, 100), vs(100, 100)]) {
+    assert.ok(!/[!?]/.test(t), 'no exclamation and no question: ' + t);
+    assert.ok(!/—/.test(t), 'no em dash: ' + t);
+    assert.ok(!/\b(should|try|good|bad|too much|well done|careful)\b/i.test(t), 'no verdict: ' + t);
+  }
+  // THE LIMIT FIGURE AND ITS METER, through the real door, with last week as the letter before
+  fresh({ letters: [row(W1, 75, true), row(W2, 64, false)] });
+  const lim = recap.page().view.sum[0];
+  assert.equal(lim.v, '64%');
+  assert.equal(lim.d, 'last week 75%');
+  assert.deepEqual(lim.meter, { w: 64, tick: 75, aria: 'Week ended at 64% of the weekly limit; last week ended at 75%' });
+  // AND A PREVIOUS LETTER WITH NO READING IS A WEEK THERE IS NOTHING TO COMPARE WITH, not a week
+  // that ended at nought: Number(null) is nought, which is the coercion this file keeps closing
   for (const bad of [null, '', true, [], undefined, NaN]) {
-    const tag = ' = ' + JSON.stringify(bad);
-    assert.equal(R.headline({ end: { p: bad } }, null), '', 'the week ended at nothing' + tag);
-    // ...and the week BEFORE is held to it too. A previous letter with no reading is a week there
-    // is nothing to compare with, not a week that ended at nought: through the coercion this read
-    // "sixty-four points over the week before", off a figure nobody ever took
-    assert.equal(R.headline(row(W2, 64, true), { end: { p: bad } }), 'The week ended at 64%.',
-      'nothing to compare with' + tag);
+    const prev = Object.assign(row(W1, 75, true), { end: { p: bad, at: W2 } });
+    fresh({ letters: [prev, row(W2, 64, false)] });
+    const c = recap.page().view.sum[0];
+    assert.equal(c.d, '', 'no "last week" line = ' + JSON.stringify(bad));
+    assert.equal(c.meter.tick, null, 'and no tick');
   }
 });
 
-test('a figure inside a sentence is a word, and a reading stays a numeral', () => {
-  assert.equal(R.words(0), 'zero');
-  assert.equal(R.words(1), 'one');
-  assert.equal(R.words(19), 'nineteen');
-  assert.equal(R.words(20), 'twenty');
-  assert.equal(R.words(21), 'twenty-one');
-  assert.equal(R.words(70), 'seventy');
-  assert.equal(R.words(99), 'ninety-nine');
-  assert.equal(R.words(100), 'a hundred');
-  // outside the table it falls back to digits rather than to something wrong. Unreachable from a
-  // difference of two percentages, which is why the table is allowed to stop at a hundred
-  assert.equal(R.words(101), '101');
-  assert.equal(R.words(-1), '-1');
-  assert.equal(R.words(1.5), '1.5');
-  assert.equal(R.words(NaN), 'NaN');
+test('the figures are one fixed shape, and a dollar figure does not round a cheap week to nothing', () => {
+  assert.equal(Pi.fmtBig(670356000), '670M');
+  assert.equal(Pi.fmtBig(6200000), '6.2M');
+  assert.equal(Pi.fmtBig(56000), '56k');
+  assert.equal(Pi.fmtBig(999), '999');
+  // a figure that rounds into the next unit is written in it (a row total of 999,6xx was drawn
+  // as "1000k" in the first render of this page)
+  assert.equal(Pi.fmtBig(999.6), '1k');
+  assert.equal(Pi.fmtBig(999600), '1M');
+  assert.equal(Pi.fmtBig(999499), '999k');
+  assert.equal(Pi.fmtBig(999.6e6), '1B');
+  assert.equal(Pi.fmtBig(999.4e6), '999M');
+  assert.equal(Pi.dollars(306.4), '$306');
+  assert.equal(Pi.dollars(1234), '$1,234');
+  assert.equal(Pi.dollars(4.1), '$4.1');
+  assert.equal(Pi.dollars(1), '$1');
+  assert.equal(Pi.dollars(0.45), '$0.45');
+  assert.equal(Pi.dollars(0.001), '<$0.01', 'something ran, and it was not free');
+  assert.equal(Pi.dollars(0), '$0');
+  assert.equal(Pi.share(98, 100), '98%');
+  assert.equal(Pi.share(0.9, 100), '0.9%');
+  assert.equal(Pi.share(0.01, 100), '<0.1%');
+  assert.equal(Pi.share(1, 0), '', 'a share of nothing is not a figure');
 });
 
 test('the dates are one fixed shape, whatever the machine is set to', () => {
@@ -732,7 +865,7 @@ test('the dates are one fixed shape, whatever the machine is set to', () => {
 test('the empty page states the empty state and names the next reset when it knows it', () => {
   fresh();
   const bare = recap.emptyPage(null);
-  assert.equal(bare.title, 'Weekly letter');
+  assert.equal(bare.title, 'Weekly Recap');
   assert.equal(bare.text, 'No week has ended on this PC yet.');
   const next = T0 + 3 * DAY;
   assert.equal(recap.emptyPage(next).text,
@@ -747,60 +880,33 @@ test('the empty page states the empty state and names the next reset when it kno
   }
 });
 
-test('the coverage line appears only for a window this PC did not watch the start of', () => {
-  assert.equal(R.coverNote(row(W1, 64, true)), '', 'a reading an hour in: the week is covered');
-  assert.equal(R.coverNote(row(W1, 64, true, W1 + 24 * HOUR)), '', 'exactly a day: still covered');
-  // THE SPAN IN THE SENTENCE IS THE SPAN THE GATE MEASURED, which is first - from and not to -
-  // first: the line is there because the start was missed, so what it reports is how much of the
-  // start was missed. The old wording decided on one number and printed the other
-  assert.equal(R.coverNote(row(W1, 64, true, W1 + 4 * DAY)),
-    'The first reading of this window was taken four days after it opened.');
-  // ...and the figure is a WORD, like every other figure inside a sentence in this file (words())
-  assert.equal(R.coverNote(row(W1, 64, true, W1 + 6.6 * DAY)),
-    'The first reading of this window was taken seven days after it opened.');
-  // just past the gate: the one case that is singular, and the one that shows the rounding cannot
-  // reach nought without a floor being written for it
-  assert.equal(R.coverNote(row(W1, 64, true, W1 + 25 * HOUR)),
-    'The first reading of this window was taken one day after it opened.', 'singular');
-  assert.equal(R.coverNote({ from: 'x', to: 1, cover: { firstAt: 2 } }), '');
-  assert.equal(R.coverNote({ from: 1, to: 2 }), '', 'a letter with no cover block');
-  assert.equal(R.coverNote(null), '');
-  assert.equal(R.coverNote({ from: W1, to: 1, cover: 0 }), '', 'and a cover block that is not one');
-  // EVERY VALUE Number() TURNS INTO A NUMBER, on both of the two fields this reads. `from` is the
-  // one that printed: Number(null) is nought, so the window's opening landed on the epoch and the
-  // sentence read "the first reading of this window was taken 20837 days after it opened", in a
-  // permanent record, about a window that opened in 2027
-  for (const bad of [null, '', true, [], undefined, NaN]) {
-    const tag = ' = ' + JSON.stringify(bad);
-    assert.equal(R.coverNote({ from: bad, to: 1, cover: { firstAt: W1 + 4 * DAY } }), '', 'from' + tag);
-    assert.equal(R.coverNote({ from: W1, to: 1, cover: { firstAt: bad } }), '', 'firstAt' + tag);
-  }
-  // ...and the `firstAt` half needs a window that opened BEFORE the epoch to be caught at all,
-  // which is the whole reason it is written out here rather than left to the loop above: every
-  // value Number() makes a number of lands on nought or one, so against a real 2027 `from` the
-  // coerced span comes out negative and the gate closes for the wrong reason. Five days before
-  // 1970 is the one `from` that makes the coercion speak
-  //
-  // AND THE POSITIVE CONTROL STANDS FIRST, because the assertion after it is an empty string and an
-  // empty string is also what a fixture that never reached the gate answers: with the same `from`
-  // and a real first reading, this one SPEAKS. So the line below reads as "that value was refused"
-  // rather than as "the threshold never opened", and the day somebody tidies this `from` up to W1
-  // it is this line that fails instead of the next one going quietly vacuous
-  assert.equal(R.coverNote({ from: -5 * DAY, to: 1, cover: { firstAt: 0 } }),
-    'The first reading of this window was taken five days after it opened.',
-    'the fixture is inside the gate, so the refusal below is a refusal');
-  assert.equal(R.coverNote({ from: -5 * DAY, to: 1, cover: { firstAt: null } }), '',
-    'a first reading that is not a reading');
+test('hours the transcripts no longer held are not drawn, and one sentence says so', () => {
+  // A WINDOW WRITTEN DAYS AFTER IT ENDED: weekly.js keeps eight days of hours, so the oldest of
+  // them had been pruned when the letter was written (recap.js, build, cover.since). Those cells
+  // are not nought, they are unknown, so they are not drawn at all and the host says why
+  const from = W1, since = W1 + 2 * DAY;
+  const l = v2At(from, [[60, 1000, 10]], { cover: { pts: 3, firstAt: from + HOUR, since } });
+  const v = P.compose(l, null);
+  const heat = v.units.tok.when;
+  const drawn = heat.rows.reduce((a, r) => a + r.cells.filter(Boolean).length, 0);
+  assert.equal(drawn, 168 - 48, 'two days of the window are left out');
+  assert.equal(v.note, 'Hours before ' + heat.rows[heat.rows.findIndex((r) => r.cells.some(Boolean))].label
+    + ' ' + clock(since) + ' are left out: this recap was written more than a day after the week ended,'
+    + ' and only the last eight days of transcripts are read.');
+  // ...and a window written at its reset says nothing about it
+  assert.equal(P.compose(v2At(from, [[60, 1000, 10]]), null).note, '');
+  // the sentence is a description and nothing more
+  assert.ok(!/[!?]/.test(v.note) && !/—/.test(v.note));
 });
 
 test('a letter that cannot be dated never reaches the page', () => {
   // THE FIRST THING THIS PAGE SAYS IS A DATE, three times over: the tab's own name, the range at
   // the head of the sheet and the row of other weeks. All three go through label() and span(),
   // which are `new Date(Number(ms))`, so a `from` of null drew "Week of Jan 1" and "JAN 1 - JAN 1"
-  // -- a fabricated week in a record that cannot be corrected. heroOf already refused to draw such
-  // a letter, so the file was reading one field by two standards. The door is saneLetters, and
-  // every reader of `from` and `to` is behind it: label() and span() in this file, and heroOf's
-  // own three questions, which the door now asks all of (finite, inside Date's range, forwards)
+  // -- a fabricated week in a record that cannot be corrected. The door is saneLetters, and every
+  // reader of `from` and `to` is behind it: label() and span(), and the hour grid that is laid
+  // between the two (recappage.js, hourGrid). It asks three questions of them: finite, inside
+  // Date's range, and forwards
   const box = fresh({
     letters: [Object.assign(row(W1, 75, true), { from: null }), row(W2, 64, false)]
   });
@@ -840,37 +946,22 @@ test('a letter dated past the end of time never reaches the page either', () => 
   assert.equal(box.letters.length, 2, 'reading does not rewrite');
 });
 
-test('a letter whose end reading is gone keeps its sheet and loses one sentence', () => {
-  // THE DECISION THIS PINS, and it is the one thing the fix above had to choose. `end.p` is the
-  // only figure the head sentence has, so a letter without one says NOTHING at the head rather
-  // than naming a percentage nobody read. What it does not do is refuse the letter: the days, the
-  // tokens, the two lists and the three totals are intact, and a page that denied the letter
-  // existed would leave the header's bubble counting one the reader cannot open. An empty head is
-  // a sentence lost and not a hole, which is what forecast.js does with no wall to name
-  // THE PIN IS A MINUTE LATER THAN THE CURVE'S LAST ROW, which is what a real letter holds: build()
-  // takes the LATER of the mark and the curve's tail, and the mark is normally the newer of the
-  // two. It read `- HOUR` here, the same moment as row()'s own tail, and that made this test pass
-  // for the wrong reason: heroPoints drops a pin that is not later than the curve BEFORE it ever
-  // asks whether the pin is a reading, so `Number.isFinite` could be rewritten as the coercing kind
-  // with the whole suite green (mutation, 2026-12-07). A minute later and the finiteness check is
-  // the only thing standing between this letter and a third point at [null, at]
-  const l = Object.assign(row(W2, 64, false), { end: { p: null, at: W2 + 7 * DAY - MIN } });
-  fresh({ letters: [l] });
-  const p = recap.page();
-  assert.equal(p.head, '', 'no reading, no head sentence');
-  assert.equal(p.title, 'Week of ' + R.label(W2), 'and the week is still named');
-  assert.equal(p.range, R.span(W2, W2 + 7 * DAY));
-  assert.equal(p.letter.req, 1, 'and the rest of the record is still on the page');
-  assert.equal(p.tok, 1);
-  assert.deepEqual(recap.counts(), { n: 1, unread: 1 });
-  // the curve's end pin is dropped by the same rule, so the chart and the head cannot disagree
-  // about whether that reading happened. The pin stands a minute PAST the curve's last row here
-  // (see above), so the only thing dropping it is that `null` is not a percentage
-  assert.equal(R.heroPoints(l).length, 2, 'the pin is not a reading either');
-  assert.deepEqual(R.heroPoints(l).map((q) => q[1] - W2),
-    [HOUR, 7 * DAY - HOUR], 'and what is left is the stored curve, both rows of it');
-  assert.equal(p.thin, 'Two readings of the account\'s percentage were taken in this window.',
-    'so the page is not silent: the line that counts the readings still speaks');
+test('a letter whose end reading is gone keeps its sheet and loses one figure', () => {
+  // THE DECISION THIS PINS. `end.p` is the limit figure, so a letter without one draws three
+  // figures rather than a percentage nobody read. What it does not do is refuse the letter: the
+  // tokens, the hours and the lists are intact, and a page that denied the letter existed would
+  // leave the header's bubble counting one the reader cannot open
+  for (const bad of [null, '', true, [], undefined, NaN]) {
+    const l = Object.assign(row(W2, 64, false), { end: { p: bad, at: W2 + 7 * DAY - MIN } });
+    fresh({ letters: [l] });
+    const p = recap.page();
+    assert.deepEqual(p.view.sum.map((c) => c.k), ['tokens on this PC', 'requests', 'API-equivalent'],
+      'no reading, no limit figure = ' + JSON.stringify(bad));
+    assert.equal(p.title, 'Weekly Recap · ' + R.label(W2), 'and the week is still named');
+    assert.equal(p.range, R.span(W2, W2 + 7 * DAY));
+    assert.equal(p.view.sum[0].v, '1', 'and the rest of the record is still on the page');
+    assert.deepEqual(recap.counts(), { n: 1, unread: 1 });
+  }
 });
 
 test('a letter written by the writing side above reads back as a page', async () => {
@@ -885,10 +976,16 @@ test('a letter written by the writing side above reads back as a page', async ()
   assert.equal(box.letters.length, 2);
   const p = recap.page();
   assert.equal(p.letter.id, B, 'the newest');
-  assert.equal(p.title, 'Week of ' + R.label(p.letter.from));
+  assert.equal(p.letter.v, 2, 'written by this version');
+  assert.equal(p.title, 'Weekly Recap \u00b7 ' + R.label(p.letter.from));
   assert.equal(p.range, R.span(p.letter.from, p.letter.to));
-  assert.equal(p.head, 'The week ended at 55%, fifteen points over the week before.');
-  assert.equal(p.note, '', 'a week watched from the start carries no coverage line');
+  // the week before is the first letter, whose window closed where this one opened
+  assert.equal(p.view.sum[0].v, '55%');
+  assert.equal(p.view.sum[0].d, 'last week 40%');
+  // an empty projects directory: no tokens on this PC, so the blocks give way to one sentence
+  assert.equal(p.view.blank, Pi.BLANK);
+  assert.equal(p.view.units, null);
+  assert.equal(p.view.note, '', 'a week written at its reset carries no retention line');
   assert.deepEqual(p.nav, [{ id: A, label: R.label(T0 - 7 * DAY) }]);
   assert.deepEqual(recap.counts(), { n: 2, unread: 2 }, 'a letter is written unread');
   assert.equal(recap.markRead(p.letter.id), true);
@@ -896,148 +993,194 @@ test('a letter written by the writing side above reads back as a page', async ()
 });
 
 // ---------------------------------------------------------------------------------------------
-// 7. the hero curve
+// 7. the page's composition (recappage.js)
 // ---------------------------------------------------------------------------------------------
-// TWO MEASURED NUMBERS DECIDE WHAT THIS CHART LOOKS LIKE and both of them are in recap.js with the
-// measurement written beside them. A measurement a comment claims and nothing checks is the defect
-// this repository carried for nineteen releases, so they are checked here, at both sides of each.
-//
-// What is asserted is the HOST's answer and not a rendered picture: whether two readings have a
-// stretch nobody watched between them is a statement about the week, and the page is handed the
-// answer (letterview.js draws it, and test/letter.test.js runs that file over this shape).
+// EVERYTHING THE PAGE DRAWS IS DECIDED HERE: the levels of the hour grid, the busiest hour and
+// day, the order of every list and every figure as a string. letterview.js draws the answer and
+// test/letter.test.js runs that file over it; what is asserted here is the answer itself.
 
-// A letter with a curve written out moment by moment. `pairs` is [p, hours-after-the-open]
-function withCurve(pairs, endPair) {
-  const from = W1, to = W1 + 7 * DAY;
-  const curve = pairs.map(([p, h]) => [p, from + Math.round(h * HOUR)]);
-  const e = endPair ? { p: endPair[0], at: from + Math.round(endPair[1] * HOUR) }
-    : { p: curve[curve.length - 1][0], at: curve[curve.length - 1][1] };
-  return { v: 1, id: to, from, to, takenAt: to, read: false, curve, end: e,
-    tokens: {}, req: 0, cost: 0, days: [], projects: [], models: [],
-    cover: { pts: curve.length, firstAt: curve[0][1], lastAt: e.at, days: 0 }, tier: TIER };
+// A V2 letter opening at `from`, in the shape recap.js writes. `active` is [hour index, tokens,
+// cents]; everything else is a small real week, which `over` replaces field by field
+function v2At(from, active, over) {
+  const t = new Array(168).fill(0), c = new Array(168).fill(0);
+  for (const [i, tok, cents] of active) { t[i] = tok; c[i] = cents; }
+  const sum = active.reduce((a, e) => a + e[1], 0);
+  const cost = active.reduce((a, e) => a + e[2], 0) / 100;
+  return Object.assign({
+    v: 2, id: from + 7 * DAY, from, to: from + 7 * DAY, takenAt: from + 7 * DAY, read: false,
+    end: { p: 50, at: from + 7 * DAY - HOUR },
+    tokens: { input: 0, output: 0, cache_creation: 0, cache_read: sum }, req: 10, cost,
+    hours: { t, c }, projects: [], models: [], agents: [],
+    kc: { input: 0, output: 0, cache_creation: 0, cache_read: cost },
+    cover: { pts: 5, firstAt: from + HOUR, since: from }, tier: TIER
+  }, over);
 }
-const gaps = (h) => h.runs.map((r) => r.gap);
-const atHours = (h, v) => Math.round((v - h.from) / HOUR * 100) / 100;
+function clock(ms) { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+// a local 22:00, so the window touches eight calendar days whatever zone the suite runs in, taken
+// up to the next whole hour of the epoch because that is where a letter's hours start (weekly.js,
+// hourBase). In a zone half an hour off UTC that is 22:30, and every clock below reads :30
+const L0 = Math.ceil(new Date(2027, 0, 11, 22, 0, 0).getTime() / HOUR) * HOUR;
+const cellsOf = (w) => w.rows.reduce((a, r) => a.concat(r.cells.filter(Boolean)), []);
 
-test('six hours is the line between a solid segment and a dashed one, on both sides of it', () => {
-  assert.equal(R.MAX_GAP_MS, 6 * HOUR, 'the threshold this suite is written against');
-  // five hours fifty-nine, six exactly, six and a minute: the first two are watched and the third
-  // is not. The boundary is the one a comparison can be written the wrong way round at
-  const h = R.heroOf(withCurve([[2, 0], [3, 5.9833], [4, 11.9833], [5, 18.0167]]));
-  assert.deepEqual(gaps(h), [0, 1], 'one solid run of two segments, then the gap');
-  assert.deepEqual(h.runs[0].pts.map((q) => atHours(h, q[1])), [0, 5.98, 11.98],
-    'five hours fifty-nine and six hours exactly are both inside the solid run');
-  assert.deepEqual(h.runs[1].pts.map((q) => atHours(h, q[1])), [11.98, 18.02],
-    'and six hours and two minutes is a run of its own');
-  // THE RUNS SHARE A POINT, which is what keeps the line joined across a gap: what changes there is
-  // the stroke and not the path. A gap drawn as a break would say the curve stopped
-  assert.deepEqual(h.runs[0].pts[h.runs[0].pts.length - 1], h.runs[1].pts[0], 'joined');
+test('the hours are laid on calendar days, and the levels are quartiles of the hours that ran', () => {
+  const ten = Array.from({ length: 10 }, (_, k) => [10 + k * 12, (k + 1) * 100, k + 1]);
+  const w = P.compose(v2At(L0, ten), null).units.tok.when;
+  assert.equal(w.kind, 'heat');
+  assert.equal(w.rows.length, 8, 'a window that opens at 22:00 touches eight calendar days');
+  assert.equal(w.rows[0].cells.filter(Boolean).length, 2, 'the first day holds its last two hours');
+  assert.equal(w.rows[7].cells.filter(Boolean).length, 22, 'and the last its first twenty-two');
+  assert.equal(cellsOf(w).length, 168, 'every hour of the window is a cell, and no other');
+  // FOUR QUARTILES OF THE HOURS THAT RAN, nought for the rest. 100..1000: the cuts fall at 300, 500
+  // and 700, so the levels come out three, two, two and three
+  const count = (lv) => cellsOf(w).filter((c) => c.l === lv).length;
+  assert.deepEqual([count(1), count(2), count(3), count(4)], [3, 2, 2, 3]);
+  assert.equal(count(0), 158, 'every hour that did not run is level nought');
+  assert.equal(w.legend, true, 'ten hours: the legend explains real levels');
+  assert.deepEqual(w.foot, ['10 active hours', 'Peak ' + w.rows.find((r) => r.cells.some((c) => c && c.pk)).label + ' ' + clock(L0 + (10 + 9 * 12) * HOUR)]);
+  // the "All week" row: one bar per hour of the day, the busiest at full height
+  assert.equal(w.hod.bars.length, 24);
+  assert.equal(w.hod.bars[w.hod.top].h, 100);
+  assert.equal(w.hod.label, clock(L0 + (10 + 9 * 12) * HOUR), 'its clock is written beside it');
+  // ...UNDER EIGHT, quartiles are not a distribution: every lit hour is full and no legend is drawn
+  const few = P.compose(v2At(L0, ten.slice(0, 7)), null).units.tok.when;
+  assert.deepEqual(cellsOf(few).filter((c) => c.l > 0).map((c) => c.l), [4, 4, 4, 4, 4, 4, 4]);
+  assert.equal(few.legend, false);
+  assert.equal(Pi.FEW_HOURS, 8);
 });
 
-test('a gap in the middle leaves a solid run on either side of it', () => {
-  const h = R.heroOf(withCurve([[2, 0], [3, 2], [4, 4], [5, 16], [6, 18], [7, 20]]));
-  assert.deepEqual(gaps(h), [0, 1, 0], 'solid, dashed, solid');
-  assert.equal(h.runs[0].pts.length, 3);
-  assert.equal(h.runs[1].pts.length, 2, 'a gap is always one segment of its own');
-  assert.equal(h.runs[2].pts.length, 3);
+test('the peak is the first busiest hour, and the busiest day is the one drawn in ink', () => {
+  const w = P.compose(v2At(L0, [[5, 900, 1], [30, 900, 1], [31, 50, 1]]), null).units.tok.when;
+  const pk = cellsOf(w).filter((c) => c.pk);
+  assert.equal(pk.length, 1, 'one peak, even on a tie');
+  assert.ok(/ · 900 tokens$/.test(pk[0].t));
+  const peakRow = w.rows.findIndex((r) => r.cells.some((c) => c && c.pk));
+  assert.equal(peakRow, w.rows.findIndex((r) => r.cells.some((c) => c && c.t.indexOf(clock(L0 + 5 * HOUR)) > 0)),
+    'and it is the earlier of the two');
+  assert.equal(w.rows.filter((r) => r.top).length, 1, 'one busiest day');
+  assert.equal(w.rows.find((r) => r.top).total, '950', 'the day with 900 + 50');
+  // the grid's own description, for a reader who cannot see it, is the host's sentence too
+  assert.ok(/^Tokens by hour\. 3 active hours\. Busiest day .+, 950 tokens\. Peak hour .+, 900 tokens\.$/.test(w.aria), w.aria);
 });
 
-test('the curve ends at the last reading and not at the last rise', () => {
-  // the week went quiet twenty hours before it closed: forecast.js has no row for those hours and
-  // `end` is the reading that was still being taken (recap.js, build)
-  const h = R.heroOf(withCurve([[2, 0], [3, 2], [4, 4], [5, 6]], [5, 148]));
-  const last = h.runs[h.runs.length - 1].pts.slice(-1)[0];
-  assert.deepEqual([last[0], atHours(h, last[1])], [5, 148], 'the curve reaches the end pin');
-  assert.deepEqual(h.last, { p: 5, at: W1 + 148 * HOUR, label: '5%' }, 'and so does the point drawn');
-  assert.equal(h.runs[h.runs.length - 1].gap, 1, 'a 142-hour flat tail is not a watched stretch');
-  // ...and a pin that is NOT later than the curve adds nothing: build() already took the newer of
-  // the two, so an equal one here is the same reading twice
-  const g = R.heroOf(withCurve([[2, 0], [3, 2], [4, 4], [5, 6]], [5, 6]));
-  assert.equal(R.heroPoints(withCurve([[2, 0], [3, 2], [4, 4], [5, 6]], [5, 6])).length, 4);
-  assert.deepEqual(g.last, { p: 5, at: W1 + 6 * HOUR, label: '5%' });
+test('the lists are sorted by the value shown, six and then Other', () => {
+  // THE REPORTED FAULT: lists were ranked by cost and drawn as tokens, so they read as unsorted.
+  // Eight projects whose token order and cost order differ, as weekly.js's union keeps them
+  const projects = [
+    { n: 'a', t: 800, c: 1 }, { n: 'b', t: 700, c: 8 }, { n: 'c', t: 600, c: 2 }, { n: 'd', t: 500, c: 7 },
+    { n: 'e', t: 400, c: 3 }, { n: 'f', t: 300, c: 6 }, { n: 'g', t: 200, c: 4 }, { n: 'h', t: 100, c: 5 }
+  ];
+  const l = v2At(L0, [[3, 3600, 3600]], { projects, cost: 36, tokens: { input: 0, output: 0, cache_creation: 0, cache_read: 3600 } });
+  const v = P.compose(l, null);
+  const tok = v.units.tok.lists[0][0], usd = v.units.usd.lists[0][0];
+  assert.equal(tok.label, 'By project');
+  assert.deepEqual(tok.rows.map((r) => r.n), ['a', 'b', 'c', 'd', 'e', 'f', 'Other'], 'by tokens');
+  assert.deepEqual(usd.rows.map((r) => r.n), ['b', 'd', 'f', 'h', 'g', 'e', 'Other'], 'by dollars');
+  assert.equal(tok.rows[6].v, '300', 'Other is what the six did not hold: 3,600 less 3,300');
+  assert.equal(usd.rows[6].v, '$3', 'and in dollars, 36 less 33');
+  assert.equal(tok.rows[0].w, 100, 'the bar is scaled to the longest row of the list');
+  assert.equal(tok.rows[5].w, 38);
+  assert.equal(tok.rows[0].s, '22%', 'and the share is of the whole week');
+  // ...and every row says what it is in words, for the hover
+  assert.equal(tok.rows[0].t, 'a: 800 tokens, 22%');
 });
 
-test('under four readings there is no curve at all, and a sentence says how few there were', () => {
-  assert.equal(R.MIN_HERO_PTS, 4);
-  const three = withCurve([[2, 0], [3, 2], [4, 4]]);
-  assert.equal(R.heroOf(three), null, 'three readings are not a shape');
-  assert.equal(R.thinNote(three),
-    'Three readings of the account\'s percentage were taken in this window.');
-  // the fourth is the first one drawn, and the sentence goes away with it
-  const four = withCurve([[2, 0], [3, 2], [4, 4], [5, 6]]);
-  assert.ok(R.heroOf(four), 'four is a curve');
-  assert.equal(R.thinNote(four), '', 'and then nothing is said about how many there were');
-  // THE SINGULAR IS NOT THE DESIGN'S, which wrote only the plural: a window a machine was on for
-  // one poll of is a window this product can be installed in the middle of
-  assert.equal(R.thinNote(withCurve([[61, 3]])),
-    'One reading of the account\'s percentage was taken in this window.');
-  assert.equal(R.thinNote(withCurve([[2, 0], [3, 2]])),
-    'Two readings of the account\'s percentage were taken in this window.');
-  // ...and a letter with no curve left at all says nothing rather than saying nought
-  assert.equal(R.thinNote({ from: W1, to: W1 + 7 * DAY, curve: [] }), '');
+test('a local model has no price: it says local and stands last in dollars, and its tokens still count', () => {
+  const models = [{ n: 'Opus 5.5', t: 1000, c: 9 }, { n: 'qwen3.8:27b', t: 5000, c: 0, l: 1 }];
+  const l = v2At(L0, [[3, 6000, 900]], { models, cost: 9 });
+  const v = P.compose(l, null);
+  const tok = v.units.tok.lists[0][1].rows, usd = v.units.usd.lists[0][1].rows;
+  assert.deepEqual(tok.map((r) => r.n), ['qwen3.8:27b', 'Opus 5.5'], 'in tokens it is the biggest');
+  assert.deepEqual(usd.map((r) => [r.n, r.v, r.w, r.local]), [['Opus 5.5', '$9', 100, false], ['qwen3.8:27b', 'local', null, true]],
+    'in dollars it has no figure and no bar, and stands last');
+  assert.equal(usd[1].t, 'qwen3.8:27b: no API price (local model)');
+  // a whole week of local models has nothing to rank in dollars, so there is no dollar side at all
+  const free = P.compose(v2At(L0, [[3, 6000, 0]], { models: [models[1]], cost: 0 }), null);
+  assert.equal(free.units.usd, undefined);
 });
 
-test('the host sends no vertical rules, because the two charts share no coordinate', () => {
-  const h = R.heroOf(withCurve([[2, 0], [3, 2], [4, 4], [5, 6]]));
-  // SIX DAY BOUNDARIES WERE SENT FROM HERE UNTIL 2026-12-07, and heroOf's own header says at
-  // length why they went: the day row under the curve is seven or eight NAMED cells with its own
-  // origin and its own y, so an unlabelled rule above a named column is an invitation to read one
-  // coordinate across both. What is asserted is an ABSENCE, because an absence is the thing a
-  // later tidy-up fills in: a bare axis reads as an oversight to whoever did not read the header
-  assert.ok(!('ticks' in h), 'the field is gone and not left empty to be filled in');
-  assert.deepEqual(Object.keys(h).sort(), ['from', 'last', 'runs', 'to'],
-    'the whole of what heroOf answers: the domain, the runs and the one point');
-  // ...and a span no week could have is still answered, which is what the removed cap was for
-  const wide = withCurve([[2, 0], [3, 2], [4, 4], [5, 6]]);
-  wide.to = wide.from + 400 * DAY;
-  assert.ok(R.heroOf(wide), 'a 400 day span draws a curve and asks for no rules to be counted');
+test('agents carry how many times each ran', () => {
+  const agents = [{ k: 'main', t: 900, c: 9, r: 11 }, { k: 'designer', t: 300, c: 3, r: 1 }, { k: 'code-reviewer', t: 200, c: 2, r: 9 }];
+  const l = v2At(L0, [[3, 1400, 1400]], { agents, cost: 14 });
+  const rows = P.compose(l, null).units.tok.lists[1][0].rows;
+  assert.deepEqual(rows.map((r) => [r.n, r.s]), [['Main sessions', '11 sessions'], ['designer', '1 run'], ['code-reviewer', '9 runs']]);
+  // a V1 letter kept only the main sessions' share of each day, so it has two rows and no counts
+  fresh({ letters: [Object.assign(row(W1, 75, false), { days: [{ d: '2027-01-10', t: 10, m: 6 }], tokens: { input: 10 } })] });
+  const v1 = recap.page().view.units.tok.lists[1][0].rows;
+  assert.deepEqual(v1.map((r) => [r.n, r.v]), [['Main sessions', '6'], ['Subagents', '4']]);
 });
 
-test('a hand-edited curve cannot make a shape out of nothing', () => {
-  const base = withCurve([[2, 0], [3, 2], [4, 4], [5, 6]]);
-  assert.equal(R.heroOf(Object.assign({}, base, { curve: 'nope' })), null);
-  assert.equal(R.heroOf(Object.assign({}, base, { from: null })), null, 'no x domain, no curve');
-  assert.equal(R.heroOf(Object.assign({}, base, { to: base.from })), null, 'and none of zero width');
-  // pairs that are not pairs, and a moment that does not move forward: the gap arithmetic reads
-  // the difference between neighbours, so a series that does not rise is dropped to one that does.
-  //
-  // AND FOUR VALUES Number() WOULD TURN INTO A NUMBER, which is what this fixture was missing: it
-  // held a string and a NaN, and Number() makes NaN of both, so heroPoints's Number.isFinite could
-  // be rewritten as the coercing kind with the whole suite green (mutation, 2026-12-07). Number
-  // (null) and Number('') and Number([]) are nought and Number(true) is one, so under that
-  // rewrite each of these pairs reaches the plot: the two that stand FIRST are the ones that
-  // matter most, because an empty series is a series the rising check cannot drop anything from,
-  // and a [null, null] admitted there draws a ghost point in the plot's bottom left corner
-  const messy = Object.assign({}, base, {
-    curve: [[1, null], [null, null], [2, base.from], 'x', [3, base.from + HOUR],
-      ['', base.from + 85 * MIN], [4, base.from], [5, NaN], [true, base.from + 95 * MIN],
-      [6, base.from + 2 * HOUR], [[], base.from + 150 * MIN], [7, base.from + 3 * HOUR]]
-  });
-  const h = R.heroOf(messy);
-  // the four pairs that rise, and then base's own end pin, which is later than all of them
-  assert.equal(R.heroPoints(messy).length, 5);
-  assert.deepEqual(R.heroPoints(messy).map((q) => q[0]), [2, 3, 6, 7, 5],
-    'every percentage drawn is a number this file wrote, and nothing Number() made one of');
-  assert.deepEqual(h.runs[0].pts.map((q) => q[0]), [2, 3, 6, 7, 5]);
+test('a V1 cost that priced a local model as Opus is drawn as written and never compared', () => {
+  // UNTIL 1.54.0 A MODEL WITH NO API PRICE WAS PRICED AS OPUS (weekly.js, CLAUDE_RE), and a V1
+  // letter that ran one has that figure for good: a stored letter is never rewritten. So its cost
+  // is drawn as it was written, and a "vs" between it and a V2 cost is a comparison of two prices
+  const cur = v2At(W2, [[3, 1000, 1000]], { cost: 10 });
+  const clean = Object.assign(row(W1, 75, true), { cost: 20, models: [{ n: 'Opus 5.5', t: 1, c: 20 }] });
+  const local = Object.assign(row(W1, 75, true), { cost: 20, models: [{ n: 'qwen3.8:27b', t: 1, c: 20 }] });
+  assert.equal(P.compose(cur, clean).sum[3].d, '−50% vs last week', 'a Claude-only week compares');
+  assert.equal(P.compose(cur, local).sum[3].d, '', 'a week that ran a local model does not');
+  assert.notEqual(P.compose(cur, local).sum[1].d, '', 'tokens are tokens either way, so that comparison stands');
+  assert.equal(Pi.costComparable(local), false);
+  assert.equal(Pi.costComparable(cur), true, 'a V2 letter was priced by this version');
+  // ...and the figure's own tooltip says which rule priced it, so it is true of each letter
+  const tip = (l) => P.compose(l, null).sum[3].title;
+  assert.equal(tip(cur), '$10.00 at API prices. Local models have no API price and count as nothing');
+  assert.equal(tip(local), '$20.00 at API prices. Written before 1.54.0, which priced models with no API price as Opus');
+  assert.equal(tip(clean), '$20.00 at API prices', 'a Claude-only V1 week makes no claim about local models');
 });
 
-test('page() carries the curve and the sentence that stands in for it', () => {
-  // row() writes a two-point curve, which is the thin state end to end through the real door
-  fresh({ letters: [row(W1, 75, true), row(W2, 64, false)] });
-  const p = recap.page();
-  assert.equal(p.hero, null, 'two readings draw no curve');
-  assert.equal(p.thin, 'Two readings of the account\'s percentage were taken in this window.');
-  // ...and a letter with a curve in it carries the runs instead, with nothing said about how few
-  const long = withCurve([[2, 0], [3, 2], [4, 4], [5, 6], [6, 30]]);
-  long.id = W3 + 7 * DAY; long.from = W3; long.to = W3 + 7 * DAY;
-  long.curve = long.curve.map(([q, at]) => [q, at - W1 + W3]);
-  long.end = { p: 6, at: W3 + 30 * HOUR };
-  fresh({ letters: [long] });
-  const q = recap.page();
-  assert.equal(q.thin, '');
-  assert.deepEqual(q.hero.runs.map((r) => r.gap), [0, 1]);
-  assert.equal(q.hero.last.label, '6%');
-  assert.equal(q.hero.from, W3);
+test('last week is the week straight before, or nothing', () => {
+  // a week nobody wrote a letter for (the machine was off across a reset) does not turn the week
+  // before it into "last week"
+  fresh({ letters: [row(W1, 75, true), row(W3, 64, false)] });
+  const sum = recap.page().view.sum;
+  assert.equal(sum[0].d, '', 'no "last week" line');
+  assert.equal(sum[0].meter.tick, null, 'and no tick');
+  assert.ok(sum.every((c) => !c.d), 'and no comparison under any figure');
+  fresh({ letters: [row(W2, 75, true), row(W3, 64, false)] });
+  assert.equal(recap.page().view.sum[0].d, 'last week 75%', 'the adjacent week is last week');
+});
+
+test('a hand-edited hours block cannot make a grid out of nothing', () => {
+  const l = v2At(L0, [[3, 1000, 10]]);
+  l.hours.t[4] = 'lots'; l.hours.t[5] = -9; l.hours.t[6] = null; l.hours.t[7] = true; l.hours.c[3] = NaN;
+  const w = P.compose(l, null).units.tok.when;
+  assert.deepEqual(cellsOf(w).filter((c) => c.l > 0).length, 1, 'one hour ran, whatever else the slots hold');
+  const usd = P.compose(l, null).units.usd;
+  assert.ok(usd, 'the letter\'s cost is still a cost');
+  assert.equal(cellsOf(usd.when).filter((c) => c.l > 0).length, 0, 'but no hour has a readable one');
+  // hours that are not a block at all, or a window no week could be: no grid, and no throw
+  assert.equal(P.compose(v2At(L0, [[3, 1000, 10]], { hours: 'x' }), null).units.tok.when, null);
+  const wide = v2At(L0, [[3, 1000, 10]]);
+  wide.from = 0;
+  assert.equal(P.compose(wide, null).units.tok.when, null, 'a span of decades is not laid out hour by hour');
+  assert.equal(Pi.MAX_SPAN, 8 * DAY);
+});
+
+// THE CLOCKS CHANGE INSIDE SOME WEEKS, and the grid is laid on local calendar days. The suite runs
+// in whatever zone the machine is in, which may have no daylight saving at all, so this one test
+// moves itself into a zone that does (Node reads process.env.TZ again on assignment) and puts the
+// machine's zone back whatever happens
+test('a week the clocks change in keeps every token: the repeated hour is one cell, the skipped one none', () => {
+  const was = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const week = (y, m, d) => {
+      const from = Math.ceil(new Date(y, m, d, 22, 0, 0).getTime() / HOUR) * HOUR;
+      return v2At(from, Array.from({ length: 168 }, (_, i) => [i, 1000 + i, 1]));
+    };
+    const all = Array.from({ length: 168 }, (_, i) => 1000 + i).reduce((a, b) => a + b, 0);
+    // 2026-11-01, 02:00 back to 01:00: two hours of the week share one local hour
+    const back = Pi.hourGrid(week(2026, 9, 28));
+    assert.equal(back.cells.length, 167, 'the repeated 01:00 is one cell');
+    assert.equal(back.cells.reduce((a, c) => a + c.t, 0), all, 'holding both hours');
+    // 2027-03-14, 02:00 forward to 03:00: that day has twenty-three hours, and nothing is lost
+    const fwd = Pi.hourGrid(week(2027, 2, 10));
+    const rows = P.compose(week(2027, 2, 10), null).units.tok.when.rows;
+    assert.equal(rows.find((r) => r.label === 'Sun').cells.filter(Boolean).length, 23);
+    assert.equal(fwd.cells.reduce((a, c) => a + c.t, 0), all);
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
 });
 
 (async () => {

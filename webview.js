@@ -1056,10 +1056,39 @@
   // WHAT THE HOST SAID IS TWO NUMBERS (recap.counts), and this works nothing out from them beyond
   // which of two glyphs to draw. Nothing here knows what a week was, which letter is newest, or
   // whether one is worth reading.
+  //
+  // THE WAITING STATE SAYS SO IN WORDS (1.54.0): "Check your weekly recap!" beside the glyph, then
+  // "Weekly recap" where the sidebar is too narrow for that, then the glyph alone. Both texts are in
+  // the markup and CSS shows one (styles.js, .bubble.letter.say); which one is fitBubble's call,
+  // by measurement. The accessible name is the visible text, so only the glyph-only state carries
+  // an aria-label (and a title, since it is then a picture with no words).
   var BUBBLE_LETTER = (el('cucLetter') || {}).innerHTML || '';
   var BUBBLE_HEART = (el('bubble') || {}).innerHTML || '';
-  var BUBBLE_SAYS = 'Open the weekly letter';
+  var BUBBLE_SAYS = 'Check your weekly recap';
+  var BUBBLE_TEXT = '<span class="say1">Check your weekly recap!</span><span class="say2">Weekly recap</span>';
   var _bubble = '';                  // '' until a letter exists at all, then 'letter' or 'heart'
+  // THE FIT LADDER, the same shape as fitCredits above: the long line, then the short one, then the
+  // glyph. It fits while the bubble's right edge stays 6px clear of the fold button's box (.hactions),
+  // which is the one thing to its right that it may not cover. A bubble that measures nothing (not
+  // laid out yet, or a test DOM) is left as it is rather than folded to the glyph
+  function fitBubble() {
+    var b = el('bubble'); if (!b || !b.classList.contains('say')) return;
+    // a rect taken mid-pop is a scaled one (the pop is a transform), so the fit waits for its end
+    if (b.classList.contains('pop')) return;
+    var head = b.closest ? b.closest('.head') : null;
+    var tog = head ? head.querySelector('.hactions') : null;
+    if (!tog) return;
+    // asked BEFORE the classes come off: a hidden panel measures zero, and the state it was last
+    // fitted to is the right one to keep until it can be measured again
+    if (!(b.getBoundingClientRect().width > 0)) return;
+    b.classList.remove('fit1', 'fit2');
+    var room = function () { return tog.getBoundingClientRect().left - 6 - b.getBoundingClientRect().right; };
+    if (room() < 0) b.classList.add('fit1');
+    if (room() < 0) b.classList.add('fit2');
+    var bare = b.classList.contains('fit2');
+    if (bare) { b.setAttribute('aria-label', BUBBLE_SAYS); b.title = BUBBLE_SAYS; }
+    else { b.removeAttribute('aria-label'); b.removeAttribute('title'); }
+  }
   function renderBubble(r) {
     var b = el('bubble'); if (!b) return;
     if (!r || !r.n) return;          // see above: there is no letter, so there is nothing to say
@@ -1067,18 +1096,19 @@
     if (want === _bubble) return;    // a push every ten seconds may not replay the pop
     _bubble = want;
     if (want === 'letter') {
-      if (BUBBLE_LETTER) b.innerHTML = BUBBLE_LETTER;
-      b.classList.add('letter');
+      if (BUBBLE_LETTER) b.innerHTML = BUBBLE_LETTER + BUBBLE_TEXT;
+      b.classList.add('letter', 'say');
       b.disabled = false;
       b.removeAttribute('aria-hidden');
-      b.setAttribute('aria-label', BUBBLE_SAYS);
-      b.title = BUBBLE_SAYS;
+      b.removeAttribute('aria-label');
+      b.removeAttribute('title');
+      fitBubble();
       // one pop, on the first paint after it arrived. The class is dropped on animationend below,
       // so it is the arrival that plays it and never a later push
       if (!_reduceMotion) { b.classList.remove('pop'); void b.getBoundingClientRect(); b.classList.add('pop'); }
     } else {
       if (BUBBLE_HEART) b.innerHTML = BUBBLE_HEART;
-      b.classList.remove('letter');
+      b.classList.remove('letter', 'say', 'fit1', 'fit2');
       b.classList.remove('pop');
       // ...and the tab stop goes with it. A heart does nothing, and a control that does nothing is
       // a stop a keyboard reader has to pass through to get to the credits button
@@ -1091,7 +1121,7 @@
   var _bubbleEl = el('bubble');
   if (_bubbleEl) {
     _bubbleEl.addEventListener('animationend', function (e) {
-      if (e.animationName === 'bubPop') _bubbleEl.classList.remove('pop');
+      if (e.animationName === 'bubPop') { _bubbleEl.classList.remove('pop'); fitBubble(); }
     });
     // The press asks the HOST to open the letter and says nothing about which one: the newest
     // unread is the host's answer (extension.js), and a page that named an id would be the panel
@@ -3834,9 +3864,9 @@
     var rc = lastData && lastData.recap;
     if (rc && rc.n) {
       h += '<div class="wk-hr"></div>'
-        + '<button type="button" class="wk-letter" id="wkLetter" title="Open the weekly letter">'
+        + '<button type="button" class="wk-letter" id="wkLetter" title="Open the weekly recap">'
         + '<svg width="9" height="9" viewBox="0 0 9 9" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M.8 4.5h6.6M4.8 1.9l2.7 2.6-2.7 2.6"/></svg>'
-        + 'Last week\'s letter</button>';
+        + 'Last week\'s recap</button>';
     }
     var first = !body.querySelector('.wk-share');
     body.innerHTML = first ? '<div class="wk-in">' + h + '</div>' : h;
@@ -4001,6 +4031,8 @@
     // a game whose layout depends on the width redraws itself, but never mid-pacing
     var live = PANELS[curGame()];
     if (live && live.node && live.resize && !_hold) live.resize();
+    // the header's room moved, so the waiting bubble may need a shorter line, or may have room again
+    fitBubble();
   }
   var _rzt;
   if (window.ResizeObserver) { new ResizeObserver(function () { clearTimeout(_rzt); _rzt = setTimeout(applyResponsive, 160); }).observe(document.body); }

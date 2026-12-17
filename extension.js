@@ -391,7 +391,8 @@ function accrueDrive(s, o, u, t, nowMs) {
   }
   // A line with no message.id cannot be recognised again, so it is counted as it stands: the same
   // concession usage.js makes, and for the same reason
-  if (grew) drive.add(s.recent, t, weekly.costOf(o.message && o.message.model, delta), nowMs);
+  // weighed by workOf and not costOf: a local model costs nothing but is still work (weekly.js)
+  if (grew) drive.add(s.recent, t, weekly.workOf(o.message && o.message.model, delta), nowMs);
   if (!key) return;
   // `b` is the LATEST cell this response has written into, not its first, so the key is always at
   // least as young as every cell it is answering for: a key cut while one of its cells was still in
@@ -1974,9 +1975,10 @@ class UsageViewProvider {
 }
 
 // ---------------------------------------------------------------------------------------------
-// THE WEEKLY LETTER'S TAB
+// THE WEEKLY RECAP'S TAB
 // ---------------------------------------------------------------------------------------------
-// recap.js writes a letter at every weekly reset and letter.js is the page it is read on. This is
+// recap.js writes a letter at every weekly reset and letter.js is the page it is read on (the
+// Weekly Recap, since 1.54.0; the code keeps the word letter for the record it draws). This is
 // the lifetime of that page, and it is the product's first editor-tab webview: there was one
 // registerWebviewViewProvider and no createWebviewPanel at all before it, so four decisions a
 // sidebar view never has to make are made here. Each is written down because none of them is
@@ -2012,7 +2014,7 @@ function letterHtml(webview) {
   return renderLetter({
     csp: webview.cspSource,
     scriptUri: webview.asWebviewUri(vscode.Uri.joinPath(extContext.extensionUri, 'letterview.js')),
-    title: 'Weekly letter',
+    title: 'Weekly Recap',
     theme: shop.wornTheme(owned, mascotSlots),
     themeOwned: owned
   });
@@ -2039,14 +2041,13 @@ function sendLetter(id) {
   // the tab's name is the week, because a tab strip tells two of these apart by nothing else
   letterPanel.title = p.title;
   try {
-    // every field recap.page() composed, spelled out: the page is sent the record and the readings
-    // of it that it may not take for itself (the sentences, the labels, the token total)
+    // WHAT THE PAGE DRAWS AND NOTHING ELSE: the week's dates, the row of other weeks, and the view
+    // recappage.js composed (the summary, both units of the hour grid and the lists, and the host's
+    // sentences). The record itself is not sent, so the page has no number to work anything out of
+    const v = p.view;
     letterPanel.webview.postMessage({
-      type: 'letter', letter: p.letter, head: p.head, note: p.note, range: p.range, nav: p.nav,
-      dayLabels: p.dayLabels, tok: p.tok,
-      // the curve as runs with a gap flag on each, or null with the sentence that stands in for it
-      // (recap.js, heroOf and thinNote): which of the two the page draws is decided there
-      hero: p.hero, thin: p.thin
+      type: 'letter', id: p.letter.id, range: p.range, nav: p.nav,
+      sum: v.sum, units: v.units, blank: v.blank, note: v.note
     });
   } catch (err) { /* a closed tab */ }
   if (recap.markRead(p.letter.id)) push();
@@ -2060,7 +2061,7 @@ function openLetter(id) {
     sendLetter(id != null ? id : letterShown);
     return;
   }
-  letterPanel = vscode.window.createWebviewPanel('claudeUsage.letter', 'Weekly letter',
+  letterPanel = vscode.window.createWebviewPanel('claudeUsage.letter', 'Weekly Recap',
     vscode.ViewColumn.Active,
     { enableScripts: true, localResourceRoots: [extContext.extensionUri], retainContextWhenHidden: false });
   const want = id != null ? id : null;
