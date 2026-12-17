@@ -925,30 +925,65 @@
     var box = el('pm_bars');
     if (!box) return;
     lastBars = b || null;
+    hideTip();
     box.hidden = !b;
     if (!b) return;
     var unit = barsUnit(), u = b[unit] || b.tok;
-    var seg = el('ubSeg').querySelectorAll('button[data-unit]');
+    var seg = box.querySelectorAll('.ub-seg button[data-unit]');
     for (var i = 0; i < seg.length; i++) seg[i].setAttribute('aria-pressed', String(seg[i].getAttribute('data-unit') === unit));
     el('ubHourTot').textContent = u.hours.total;
     el('ubHours').setAttribute('aria-label', u.hours.aria);
     el('ubHours').innerHTML = u.hours.bars.map(function (x, k) {
-      return '<span class="ub-b' + (k === b.hour ? ' now' : '') + (x.h ? '' : ' z') + '" title="' + esc(x.t) + '"><i style="height:' + x.h + '%"></i></span>';
+      return '<span class="ub-b' + (k === b.hour ? ' now' : '') + (x.h ? '' : ' z') + '" data-i="' + k + '" title="' + esc(x.t) + '"><i style="height:' + x.h + '%"></i></span>';
     }).join('');
     el('ubAxis').innerHTML = b.axis.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('');
     el('ubWeekTot').textContent = u.week.total;
     el('ubDays').setAttribute('aria-label', u.week.aria);
     el('ubDays').innerHTML = u.week.bars.map(function (x, k) {
-      return '<div class="ub-d' + (k === b.today ? ' now' : '') + '" title="' + esc(x.t) + '"><span class="n">' + esc(x.v) + '</span>'
+      return '<div class="ub-d' + (k === b.today ? ' now' : '') + '" data-i="' + k + '" title="' + esc(x.t) + '">'
         + '<span class="ub-col' + (x.h ? '' : ' z') + '"><i style="height:' + x.h + '%"></i></span><span class="d">' + esc(b.days[k] || '') + '</span></div>';
     }).join('');
   }
-  if (el('ubSeg')) el('ubSeg').addEventListener('click', function (e) {
-    var btn = e.target && e.target.closest ? e.target.closest('button[data-unit]') : null;
-    if (!btn) return;
-    vscode.setState(Object.assign({}, vscode.getState() || {}, { barsUnit: btn.getAttribute('data-unit') }));
-    renderBars(lastBars);
-  });
+  // THE HOVER CARD. The bar under the pointer is lit (.hot, the same full accent as the hour that is
+  // running) and the card lists its models in the unit on screen; both come from the host
+  // (usagebars.js, rowsOf), and the same rows are in the bar's title, so nothing here is hover-only.
+  // A repaint (a push, the switch) drops the card rather than leaving it over a bar that moved
+  function hideTip() {
+    var t = el('ubTip'); if (t) t.hidden = true;
+    var hot = document.querySelectorAll('#pm_bars .hot');
+    for (var i = 0; i < hot.length; i++) hot[i].classList.remove('hot');
+  }
+  // KEPT INSIDE THE BOX: centred on the bar, then pushed in from whichever edge it would cross
+  function tipLeft(center, tipW, boxW) { return Math.max(0, Math.min(center - tipW / 2, boxW - tipW)); }
+  function showTip(bar) {
+    var box = el('pm_bars'), tip = el('ubTip'), b = lastBars;
+    if (!box || !tip || !b) return;
+    var day = bar.classList.contains('ub-d'), x = (b[barsUnit()] || b.tok)[day ? 'week' : 'hours'].bars[+bar.getAttribute('data-i')];
+    if (!x) return;
+    hideTip();
+    bar.classList.add('hot');
+    tip.innerHTML = '<div class="th"><span>' + esc(x.k) + '</span><span>' + esc(x.s) + '</span></div>'
+      + (x.r.length ? x.r.map(function (r) { return '<div class="tr"><span>' + esc(r.n) + '</span><b>' + esc(r.v) + '</b></div>'; }).join('')
+        : '<div class="tr"><span>no activity</span></div>');
+    tip.hidden = false;
+    tip.style.left = tipLeft(bar.offsetLeft + bar.offsetWidth / 2, tip.offsetWidth, box.clientWidth) + 'px';
+    // above the bar where there is room, under it where there is not (the first chart's top)
+    var top = bar.offsetTop - tip.offsetHeight - 6;
+    tip.style.top = (top >= 0 ? top : bar.offsetTop + bar.offsetHeight + 6) + 'px';
+  }
+  if (el('pm_bars')) {
+    el('pm_bars').addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('.ub-seg button[data-unit]') : null;
+      if (!btn) return;
+      vscode.setState(Object.assign({}, vscode.getState() || {}, { barsUnit: btn.getAttribute('data-unit') }));
+      renderBars(lastBars);
+    });
+    el('pm_bars').addEventListener('mouseover', function (e) {
+      var bar = e.target && e.target.closest ? e.target.closest('.ub-b,.ub-d') : null;
+      if (bar) showTip(bar); else hideTip();
+    });
+    el('pm_bars').addEventListener('mouseleave', hideTip);
+  }
 
   function normalizeHidden(hid) {
     var out = (hid || []).slice(), r = out.indexOf('ring');
@@ -966,6 +1001,12 @@
     // that still says `ring` arrives here as `session` (normalizeHidden above)
     setVis('pm_ring', hid.indexOf('session') < 0);
     setVis('pm_tiles', hid.indexOf('tiles') < 0);
+    // the two charts, each its own key, and their box with its divider when both are off. The
+    // switch moves to the 7-day header while the hours are hidden, so the unit stays reachable
+    setVis('pm_hours', hid.indexOf('hours') < 0);
+    setVis('pm_days', hid.indexOf('days') < 0);
+    setVis('pm_bars', hid.indexOf('hours') < 0 || hid.indexOf('days') < 0);
+    if (el('ubSeg2')) el('ubSeg2').hidden = hid.indexOf('hours') < 0;
     // the wrap, not the image: the box has a fixed height of its own now, so hiding the picture
     // alone would leave 74px of nothing where the crab was
     setVis('pm_mascot', hid.indexOf('mascot') < 0);

@@ -380,12 +380,22 @@ function renderHtml(vars) {
          that an empty chart would claim a day with nothing in it. One switch for both charts, the
          same Tokens | $ the Weekly Recap has. Each chart is one role="img" with the host's sentence
          as its name, and every bar carries its own figure as a title. -->
+    <!-- TWO BLOCKS, EACH ITS OWN SETTINGS KEY ("hours", "days"), like every other block on this tab.
+         The switch is drawn in the first block that is showing: the second copy (#ubSeg2) shows
+         only while the hours are hidden, so hiding one chart does not take the unit away from the
+         other. The hover card (#ubTip) is the panel's, placed by webview.js over whichever bar
+         the pointer is on. -->
     <div class="ub" id="pm_bars" hidden>
-      <div class="ub-head"><span class="mlabel">Today by hour</span><span class="ub-seg" id="ubSeg" role="group" aria-label="Show values as"><button type="button" data-unit="tok" aria-pressed="true">Tokens</button><button type="button" data-unit="usd" aria-pressed="false">$</button></span><span class="mval" id="ubHourTot"></span></div>
-      <div class="ub-hours" id="ubHours" role="img"></div>
-      <div class="ub-axis" id="ubAxis" aria-hidden="true"></div>
-      <div class="ub-head ub-head2"><span class="mlabel">Last 7 days</span><span class="mval" id="ubWeekTot"></span></div>
-      <div class="ub-days" id="ubDays" role="img"></div>
+      <div class="ub-blk" id="pm_hours">
+        <div class="ub-head"><span class="mlabel">Today by hour</span><span class="ub-seg" id="ubSeg" role="group" aria-label="Show values as"><button type="button" data-unit="tok" aria-pressed="true">Tokens</button><button type="button" data-unit="usd" aria-pressed="false">$</button></span><span class="mval" id="ubHourTot"></span></div>
+        <div class="ub-hours" id="ubHours" role="img"></div>
+        <div class="ub-axis" id="ubAxis" aria-hidden="true"></div>
+      </div>
+      <div class="ub-blk" id="pm_days">
+        <div class="ub-head"><span class="mlabel">Last 7 days</span><span class="ub-seg" hidden id="ubSeg2" role="group" aria-label="Show values as"><button type="button" data-unit="tok" aria-pressed="true">Tokens</button><button type="button" data-unit="usd" aria-pressed="false">$</button></span><span class="mval" id="ubWeekTot"></span></div>
+        <div class="ub-days" id="ubDays" role="img"></div>
+      </div>
+      <div class="ub-tip" id="ubTip" hidden aria-hidden="true"></div>
     </div>
   </div>
   <!-- THE CRAB STANDS ON THE CARD AND NOT IN THE RING BOX (2026-12-03). It was the last thing
@@ -516,6 +526,8 @@ ${gameRows(gameList)}
       <label class="sheet-check"><input type="checkbox" class="pmk" data-k="fable" checked> Fable (7d)</label>
       <label class="sheet-check"><input type="checkbox" class="pmk" data-k="context" checked> Context</label>
       <label class="sheet-check"><input type="checkbox" class="pmk" data-k="tiles" checked> Stat tiles</label>
+      <label class="sheet-check"><input type="checkbox" class="pmk" data-k="hours" checked> Today by hour</label>
+      <label class="sheet-check"><input type="checkbox" class="pmk" data-k="days" checked> Last 7 days</label>
       <label class="sheet-check"><input type="checkbox" class="pmk" data-k="mascot" checked> Mascot</label>
       <label class="sheet-check"><input type="checkbox" class="pmk" data-k="credits" checked> Credits</label>
       <div class="sheet-sec">Alerts</div>

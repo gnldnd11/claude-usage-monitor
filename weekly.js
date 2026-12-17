@@ -674,19 +674,27 @@ function recentHours(now) {
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - 6);
   const days = [];
-  for (let k = 0; k < 7; k++, d.setDate(d.getDate() + 1)) days.push({ day: U.localDayKey(d.getTime()), t: 0, c: 0 });
+  for (let k = 0; k < 7; k++, d.setDate(d.getDate() + 1)) days.push({ day: U.localDayKey(d.getTime()), t: 0, c: 0, m: {} });
   const dayOf = new Map(days.map((e) => [e.day, e]));
   const today = days[6];
-  const hours = Array.from({ length: 24 }, () => ({ t: 0, c: 0 }));
+  const hours = Array.from({ length: 24 }, () => ({ t: 0, c: 0, m: {} }));
   for (const c of files.values()) {
     for (const [h, byModel] of c.hours) {
       const day = dayOf.get(U.localDayKey(h));
       if (!day) continue;
-      let t = 0, cost = 0;
-      for (const [model, v] of byModel) { t += U.tokenTotal(v); cost += costOf(model, v); }
-      day.t += t; day.c += cost;
       // getHours of the bucket's start: in a half-hour zone that is the hour the bucket opens in
-      if (day === today) { const e = hours[new Date(h).getHours()]; e.t += t; e.c += cost; }
+      const slots = day === today ? [day, hours[new Date(h).getHours()]] : [day];
+      for (const [model, v] of byModel) {
+        const t = U.tokenTotal(v), cost = costOf(model, v);
+        // ...and per model, under the Weekly Details' own name for it (modelLabel), for the hover
+        // card. `local` is a model with no API price, which the recap writes as `local` in dollars
+        const k = modelLabel(model);
+        for (const e of slots) {
+          e.t += t; e.c += cost;
+          const r = e.m[k] || (e.m[k] = { t: 0, c: 0, local: !isClaude(model) });
+          r.t += t; r.c += cost;
+        }
+      }
     }
   }
   // the bucket now is running, and it is highlighted only if it is today's (in a half-hour zone the

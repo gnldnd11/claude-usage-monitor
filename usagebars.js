@@ -14,15 +14,25 @@ const recappage = require('./recappage');
 const MIN_H = 6;
 const pad = (n) => String(n).padStart(2, '0');
 
-// `short` is the figure printed ON a day bar, whose column is about 27px at a 300px sidebar: the
-// recap's whole dollars ($1,052) do not fit it, so from a thousand up a bar says $1k
 const UNITS = {
-  tok: { val: (e) => e.t, fmt: recappage.fmtBig, short: recappage.fmtBig, says: (v) => recappage.fmtBig(v) + ' tokens' },
+  tok: { key: 'tok', val: (e) => e.t, fmt: recappage.fmtBig, says: (v) => recappage.fmtBig(v) + ' tokens' },
   usd: {
-    val: (e) => e.c, fmt: recappage.dollars, says: (v) => recappage.dollars(v) + ' at API prices',
-    short: (v) => (v >= 999.5 ? '$' + recappage.fmtBig(v) : recappage.dollars(v))
+    key: 'usd', val: (e) => e.c, fmt: recappage.dollars, says: (v) => recappage.dollars(v) + ' at API prices'
   }
 };
+
+// THE HOVER CARD'S ROWS: one slot's models, biggest first, in the unit on screen. A model with
+// nothing in the slot is left out. In dollars a model with no API price follows the recap's rule
+// (recappage.js, rowOf): it says `local` and stands at the bottom, because $0 is not its figure
+function rowsOf(e, unit) {
+  const all = Object.keys(e.m || {}).map((n) => Object.assign({ n }, e.m[n])).filter((r) => r.t > 0);
+  if (unit === 'tok') return all.sort((a, b) => b.t - a.t).map((r) => ({ n: r.n, v: recappage.fmtBig(r.t) + ' tokens' }));
+  const priced = all.filter((r) => !r.local && r.c > 0).sort((a, b) => b.c - a.c).map((r) => ({ n: r.n, v: recappage.dollars(r.c) }));
+  return priced.concat(all.filter((r) => r.local).sort((a, b) => b.t - a.t).map((r) => ({ n: r.n, v: 'local' })));
+}
+
+// One bar's hover text, the same rows as the card, so nothing on the card is hover-only
+function titleOf(head, rows) { return head + rows.map((r) => '\n' + r.n + '  ' + r.v).join(''); }
 
 // Heights in per cent of the busiest entry, for one unit
 function heights(list, u) {
@@ -44,23 +54,25 @@ function hourUnit(raw, u) {
   const clock = (k) => pad(k) + ':' + pad(raw.minute);
   const hs = heights(raw.hours, u);
   const top = peakOf(raw.hours, u), total = sum(raw.hours, u);
-  const bars = raw.hours.map((e, k) => ({
-    h: hs[k],
-    t: clock(k) + ' · ' + (u.val(e) > 0 ? u.says(u.val(e)) : e.t > 0 ? recappage.dollars(0) : 'no activity')
-  }));
+  const bars = raw.hours.map((e, k) => {
+    const r = rowsOf(e, u.key);
+    const head = clock(k) + ' · ' + (u.val(e) > 0 ? u.says(u.val(e)) : e.t > 0 ? recappage.dollars(0) : 'no activity');
+    return { h: hs[k], k: clock(k), s: u.fmt(u.val(e)), r, t: titleOf(head, r) };
+  });
   const aria = 'Today by hour: ' + u.says(total) + '.'
     + (top >= 0 ? ' Busiest hour ' + clock(top) + ', ' + u.says(u.val(raw.hours[top])) + '.' : ' No activity yet.');
   return { bars, total: u.fmt(total), aria };
 }
 
-// One unit of the day chart. `v` is the figure printed on the bar, empty for a day that ran nothing
+// One unit of the day chart. Since 1.56.1 no figure is printed on a day bar: it is in the bar's
+// title, in the chart's sentence and on the hover card
 function dayUnit(raw, labels, u) {
   const hs = heights(raw.days, u);
-  const bars = raw.days.map((e, i) => ({
-    h: hs[i],
-    v: u.val(e) > 0 ? u.short(u.val(e)) : '',
-    t: labels[i] + ' ' + e.day + ' · ' + (u.val(e) > 0 ? u.says(u.val(e)) : e.t > 0 ? recappage.dollars(0) : 'no activity')
-  }));
+  const bars = raw.days.map((e, i) => {
+    const r = rowsOf(e, u.key);
+    const head = labels[i] + ' ' + e.day + ' · ' + (u.val(e) > 0 ? u.says(u.val(e)) : e.t > 0 ? recappage.dollars(0) : 'no activity');
+    return { h: hs[i], k: labels[i], s: u.fmt(u.val(e)), r, t: titleOf(head, r) };
+  });
   const aria = 'Last 7 days: ' + u.says(sum(raw.days, u)) + '. '
     + raw.days.map((e, i) => labels[i] + ' ' + u.fmt(u.val(e))).join(', ') + '.';
   return { bars, total: u.fmt(sum(raw.days, u)), aria };
@@ -77,4 +89,4 @@ function compose(raw) {
   return out;
 }
 
-module.exports = { compose, MIN_H };
+module.exports = { compose, MIN_H, rowsOf };

@@ -858,25 +858,43 @@ module.exports = `
      shade (.wk-bar .sub), so the hour that is running and today read as the lit ones without a
      second colour. An empty slot (.z) keeps a 2px foot of --track, so a quiet hour is a place on
      the axis rather than a gap in it; only an empty one, since the foot shows through a .45 bar. Sizes are the gate's (test/panel-css.test.js): 12 and 10.5. */
-  .ub{margin-top:13px;}
+  /* room (2026-12-17, the owner: the charts sat pressed against the meters and each other). A
+     hairline of --track opens the block, as the stat row's card edge does, and each chart gets a
+     head with air under it and a clear gap before the next one */
+  .ub{margin-top:18px;padding-top:16px;border-top:1px solid var(--track);position:relative;
+    display:flex;flex-direction:column;gap:24px;}
+  /* the 24 between the two charts is a flex gap, not a margin, because a gap is not laid out
+     beside a display:none block: hide either chart (Settings, hours/days) and no space is left
+     for it. Hide both and the whole box goes, divider included (webview.js, applyPanelVis) */
+  .ub-seg[hidden],.ub-tip[hidden]{display:none;}
   .ub[hidden]{display:none;}
-  .ub-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .ub-head{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
   .ub-head .mlabel{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .ub-head .mval{flex:none;white-space:nowrap;}
-  .ub-head2{margin-top:12px;}
   .ub-hours,.ub-axis{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;}
   .ub-hours{height:40px;align-items:end;}
   .ub-b{height:100%;display:flex;align-items:flex-end;}
   .ub-b.z,.ub-col.z{background:linear-gradient(var(--track),var(--track)) bottom/100% 2px no-repeat;}
   .ub-b i,.ub-col i{display:block;width:100%;background:var(--accent);opacity:.45;border-radius:2px 2px 1px 1px;}
-  .ub-b.now i,.ub-d.now .ub-col i{opacity:1;}
-  .ub-b.now.z{background-image:linear-gradient(var(--accent),var(--accent));}
-  .ub-axis{margin-top:3px;}
+  .ub-b.now i,.ub-d.now .ub-col i,.ub-b.hot i,.ub-d.hot .ub-col i{opacity:1;}
+  .ub-b.now.z,.ub-b.hot.z,.ub-col.z.hot{background-image:linear-gradient(var(--accent),var(--accent));}
+  .ub-d.hot .d{color:var(--text);}
+  /* THE HOVER CARD: one bar's models, in the unit on screen (usagebars.js, rowsOf). The panel's
+     own surfaces and sizes: --card on the --inner it floats over, 12 for the heading's total and
+     10.5 for the rows. Placed and kept inside the box by webview.js (placeTip) */
+  .ub-tip{position:absolute;z-index:6;pointer-events:none;background:var(--card);color:var(--text);
+    border:1px solid var(--iborder);border-radius:8px;padding:7px 9px;box-shadow:0 4px 14px rgba(0,0,0,.25);
+    min-width:110px;max-width:100%;white-space:nowrap;}
+  .ub-tip .th{display:flex;justify-content:space-between;gap:12px;font-size:12px;font-weight:700;margin-bottom:3px;}
+  .ub-tip .tr{display:flex;justify-content:space-between;gap:12px;font-size:10.5px;line-height:15px;}
+  .ub-tip .tr span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;}
+  .ub-tip .tr b{font-weight:600;}
+  .ub-axis{margin-top:5px;}
   .ub-axis span{grid-column:span 6;font-size:10.5px;color:var(--muted);white-space:nowrap;}
   .ub-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;}
   .ub-d{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;}
-  .ub-d .n,.ub-d .d{font-size:10.5px;line-height:14px;height:14px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip;}
-  .ub-d.now .d,.ub-d.now .n{color:var(--text);font-weight:700;}
+  .ub-d .d{font-size:10.5px;line-height:14px;height:14px;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:clip;}
+  .ub-d.now .d{color:var(--text);font-weight:700;}
   .ub-col{width:100%;max-width:30px;height:48px;display:flex;align-items:flex-end;}
   /* Tokens | $, the Weekly Recap's switch (letterstyles.js, .lt-seg) at the panel's sizes: the
      unpressed label in --text on --track, the pressed one a chip of --card */

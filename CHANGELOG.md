@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.56.1: Room around the two charts
+
+- **The two Usage-tab charts no longer sit pressed against the meters and each other.** A thin line now opens the block, each chart's heading has more space under it, and the gap between Today by hour and Last 7 days is twice what it was.
+- **Hovering a bar in either chart lights it and shows which models that hour or day went on.** The bar takes the full colour the running hour and today already have, and a small card names the hour (`14:00`) or the day (`Wed`), gives its total, and lists each model that ran in it with its share, biggest first, under the names the Weekly Details sheet uses (`Opus 5.5`, `Sonnet 4`). A model with nothing in that slot is left out. In $ mode the rows are dollars, and a model with no API price says `local` at the bottom, as it does on the Weekly Recap. The card stays inside the panel at both ends. The same rows are in the bar's tooltip, so they can be read without the card.
+- **Last 7 days no longer prints a value above each bar.** Seven figures in a row of narrow columns read as noise, and at a 300px sidebar they ran into each other. The row is gone, not left blank, so the chart is shorter by it. A day's value is on the hover card, in the bar's tooltip and in the chart's sentence for a screen reader; the header total and the weekday labels stay.
+- **Each chart can be hidden in Settings.** `Show in panel` has two new boxes, `Today by hour` and `Last 7 days`, both on by default and written to the same `claudeUsage.panel.hidden` list as the others (`hours`, `days`). Hiding one takes its space with it; hiding both takes the divider too. With Today by hour hidden, the Tokens / $ switch moves to the Last 7 days header.
+
 ## 1.56.0: Today by hour and the last 7 days, on the Usage tab
 
 - **The Usage tab draws today hour by hour, under the stat tiles.** Twenty-four bars, one per hour of your local day, with the hour that is running drawn in full colour and the rest at a lighter shade, and the day's total at the right of the header. Until now the only hourly picture was the Weekly Recap, which is about a week that has ended. Hovering a bar gives its hour and its figure.

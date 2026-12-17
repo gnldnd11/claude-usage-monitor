@@ -2,7 +2,7 @@
   "name": "claude-usage-crab",
   "displayName": "Claude Usage Astro",
   "description": "Claude Code usage in the status bar and sidebar: live session and weekly rate limits, context window, tokens and cost. Plus the subagents that are running, as pixel characters. Local, read-only.",
-  "version": "1.56.0",
+  "version": "1.56.1",
   "publisher": "saegim",
   "license": "MIT",
   "icon": "marketplace-icon.png",
@@ -138,6 +138,8 @@
               "context",
               "ring",
               "tiles",
+              "hours",
+              "days",
               "mascot",
               "credits"
             ],
@@ -148,6 +150,8 @@
               "The context window bar",
               "Kept so settings written before 1.32.0 stay valid: it is read as `session`",
               "Active time, tokens and requests",
+              "Today by hour",
+              "Last 7 days",
               "The mascot",
               "The credit balance in the header"
             ]

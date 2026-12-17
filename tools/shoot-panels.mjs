@@ -875,6 +875,13 @@ function fixtureBars(now) {
     const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     return { day: key, t, c: t * usd };
   });
+  // the hover card's split: most of it Opus, a share Sonnet, as one machine's mix might be
+  const split = (e) => {
+    const o = Math.round(e.t * 0.85);
+    e.m = e.t ? { 'Opus 5.5': { t: o, c: o * usd, local: false }, 'Sonnet 4': { t: e.t - o, c: (e.t - o) * usd / 2, local: false } } : {};
+    return e;
+  };
+  hours.forEach(split); days.forEach(split);
   return { at: now, hour: 15, minute: 0, hours, days };
 }
 
