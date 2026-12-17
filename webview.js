@@ -2635,56 +2635,89 @@
   }
   setInterval(tick, 1000);
 
-  // THE WEEKLY BAR'S SUB LINE SAYS ONE OF TWO THINGS, NEVER BOTH.
+  // THE WEEKLY BAR'S SUB LINE: THE COUNTDOWN ALWAYS, AND THE WALL UNDER IT WHEN THERE IS ONE.
   //
-  // Its own job is the countdown to the reset, and that is what it says almost always. When the
-  // host has worked out that a limit will actually fill before its window reopens (forecast.js) the
-  // sentence about that takes the line instead, because the two are answers to one question and a
-  // reader given both has to decide which of them to believe. The countdown is the quiet answer and
-  // the wall is the loud one, so the loud one is only ever on screen when it is real: a line that
-  // said "you are fine" every second would have taught the reader to stop looking at this spot,
-  // and then the one night it mattered they would not have looked.
+  // Its own job is the countdown to the reset, and that is what its first row says on every
+  // reading. When the host has worked out that a limit will actually fill before its window reopens
+  // (forecast.js) the sentence about that is ADDED under the countdown, and the countdown stays.
+  // Until 1.52.0 the wall took the countdown's seat instead, on the argument that the two answer one
+  // question; the owner read the panel on 2026-12-17 with a wall standing and said the week's time
+  // left had been buried by it. They are not one question. The countdown says when the week comes
+  // back, the wall says when it runs out, and a reader deciding whether to slow down needs both, so
+  // neither may hide the other. The wall is still the loud one and is still only on screen when it
+  // is real: a line that said "you are fine" every second would have taught the reader to stop
+  // looking at this spot, and then the one night it mattered they would not have looked.
+  //
+  // THE COUNTDOWN ROW DOES NOT MOVE OR CHANGE ITS LOOK when the wall arrives. Same text, same muted
+  // colour, same .85 (styles.js, .msub.wall .wc), so the spot a reader's eye goes to for "how long
+  // until the week resets" answers the same way on the night there is a wall as on every other.
   //
   // THE WORDS ARE THE HOST'S, down to the hours, the "~" and the ratio. This panel does not know
   // the pace, may not divide by it, and could not round it the same way the status bar does. What
-  // it does own is WHERE THE LINE BREAKS: the seat runs from 172px at a 250px sidebar down to 92px
-  // at the 170px this repo stress-tests, and the longest piece the host can send is 78px, so the
-  // figure and the ratio get a row each (forecast.js has the table and how it was taken). The
-  // twelve characters this comment claimed until 1.51.0 came off a harness that was measuring a
-  // wide layout inside a narrow box, and this is the file that owns the break: nobody reaching for
-  // that number would have read any of the other three copies of it first.
+  // it does own is WHERE THE WALL BREAKS: the seat runs from 172px at a 250px sidebar down to 92px
+  // at the 170px this repo stress-tests, and the longest piece the host can send is 78px. The wall
+  // row is a wrapping flex row (styles.js, .msub .wl), so the figure and the ratio share one row
+  // where the seat holds both (every sidebar from 232px up: the longest pair is about 150px against
+  // a 154px seat) and break between the two pieces, never inside one, where it does not
+  // (forecast.js has the width table and how it was taken).
   //
   // THIS IS THE ONLY WRITER OF #w_sub, and that is load-bearing rather than tidy. Three callers
   // reach it (the push, the one-second tick, and meter() on the push's way past), and the first
   // version let meter() keep its own copy of the countdown line: meter() runs BEFORE this on every
   // push and wrote the countdown straight into the seat, so the next push with an unchanged
-  // sentence found "nothing to repaint", returned, and left the countdown standing under the alarm
-  // class. The sentence is rounded to the hour and frozen at the last rise, so "unchanged" is the
+  // sentence found "nothing to repaint", returned, and left the countdown standing where the wall
+  // had been. The sentence is rounded to the hour and frozen at the last rise, so "unchanged" is the
   // ordinary case and the wall would have survived exactly one push. meter() is therefore called
   // for this bar with showReset false and the cache below is sound, because nothing else touches
   // the node. A test pushes the same wall twice (test/webview/games/_usage.js, section 3b).
+  //
+  // THE TICK CHANGES THE COUNTDOWN AND NOTHING ELSE. Once the countdown is under a day it moves
+  // every minute, and the wall under it moves only when a push says so; rebuilding the wall's nodes
+  // each time the countdown's text changed would be DOM work for a sentence that did not change.
+  // So a wall is built once per sentence and the countdown row is the only text the tick rewrites.
   function wallOf(d) {
     var w = d && d.wall;
     return (w && w.near) ? w : null;
   }
-  var _wsub = null;   // the two strings #w_sub was last painted with, so the tick does no DOM work
+  var _wsub = null;   // [countdown, figure, ratio] #w_sub was last painted with, so the tick does no DOM work
   function paintWeeklySub(d) {
     var e = el('w_sub');
     if (!e) return;
     var w = wallOf(d);
-    var r = (!w && d && d.sd) ? cd(d.sd.resets_at) : '';
-    var head = w ? w.near : (r ? r + ' left' : '');
-    var tail = w ? w.pace : '';
-    if (_wsub && _wsub[0] === head && _wsub[1] === tail) return;
-    _wsub = [head, tail];
-    e.textContent = head;          // which also clears the condition when there is no longer one
-    if (tail) {
-      var q = document.createElement('span');
-      q.className = 'wq';
-      q.textContent = tail;
-      e.appendChild(q);
+    var r = (d && d.sd) ? cd(d.sd.resets_at) : '';
+    var count = r ? r + ' left' : '';
+    var fig = w ? w.near : '', pace = w ? (w.pace || '') : '';
+    if (_wsub && _wsub[0] === count && _wsub[1] === fig && _wsub[2] === pace) return;
+    var sameWall = !!_wsub && _wsub[1] === fig && _wsub[2] === pace;
+    _wsub = [count, fig, pace];
+    if (!w) {
+      // the ordinary day: one text node, exactly what this line has always held
+      e.textContent = count;       // which also clears a wall when there is no longer one
+      e.classList.remove('wall');
+      return;
     }
-    e.classList.toggle('wall', !!w);
+    var c = e.querySelector('.wc');
+    if (!sameWall || !c) {
+      e.textContent = '';
+      c = document.createElement('span');
+      c.className = 'wc';
+      e.appendChild(c);
+      var l = document.createElement('span');
+      l.className = 'wl';
+      var f = document.createElement('span');
+      f.className = 'wf';
+      f.textContent = fig;
+      l.appendChild(f);
+      if (pace) {
+        var q = document.createElement('span');
+        q.className = 'wq';
+        q.textContent = pace;
+        l.appendChild(q);
+      }
+      e.appendChild(l);
+    }
+    c.textContent = count;
+    e.classList.add('wall');
   }
 
   function meter(pfx, obj, showReset, loading) {

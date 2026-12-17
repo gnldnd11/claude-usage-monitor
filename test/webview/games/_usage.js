@@ -901,23 +901,25 @@ function cameo(h) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// THE LINE UNDER THE WEEKLY BAR, which has two sentences and one seat
+// THE LINE UNDER THE WEEKLY BAR: the countdown always, and the wall under it when there is one
 // ---------------------------------------------------------------------------------------------
-// #w_sub counts the week down, and that is what it says on nearly every reading. When the host has
-// worked out that a limit will fill BEFORE its window reopens (forecast.js) the sentence about that
-// takes the seat instead. What is pinned here:
+// #w_sub counts the week down, and that is what its first row says on every reading. When the host
+// has worked out that a limit will fill BEFORE its window reopens (forecast.js) the sentence about
+// that is ADDED under the countdown. What is pinned here:
 //
 //   1. THE DEFAULT IS THE COUNTDOWN and the wall class is not on the line. A panel that announced
 //      the wall by default would be announcing it on the ordinary day, which is most days.
-//   2. THE WALL TAKES THE WHOLE SEAT. Not beside the countdown, not under it: the two are answers
-//      to one question and a reader handed both has to pick one to believe.
+//   2. THE WALL GOES UNDER THE COUNTDOWN, NOT IN ITS PLACE. Until 1.52.0 it took the seat, and the
+//      owner said on 2026-12-17 that the week's time left was buried by it. The countdown keeps its
+//      row and its text, and the wall is a row of its own beneath it.
 //   3. AND THE ONE-SECOND TICK DOES NOT TAKE IT BACK. This is the regression the mode exists for.
 //      The line had TWO writers, the push and the tick, and the tick ran every second: a sentence
-//      written by the push and overwritten a second later is a sentence nobody ever reads.
+//      written by the push and overwritten a second later is a sentence nobody ever reads. The tick
+//      may rewrite the countdown row; it may not touch the wall's nodes.
 //   4. THE PANEL DID NOT WORK IT OUT. The sentence arrives finished and is drawn as given, so a
 //      page that had its own idea of the hours would show up here as a difference.
 //   5. IT GOES AWAY. The wall is a state, not a notice: when the host stops sending one the
-//      countdown comes back and the class goes with it.
+//      line is the countdown alone again and the class goes with it.
 function wall(h) {
   const { ok, advance, doc, $, toWebview, pageNow } = h;
   const WORN = { quiet: 'idle', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
@@ -948,8 +950,10 @@ function wall(h) {
   const sub = () => $('w_sub');
   const classed = () => sub().classList.contains('wall');
   const wq = () => sub().querySelector('.wq');
-  // the figure is the element's own text, which is everything in it that is not the condition
-  const figure = () => sub().textContent.replace(wq() ? wq().textContent : '', '');
+  const wl = () => sub().querySelector('.wl');
+  const wc = () => sub().querySelector('.wc');
+  // the figure is its own piece of the wall row; with no wall there is none
+  const figure = () => { const f = sub().querySelector('.wf'); return f ? f.textContent : ''; };
 
   // ---------- 1. the ordinary day ----------
   push();
@@ -960,16 +964,18 @@ function wall(h) {
   ok('the word the alarm uses is nowhere on the tab',
     doc.getElementById('panelUsage').textContent.indexOf('too fast') < 0);
 
-  // ---------- 2. the wall takes the seat, in two rows ----------
+  // ---------- 2. the wall goes under the countdown ----------
   push({ wall: W(NEAR, PACE) });
-  ok('the figure is on the line, exactly as the host wrote it', figure() === NEAR, JSON.stringify(figure()));
-  ok('and the condition is a row of its own, not the same row',
-    !!wq() && wq().textContent === PACE, sub().innerHTML);
-  ok('which is what splits the sentence: the seat is 102px at the narrowest sidebar the panel has',
-    !!wq() && /\bwq\b/.test(wq().getAttribute('class')), wq() && wq().getAttribute('class'));
-  ok('and the line says it is the loud one', classed(), sub().getAttribute('class'));
-  ok('the countdown is NOT also there: one seat, one answer',
-    sub().textContent.indexOf('left') < 0 && !/\dd\d+h left/.test(sub().textContent), sub().textContent);
+  ok('the countdown is STILL there, on a row of its own, saying what it said before',
+    !!wc() && /^2d\d+h left$/.test(wc().textContent), sub().innerHTML);
+  ok('and it is the first thing on the line, above the wall',
+    sub().children[0] === wc() && sub().children[1] === wl() && sub().children.length === 2, sub().innerHTML);
+  ok('the figure is under it, exactly as the host wrote it', figure() === NEAR, JSON.stringify(figure()));
+  ok('and the condition is its own piece of the wall row, not part of the figure',
+    !!wq() && wq().textContent === PACE && wq().parentNode === wl(), sub().innerHTML);
+  ok('so the wall row can only break between the two pieces, never inside one',
+    !!wl() && wl().children.length === 2, wl() && wl().innerHTML);
+  ok('and the line says it is carrying the loud one', classed(), sub().getAttribute('class'));
   ok('nothing was added to the page to hold it: the bar still has one sub line',
     doc.querySelectorAll('#pm_weekly .msub').length === 1,
     String(doc.querySelectorAll('#pm_weekly .msub').length));
@@ -981,7 +987,8 @@ function wall(h) {
   for (let i = 0; i < 90; i++) advance(1000);
   ok('a minute and a half of ticks later the figure is still the figure',
     figure() === NEAR, JSON.stringify(figure()));
-  ok('and the condition is still under it', !!wq() && wq().textContent === PACE);
+  ok('and the condition is still beside it', !!wq() && wq().textContent === PACE);
+  ok('and the countdown is still above it', !!wc() && /^2d\d+h left$/.test(wc().textContent), sub().innerHTML);
   ok('and still classed', classed());
   ok('and no span piled up behind it: one, not ninety',
     doc.querySelectorAll('#pm_weekly .wq').length === 1,
@@ -998,16 +1005,49 @@ function wall(h) {
   // on every push (webview.js), so a painter that recognises "nothing changed" and returns has
   // already lost the sentence. The push after the first one is the one that has to be checked
   push({ wall: W(NEAR, PACE) });
-  ok('an identical second push leaves the figure standing, not the countdown',
+  ok('an identical second push leaves the figure standing',
     figure() === NEAR, JSON.stringify(sub().textContent));
-  ok('and the condition is still a row of its own after it',
+  ok('and the condition is still its own piece after it',
     !!wq() && wq().textContent === PACE, sub().innerHTML);
+  ok('and the countdown is on its row once, not twice',
+    doc.querySelectorAll('#w_sub .wc').length === 1 && (sub().textContent.match(/ left/g) || []).length === 1,
+    sub().innerHTML);
   ok('and the class did not outlive the words it was describing', classed(), sub().getAttribute('class'));
+
+  // ---------- 3c. a countdown that moves every minute, under a wall that does not ----------
+  // Under a day the countdown is written to the minute, so the tick rewrites it. It may rewrite
+  // THAT and nothing else: the wall's nodes are built once per sentence
+  push({ wall: W(NEAR, PACE), sd: { used_percentage: 61, resets_at: Math.floor(pageNow() / 1000) + 3 * HOUR } });
+  const rowBefore = wl(), countBefore = wc().textContent;
+  ok('the countdown is written to the minute once it is under a day',
+    /^\d+h\d\dm left$/.test(countBefore), countBefore);
+  // advance() runs timers and leaves Date.now standing (table.test.js), so the minute is skipped on
+  // the page's clock and then one real tick is run over it
+  h.skipAhead(61 * 1000);
+  advance(1000);
+  ok('a minute later the tick has moved it', wc().textContent !== countBefore && / left$/.test(wc().textContent),
+    countBefore + ' -> ' + wc().textContent);
+  ok('and the wall row under it is the very node it was, not a rebuild', wl() === rowBefore,
+    wl() === rowBefore ? 'same' : 'replaced');
+  ok('still saying the same thing', figure() === NEAR && !!wq() && wq().textContent === PACE, sub().innerHTML);
+
+  // ---------- 3d. a wall with no weekly reading to count down ----------
+  // The countdown row has nothing to say, so it is empty and hidden (styles.js, .wc:empty), and the
+  // wall under it still stands. When the week comes back the SAME row is written into again
+  push({ wall: W(NEAR, PACE), sd: null });
+  ok('with no week the countdown row is empty and the wall is still drawn',
+    !!wc() && wc().textContent === '' && figure() === NEAR && classed(), sub().innerHTML);
+  const emptyRow = wc();
+  push({ wall: W(NEAR, PACE) });
+  ok('and when the week is back the countdown is written into that same row',
+    wc() === emptyRow && /^\d+d\d+h left$/.test(wc().textContent), sub().innerHTML);
 
   // ---------- 4. drawn as given, not worked out here ----------
   push({ wall: Object.assign(W('5h wall ~2h', PACE), { win: 'session', hours: 2 }) });
-  ok('a wall about the OTHER window is drawn in the same seat and names that window',
+  ok('a wall about the OTHER window is drawn in the same row and names that window',
     figure() === '5h wall ~2h', figure());
+  ok('and the countdown above it is still the WEEK\'s, because this is the weekly bar',
+    !!wc() && /^2d\d+h left$/.test(wc().textContent), sub().innerHTML);
   push({ wall: W(NEAR, WAS) });
   ok('a frozen pace says so, and the page does not rewrite it',
     !!wq() && wq().textContent === WAS, sub().innerHTML);
@@ -1016,8 +1056,8 @@ function wall(h) {
 
   // ---------- 5. it goes away ----------
   push();
-  ok('with the wall gone the countdown is back', /^2d\d+h left$/.test(sub().textContent), sub().textContent);
-  ok('and the condition row went with it', !wq(), sub().innerHTML);
+  ok('with the wall gone the line is the countdown alone', /^2d\d+h left$/.test(sub().textContent), sub().textContent);
+  ok('and the wall row went with it', !wl() && !wq() && !wc(), sub().innerHTML);
   ok('and the class too', !classed(), sub().getAttribute('class'));
   for (let i = 0; i < 5; i++) advance(1000);
   ok('and the tick keeps it that way',

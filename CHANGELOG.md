@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.0: Claude Usage Astro, and the week's time left stays on screen when a wall is coming
+
+- **The extension is called Claude Usage Astro now.** The old name came from reading the mascot as a crab, which it never was: it is a small Claude, and the icon is that Claude on a spacewalk, against the same star field the Deep Field theme draws. Only the name and the icon change. The extension ID stays `saegim.claude-usage-crab`, so an installed copy keeps updating in place and nothing has to be reinstalled.
+- **The countdown under the Weekly meter no longer disappears when the forecast speaks.** Since 1.50.0 a wall took the countdown's place, on the reasoning that the two answered one question. They do not: one says when the week comes back and the other says when it runs out, and deciding whether to slow down takes both. The countdown now keeps its row and its look on every reading, and the wall is drawn under it. On a sidebar 232px or wider the wall's figure and its ratio share one row; narrower than that they take a row each, breaking only between the two pieces.
+- **`4× too fast` is measured against the pace that lasts until the reset, not against your usual pace.** It is the time left in the window divided by the time left before the wall, which is why the countdown above it matters: `4d11h left` over `wall ~1d4h` is the 4.
+
 ## 1.52.0: A letter about the week that ended, and a shorter sheet about the one that has not
 
 - **When the weekly window resets, the heart in the crab's speech bubble becomes a letter, and opening it opens a page about the week you just finished.** The bubble grows from 22x20 to 28x26 and takes the glyph's own colour on its border, so it reads as a different object rather than the same one slightly larger; it pops once on the first paint after the letter arrives and then holds still, because a mark that keeps moving in a panel that is open all day is a mark you stop seeing. It is a real button now, with a focus ring. The page is an editor tab and not a panel overlay, because it is 720px of reading and the sidebar is 331.

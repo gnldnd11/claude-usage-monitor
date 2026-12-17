@@ -43,7 +43,7 @@ PR 도 금지다. `gh` 로 내면 저장소 차단 위험이 있다. **웹 양�
 **Display Name**
 
 ```
-Claude Usage Crab
+Claude Usage Astro
 ```
 
 **Category** (드롭다운에서 고름)

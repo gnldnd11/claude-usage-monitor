@@ -446,8 +446,10 @@ function wall(usage, now) {
   // The figure alone does not say what to do, and two accounts that read the same cannot be told
   // apart by it: "wall ~18h" with three days of window left is a quarter of the pace this reader
   // can afford, and "wall ~60h" with the same three days is a tenth off. The number that separates
-  // them is the one the reader cannot see, because the WALL TOOK THE RESET COUNTDOWN'S SEAT to be
-  // printed at all.
+  // them is the reset countdown. From 1.50.0 to 1.52.0 the wall took that countdown's seat and the
+  // reader could not see it at all; since 1.53.0 the countdown keeps its row and the wall is drawn
+  // under it (webview.js, paintWeeklySub), because the owner said the week's time left had been
+  // buried by the wall.
   //
   //     allowed = (100 - pct) / (reset - now)       the pace that just reaches the reset
   //     factor  = measured rate / allowed           = (reset - now) / ms, which is the two
@@ -455,11 +457,16 @@ function wall(usage, now) {
   //
   // SO THE SECOND PIECE IS THAT RATIO AND NOT A RESTATED CONDITION. "4x too fast" carries the
   // condition the old "at this pace" spelled out, because a pace can only be too fast for something
-  // and the only thing in the seat is the window; and unlike the countdown it would have to share
-  // the seat with, it is the division already done. Note the factor cannot be <= 1 here: a wall
-  // exists exactly when the rate exceeds what the window allows (left/rate < reset-now rearranges
-  // to rate > left/(reset-now)), so this is not a reading that sometimes reports "you are fine".
-  // That it is one sentence and not two is the same refusal as the header's last section.
+  // and the only thing on the line is the window. With the countdown back on the row above it, the
+  // ratio is still kept: it is the division already done, where two countdowns side by side leave
+  // the reader to do it. On a WEEKLY wall "4x" is what the reader would get if they did; on a
+  // session wall ("5h wall ~2h") it is not, because the countdown above it is always the week's
+  // (it is the weekly bar) and the session's own countdown is under the ring.
+  //
+  // Note the factor cannot be <= 1 here: a wall exists exactly when the rate exceeds what the
+  // window allows (left/rate < reset-now rearranges to rate > left/(reset-now)), so this is not a
+  // reading that sometimes reports "you are fine". That it is one sentence and not two is the same
+  // refusal as the header's last section.
   //
   // THE TENSE CARRIES THE FREEZE. "was 4x too fast" is the old "at your last pace": the comparison
   // is the measured one either way, and what IDLE_FACTOR decides is only whether the claim is being

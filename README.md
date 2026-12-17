@@ -1,4 +1,4 @@
-# Claude Usage Crab
+# Claude Usage Astro
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-room.png" width="330" alt="Agents tab: a subagent working at the desk in an isometric room, with the Crew roster of pixel characters below" />
@@ -123,7 +123,7 @@ The extension deals and judges, so a hand survives switching tabs; reloading the
 - **Weekly details.** Seven days of this PC broken down by project, model, agent and session, and, if you share an account, every PC on it side by side so you can see your own share of the weekly limit. Off until you agree.
 - **Context window.** How full the current conversation is, scoped to the workspace you are actually in, with the window tier detected per session.
 - **Today's tokens and requests.** Summed across your local Claude Code sessions, with a `+N k` delta after each response. Resets at local midnight.
-- **When the limit runs out, and how much too fast you are going.** If a limit is filling fast enough to be gone before its window reopens, the Weekly meter says when and how far over the pace that window can afford: `wall ~18h` with `4× too fast` under it. Inside a day the status bar says it too. It stays blank the rest of the time, which is nearly always, and it cannot tell you that you are fine.
+- **When the limit runs out, and how much too fast you are going.** If a limit is filling fast enough to be gone before its window reopens, the Weekly meter says when and how far over the pace that window can afford: `wall ~18h · 4× too fast`, under the reset countdown, which stays where it always is. The `4×` is measured against the pace that would just last until the reset, not against your usual pace. Inside a day the status bar says it too. It stays blank the rest of the time, which is nearly always, and it cannot tell you that you are fine.
 - **Status bar.** A compact `5h 54% · wk 46%`, turning red as you approach the limit.
 - **Burn-rate warning.** A heads-up when one recent request's token spend spikes well past today's average.
 - **Fold what you don't need.** Room and Crew each collapse from their own header and remember the choice, so the panel takes only the space you want to give it.

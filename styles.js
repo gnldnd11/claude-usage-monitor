@@ -724,31 +724,40 @@ module.exports = `
   .mfill{position:absolute;left:0;top:0;height:100%;border-radius:4px;
     background:linear-gradient(90deg,var(--accent),var(--accent-hi));transition:width .5s ease;width:0;}
   .msub{color:var(--muted);font-size:10.5px;margin-top:3px;text-align:right;opacity:.85;}
-  /* THE SAME LINE CARRYING THE OTHER SENTENCE: the limit will fill before its window reopens
-     (webview.js, paintWeeklySub). It steps up from muted to full text and 600, and it brings NO
-     NEW COLOUR and no new size. The appearing is the alarm: this line is blank of it on nearly
-     every reading, so a reader who sees it at all has been told something, and a red here would be
-     a third severity colour on a panel that already has amber and red for the burn-rate banner and
-     a theme underneath that may repaint neither. 10.5px is the supporting line's own size, which
-     the type gate counts (test/panel-css.test.js, section 1). */
-  .msub.wall{color:var(--text);opacity:1;font-weight:600;}
-  /* HOW MANY TIMES THE AFFORDABLE PACE THIS ONE IS, ON ITS OWN ROW. Measured: the seat is 172px at
-     a 250px sidebar and 92px at the 170px this repo stress-tests, against 78px for the longest
-     piece the host can send (forecast.js has the table and how it was taken; the 70px that stood
-     here until 1.51.0 was a wide layout squeezed into a narrow box). Narrow enough and the
-     sentence on one line wraps wherever the box runs out; a block here puts the break between the
-     figure and the ratio instead, which is the one place it reads.
-     IT IS A BLOCK AND NOT THE BANNER'S IDIOM, which is the opposite choice to .warnbar .wbq three
-     hundred lines up: that one is nowrap with an ellipsis. Here the row would ellipsis to
-     "was 697x too f...", and a ratio with its digits cut off is worse than a ratio on two rows, so
-     this one is allowed to wrap. It does that below about 158px of sidebar and nowhere the repo
-     stress-tests.
+  /* THE SAME LINE WITH A WALL UNDER THE COUNTDOWN: the limit will fill before its window reopens
+     (webview.js, paintWeeklySub). The countdown keeps its row and its look, and the wall is a row
+     added beneath it. Until 1.52.0 the wall REPLACED the countdown, and the owner said on
+     2026-12-17 that the week's time left was buried by it.
+     The line itself goes to full opacity so the wall row can be at full strength, and the countdown
+     row puts the .85 back on itself: the same muted colour at the same .85 it has on every other
+     reading, so it does not brighten or move when a wall arrives. */
+  .msub.wall{opacity:1;}
+  .msub.wall .wc{display:block;opacity:.85;}
+  .msub.wall .wc:empty{display:none;}
+  /* THE WALL ROW steps up from muted to full text and 600, and it brings NO NEW COLOUR and no new
+     size. The appearing is the alarm: this row is absent on nearly every reading, so a reader who
+     sees it at all has been told something, and a red here would be a third severity colour on a
+     panel that already has amber and red for the burn-rate banner and a theme underneath that may
+     repaint neither. 10.5px is the supporting line's own size, which the type gate counts
+     (test/panel-css.test.js, section 1).
+     IT WRAPS BETWEEN ITS TWO PIECES AND NEVER INSIDE ONE. Measured: the seat is 172px at a 250px
+     sidebar and 92px at the 170px this repo stress-tests, against 78px for the longest piece the
+     host can send (forecast.js has the table and how it was taken). The longest PAIR is about 150px,
+     so the figure and the ratio share one row on every sidebar from 232px up and take a row each
+     below that. Each piece is a flex item, so a break can only fall between them; the gap is the
+     word space they would have had in a sentence, and the weight change (600 against 400) is what
+     separates them on one row, with no dot to strand at the end of a row when they wrap.
+     IT IS NOT THE BANNER'S IDIOM, which is the opposite choice to .warnbar .wbq: that one is nowrap
+     with an ellipsis. Here the row would ellipsis to "was 697x too f...", and a ratio with its
+     digits cut off is worse than a ratio on its own row. */
+  .msub .wl{display:flex;flex-wrap:wrap;justify-content:flex-end;column-gap:.3em;color:var(--text);font-weight:600;}
+  /* HOW MANY TIMES THE AFFORDABLE PACE THIS ONE IS.
      IT DOES NOT STEP BACK DOWN TO --muted, and that is not a preference: it inherits --text from
-     the rule above, where muted on the light card is 4.38:1 against #ffffff and this is 10.5px
+     the wall row it sits in (.wl, the rule above), where muted on the light card is 4.38:1 against #ffffff and this is 10.5px
      body text, so it was under 4.5:1 for as long as it was a footnote nobody had to act on. This
-     row now carries the only thing on the line a reader can do something about. The weight does
+     piece carries the only thing on the line a reader can do something about. The weight does
      the hierarchy on its own, 400 against the figure's 600, and no new colour is introduced. */
-  .msub .wq{display:block;font-weight:400;}
+  .msub .wq{font-weight:400;}
   .ringbox{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;}
   .ringside{display:flex;flex-direction:column;align-items:center;}
   .ringwrap{position:relative;width:88px;height:88px;}

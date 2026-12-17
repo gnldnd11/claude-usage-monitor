@@ -1,7 +1,9 @@
-# Claude Usage Crab
+# Claude Usage Astro
 
 > VS Code 확장. Claude Code 사용량을 상태바와 패널에 보여준다.
 > **발행됨**: VS Code 마켓플레이스 `saegim.claude-usage-crab` (2026-07-21).
+> **이름**: 1.53.0(2026-12-17)에 「Claude Usage Crab」에서 바꿨다. 마스코트는 게가 아니라 작은 클로드다.
+> 확장 ID(`claude-usage-crab`)는 그대로 둔다. 바꾸면 새 등록이 되어 기존 설치자가 업데이트를 못 받는다.
 
 ---
 
