@@ -10,77 +10,47 @@ Read-only, hook-free, local. Nothing to configure.
 
 > Unofficial community extension. Not affiliated with Anthropic.
 
-## Why Claude Usage Astro
+## Watch your agents work
 
-- **Agents you can see.** Every subagent is a pixel character that walks into the room when it is invoked.
-- **Live limits.** Session, weekly and Fable usage, the same numbers as Claude Code's own usage dialog.
-- **Where your tokens went.** Today by hour, the last seven days, and the week by project, model, agent and session.
-- **Nothing to set up.** Reads what Claude Code already writes to disk. No hooks, no API key, no extra requests.
-- **Something to spend them on.** Tokens earn credits for a mine, a coin market and a few card and machine games.
-
-## Agents
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-room.png" width="290" alt="The room at rest, with the full Crew roster showing every agent and its level" />
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-running.png" width="290" alt="A different room theme with the roster folded into a compact now-running strip" />
-</p>
-
-- **Who is running.** A character in the room, not a log line. Parallel calls stand side by side.
-- **What it cost.** Tokens, tool calls and duration of every finished run.
-- **Stuck or not.** A run far past its usual time turns amber.
-- **Levels.** Finished work earns XP. Your past runs are counted on first launch.
-- **Rooms.** Pick a room from a thumbnail grid. Fold the Crew into a one-line "now running" strip.
-- **Built-ins too.** Explore, Plan and general-purpose show up, labelled as Claude Code's own.
+Every subagent is a pixel character. It walks in when Claude Code calls it, types while it runs, and walks out with XP when it is done. Parallel calls stand side by side, and a run far past its usual time turns amber.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-crew-card.png" width="300" alt="Hovering a character shows a crew card with its level, XP progress, lifetime tasks, tokens and active time" />
 </p>
 <p align="center"><sub>Hover a character for its crew card.</sub></p>
 
-<p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-appearance-human.png" width="250" alt="Per-agent settings with a nickname, role, model dropdown and the human character picker" />
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-appearance-monster.png" width="250" alt="The same settings sheet showing the monster character picker" />
-</p>
-<p align="center"><sub>Give each agent a nickname, a role, a character and a model. The model is written to its <code>.claude/agents/*.md</code>.</sub></p>
+## Know your limits before you hit them
 
-## Usage panel
+Session (5h), Weekly (7d) and Fable (7d), the same numbers as Claude Code's own usage dialog, with reset countdowns. If you are on pace to run out before a reset, the panel says so: `wall ~18h · 4× too fast`. The status bar keeps `5h 54% · wk 46%` in view and turns red near the limit. While Claude Code is answering, Claude types along on a laptop.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/usage-panel.png" width="330" alt="Usage panel with weekly, Fable and context meters, a usage ring, Claude mascot and today's stat tiles" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/usage-panel.gif" width="330" alt="Usage tab, recorded from this machine's readings: weekly, Fable and context meters, a usage ring, today's tiles, tokens by hour and by day, and Claude typing on a laptop below" />
 </p>
-
-- **Session (5h), Weekly (7d), Fable (7d).** Live, with reset countdowns.
-- **Context window.** How full the conversation in this workspace is.
-- **Today.** Tokens and requests, with a `+N k` after each response, and a bar per hour.
-- **Last 7 days.** One bar per day.
-- **Limit forecast.** When a limit will run out before it resets: `wall ~18h · 4× too fast`.
-- **Burn-rate warning.** When one request spends far more than today's average.
-- **Status bar.** `5h 54% · wk 46%`, red near the limit.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-idle.gif" width="76" alt="idle Claude" />
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-working.gif" width="76" alt="working Claude" />
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-despair.gif" width="76" alt="despairing Claude" />
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-stunned.gif" width="76" alt="stunned Claude" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-float.gif" width="70" alt="Quiet: Claude floating in a spacesuit" />
+  &nbsp;
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-coding.gif" width="70" alt="Typing: Claude on a laptop" />
+  &nbsp;
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-working.gif" width="70" alt="Working: Claude heads-down" />
+  &nbsp;
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-despair.gif" width="70" alt="Burning: Claude unravelling" />
+  &nbsp;
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-stunned.gif" width="70" alt="Spent: Claude flat out" />
 </p>
-<p align="center"><sub>Claude reads your session usage: calm, heads-down, unravelling, flat-out.</sub></p>
+<p align="center"><sub>Claude shows how hard Claude Code is working: quiet, typing, working, burning, spent.</sub></p>
 
-## Weekly details and recap
+## See where the week went
+
+Press **Details** on the Weekly meter for seven days by project, model, agent and session. When a week ends, Claude hands you a one-page recap of it, hour by hour.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/weekly-details.png" width="300" alt="Weekly details: this PC's share of the account percentage, then tokens and requests, a seven-day bar chart with subagents stacked, and folds for project, model, agent and session" />
 </p>
 
-- **Details.** Press it on the Weekly meter: seven days by project, model, agent and session.
-- **Weekly Recap.** When a week ends, Claude hands you a one-page recap of it, hour by hour.
-- **One account, several PCs.** Turn on **Share** and every PC on the account that agreed shows its share of the weekly %. Off until you agree. See [privacy](#how-it-works-and-privacy).
+## Earn credits as you work
 
-## Credits, the mine and games
+Every 10K tokens earn a credit, weighted like API prices. Your tokens dig a mine where nothing is wagered, and coins trade on a candle chart that nothing you do can move.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mine.png" width="290" alt="The mine: a Claude swinging a glowing pickaxe at the rock face, the depth in metres above it and the bag of gems with a Sell button below" />
@@ -88,18 +58,42 @@ Read-only, hook-free, local. Nothing to configure.
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/market-coin.png" width="290" alt="Coin Market: a candle chart for one coin, the position's profit and an amount box" />
 </p>
 
+## Play a hand while you wait
+
+Blackjack, High-Low, Slots and Wheel. Every pay table returns 96 to 97%, counted exactly. Credits cannot be bought and are worth nothing outside the panel, and the settings gear hides all of it.
+
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/blackjack-table.png" width="290" alt="Blackjack: a Claude dealer, a pixel player and cards on dark green felt" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/blackjack-table.gif" width="290" alt="Blackjack: the cards are dealt, the player stands, the dealer turns the hole card and the win is paid" />
   &nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/slots-reels.png" width="290" alt="Slots: three reels stopped with the paying line lit" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/slots-reels.gif" width="290" alt="Slots: the three reels spin and stop one by one" />
+</p>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/highlow-run.gif" width="290" alt="High-Low: a card is drawn, the player calls higher and the next card lands on top" />
+  &nbsp;
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/wheel-stopped.gif" width="290" alt="Wheel: the wheel spins and slows to a stop under the pointer" />
 </p>
 
-- **Credits.** One per 10K tokens, weighted like API prices. Past sessions count once on first run.
-- **The mine.** Your tokens dig it. Nothing is wagered. Sell the gems you find.
-- **Coin Market.** Coins on a candle chart. Nothing you do moves a price.
-- **Games.** Blackjack, High-Low, Slots and Wheel. Every pay table returns 96 to 97%, counted exactly.
-- **Shop.** Which Claude shows at each level of load, and panel themes (Forest, Deep Field).
-- **Just for fun.** Credits cannot be bought and are worth nothing outside the panel. Hide it all from the settings gear.
+## Make it yours
+
+Give each agent a nickname, a role, a character and a model. The model is written to its `.claude/agents/*.md`.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-appearance-human.png" width="250" alt="Per-agent settings with a nickname, role, model dropdown and the human character picker" />
+  &nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/agents-appearance-monster.png" width="250" alt="The same settings sheet showing the monster character picker" />
+</p>
+
+- **Rooms.** Pick a room from a thumbnail grid, or fold the Crew into a one-line "now running" strip.
+- **Shop.** Which Claude shows at each level of load, and panel themes.
+
+## Also included
+
+- **Context window.** How full the conversation in this workspace is.
+- **Today and the last 7 days.** Tokens and requests, a `+N k` after each response, a bar per hour and per day.
+- **Burn-rate warning.** When one request spends far more than today's average.
+- **Built-in agents.** Explore, Plan and general-purpose show up, labelled as Claude Code's own.
+- **Levels from day one.** Your past runs are counted on first launch.
+- **One account, several PCs.** Turn on **Share** and every PC on the account that agreed shows its share of the weekly %. Off until you agree. See [privacy](#how-it-works-and-privacy).
 
 ## How it works and privacy
 
@@ -131,3 +125,5 @@ Agents appear for any `.claude/agents/*.md` in the workspace or in `~/.claude/ag
 Code: MIT. See [LICENSE](LICENSE).
 
 The pixel art is licensed third-party artwork and is **not** covered by MIT. It is for use within this extension only. See the notice in [LICENSE](LICENSE).
+
+<sub>Moving pictures are recorded from the real panel: the Agents tab from real subagent runs, the Usage tab from real readings, the games from real engine rounds. Time between steps is shortened.</sub>

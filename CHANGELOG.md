@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.56.4: Moving pictures for every section
+
+- **Usage tab recording.** Claude types on a laptop while Claude Code is answering, recorded from real readings.
+- **The games move.** One real round each of Blackjack, High-Low, Slots and Wheel.
+- **Mascot row.** All five steps, the typing Claude included.
+- No change to the extension itself.
+
 ## 1.56.3: A shorter README with a moving picture
 
 - **New hero picture.** A recording of the Agents tab from real subagent runs: agents walk in, work, earn XP and leave.

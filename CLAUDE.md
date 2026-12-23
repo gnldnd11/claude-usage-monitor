@@ -171,11 +171,12 @@ npx ovsx publish -p <토큰>
 ## README·CHANGELOG 문체 (2026-12-23)
 
 **짧게 쓴다. 마켓 첫 화면이고, 경쟁 확장들과 나란히 읽힌다.**
-사용자 지적: 「우린 너무 꼬투리 설명이 다 길어」. 마켓의 Claude Code 확장들을 재 보니
+사용자 지적: 「우린 너무 꼬투리 설명이 다 길어」, 「고작 제일 위에 거 하나 움직이게 한 게 다임?」. 마켓의 Claude Code 확장들을 재 보니
 한 항목이 「굵은 이름 + 한 줄」이었고 우리는 한 문단이 370단어까지 갔다. 1.56.3 에서 README 를 2,847 → 857 단어로 줄였다.
 
 ```
-README     한 줄 가치 -> 히어로 GIF -> Why(굵은 이름 + 한 줄) -> 기능마다 제목·그림·짧은 글머리표
+README     히어로 GIF -> 한 줄 가치 -> 기능마다 혜택 제목(## 동사구) + 한 문단 + 그림 하나(움직이면 GIF)
+           -> Make it yours / Also included 글머리표 -> 고지 -> 시작 -> 끝에 녹화 출처 한 줄
 CHANGELOG  항목 하나 = 굵은 이름 + 한 문장. 길어도 두 문장
 ```
 
@@ -194,12 +195,18 @@ CHANGELOG  항목 하나 = 굵은 이름 + 한 문장. 길어도 두 문장
 | `agents-appearance-human.png`<br>`agents-appearance-monster.png` | `node tools/shoot-panels.mjs --only appearance-human,appearance-monster` | 같은 길. **이 PC 에 실제로 있는 에이전트**의 시트를 연다 |
 | `agents-room.png`<br>`agents-crew-card.png` | `node tools/shoot-panels.mjs --only room,crew-card` | 같은 길. **열린 폴더의 진짜 크루**를 그린다 |
 | `agents-running.png` | **사람이 자기 화면을 캡처** | 이 길로는 못 찍는다(아래) |
-| `agents-room.gif` (README 첫 그림) | `node tools/record-room.mjs capture` 를 띄우고 서브에이전트를 두세 개 부른 뒤 `make <폴더> --out media/agents-room.gif` (`--out` 없으면 캡처 폴더에 쓴다) | **진짜 서브에이전트가 드나든 리딩**을 진짜 패널에 차례로 넣어 녹화한다 |
+| `agents-room.gif` (README 첫 그림) | `node tools/record-gifs.mjs capture` 를 띄우고 서브에이전트를 두세 개 부른 뒤 `room <폴더> --out media/agents-room.gif` (`--out` 없으면 캡처 폴더에 쓴다) | **진짜 서브에이전트가 드나든 리딩**을 진짜 패널에 차례로 넣어 녹화한다 |
+| `blackjack-table.gif` 외 게임 셋 | `node tools/record-gifs.mjs games --into media` | 스틸과 같은 시드 라운드. 진짜 버튼을 누르고 엔진 답을 그 요청 번호로 돌려준다 |
+| `usage-panel.gif` | `node tools/record-gifs.mjs usage --out media/usage-panel.gif` | `usage-live` 와 같은 리딩. 마스코트가 노트북 클로드(Typing 단계)가 아니면 거부한다 |
+| `mascot-*.gif` | 루트 `mascot-<키>.png`(APNG)를 ffmpeg 로 1/3 축소 변환 | 제품 그림 그대로. 다섯 단계 기본 그림(float·coding·working·despair·stunned) |
 
-**움직이는 그림은 시간만 자른다(2026-12-23).** 같은 사람·같은 상태인 리딩은 한 장면으로 묶고 장면마다
+**움직이는 그림은 시간만 자른다(2026-12-23).** 시세 화면은 GIF 가 없다. 7초 동안 가격이 한 번도 안 움직여서 PNG 와 같은 그림이었다. 같은 사람·같은 상태인 리딩은 한 장면으로 묶고 장면마다
 같은 박자(2초)를 준다. 순서는 읽은 순서 그대로이고 장면을 지어내거나 빼거나 바꾸지 않는다.
-**빈 방에서 시작해 빈 방으로 끝나야 한다**(GIF 는 반복된다). 아니면 `make` 가 거부한다.
-Waiting 블록(남이 친 작업 설명)이 뜬 리딩과 크루 넷 미만도 스틸과 같은 검사로 거부한다. `test/record-room.test.js` 가 자르는 규칙과 거부를 박아 둔다.
+**빈 방에서 시작해 빈 방으로 끝나야 한다**(GIF 는 반복된다). 아니면 `room` 이 거부한다.
+Waiting 블록(남이 친 작업 설명)이 뜬 리딩과 크루 넷 미만도 스틸과 같은 검사로 거부한다. `test/record-gifs.test.js` 가 자르는 규칙과 거부를 박아 둔다.
+**GIF 의 틀은 같은 실행이 찍은 스틸의 높이다.** 사용량 탭 카드는 `min-height:100vh` 라서 페이지 높이로 창을 키우면 카드가 같이 자란다(3,278px 가 나왔다).
+**사용량 GIF 의 노트북 클로드는 고르는 것이 아니라 기다리는 것이다(2026-12-23 사용자 요청).** 5분 안에 답이 있고 drive 2.0 미만일 때 뜬다.
+Claude Code 가 일하는 중에 돌리면 되고, 다른 단계면 녹화기가 거부한다. 방에 외형을 입혀 넣는 것은 하지 않는다(취향은 안 읽는다).
 캡처는 `tools/.record/` 에 남고 git 에 안 들어간다. 돌고 있는 에이전트의 리딩에는 작업 설명이 실려 있어서다.
 같은 폴더에서 다른 세션이 부른 에이전트도 그대로 찍힌다(진짜 활동이라서). 그 세션이 끝날 때까지 캡처를 켜 둔다.
 12월에 찍으면 눈 내리는 층만 숨긴다. 철 그림이 일 년 내내 걸리면 안 되어서다.

@@ -1,4 +1,4 @@
-// THE CUT THAT tools/record-room.mjs MAKES, and the two refusals it shares with the stills.
+// THE CUT THAT tools/record-gifs.mjs MAKES, and the two refusals it shares with the stills.
 //
 // The listing's moving picture (media/agents-room.gif) is real readings played into the real page,
 // and the one edit is time: readings with the same people in the same states are one state, and
@@ -7,7 +7,7 @@
 // began with another session's agent already in the room, which is the ordinary case when other
 // sessions share the folder), so it is pinned here on readings built by hand.
 //
-// Run: node test/record-room.test.js
+// Run: node test/record-gifs.test.js
 'use strict';
 const assert = require('assert/strict');
 const path = require('path');
@@ -15,7 +15,7 @@ const { pathToFileURL } = require('url');
 
 const ROOT = path.join(__dirname, '..');
 // importing the recorder must not start Chrome: it guards its own entry point
-const TOOL = pathToFileURL(path.join(ROOT, 'tools', 'record-room.mjs')).href;
+const TOOL = pathToFileURL(path.join(ROOT, 'tools', 'record-gifs.mjs')).href;
 
 const tests = [];
 function test(name, fn) { tests.push({ name, fn }); }
