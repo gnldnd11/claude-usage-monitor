@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.56.3: A shorter README with a moving picture
+
+- **New hero picture.** A recording of the Agents tab from real subagent runs: agents walk in, work, earn XP and leave.
+- **Shorter README.** One line per feature, same features and the same privacy details.
+- No change to the extension itself.
+
 ## 1.56.2: The Usage-tab charts count tokens only
 
 - **Today by hour and Last 7 days have no Tokens / $ switch any more, and show tokens only.** Each heading is its label and its total, and the hover card lists each model's tokens, a model that is not Claude included. The extension no longer sends a dollar series for these charts. The Weekly Recap keeps its own switch, unchanged.
