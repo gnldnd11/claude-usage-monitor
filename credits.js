@@ -17,6 +17,10 @@ const shop = require('./shop');
 // (`weightedTotal` below is its ruler), so the direction of the require matters: mine.js requires
 // nothing at all, takes the token count as an argument, and this cannot be a cycle either
 const mine = require('./mine');
+// ...and the claw machine's, the same way once more. claw.js requires cards.js and nothing else, so
+// this cannot be a cycle either. Its record carries the week's empty places, the bag and what the
+// sales paid; what a press COSTS is not in it but in `bank`, the forge's arrangement (claw.js)
+const claw = require('./claw');
 
 // Credits are weighted like API list prices: input 1, output 5, cache write 1.25, cache read 0.1.
 // Every current model prices output at 5x input; a cache write is 1.25x at the 5-minute TTL (the
@@ -51,7 +55,8 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 //          forge: { by, level, moves, tries, spent, heat, best, broke, earned },
 //          market: { by, pos: { CODE: {amount, entryTicks, at} }, moves, trades, staked, earned, best, at },
 //          shop: { by, owned: { 'mascot:float': 1 }, moves, spent },
-//          mine: { by, moves, rungs, step, anchorTok, anchorDepth, claimedTo, bonus, spent, earned, finds, got[], sold[] } }
+//          mine: { by, moves, rungs, step, anchorTok, anchorDepth, claimedTo, bonus, spent, earned, finds, got[], sold[] },
+//          claw: { by, moves, week, pulled, earned, got[], sold[] } }
 // Raw tokens per day are stored, not credits, so a changed rate or weighting also re-prices the past.
 // `days` is not per Claude account, and cannot be: a day's cell is the largest figure any reader has
 // seen for that day, which is what lets several windows count the same day without crediting it
@@ -210,7 +215,7 @@ function normalizeLedger(raw) {
   return Object.assign({}, src, {
     days, backfilled: src.backfilled === true, sweptAt,
     bank: cleanBank(src.bank), forge: cleanForge(src.forge), market: market.clean(src.market),
-    shop: shop.clean(src.shop), mine: mine.clean(src.mine)
+    shop: shop.clean(src.shop), mine: mine.clean(src.mine), claw: claw.clean(src.claw)
   });
 }
 
@@ -268,6 +273,13 @@ function mergeLedger(stored, patch) {
   if (pMine) {
     const next = mine.merge(out.mine, pMine);
     if (!mine.same(next, out.mine)) { out.mine = next; changed = true; }
+  }
+  // and for the claw machine, with claw.js's own rules. Its merge adopts the later record whole
+  // except for the week's empty places, which are a union (claw.merge says what that costs)
+  const pClaw = claw.clean(patch && patch.claw);
+  if (pClaw) {
+    const next = claw.merge(out.claw, pClaw);
+    if (!claw.same(next, out.claw)) { out.claw = next; changed = true; }
   }
   if (patch && patch.backfilled === true && !out.backfilled) { out.backfilled = true; changed = true; }
   if (patch && typeof patch.sweptAt === 'number' && patch.sweptAt > out.sweptAt) { out.sweptAt = patch.sweptAt; changed = true; }
@@ -343,8 +355,12 @@ function forgeEarned(forge) {
 //                input is this ledger (weightedTotal above), and it is capped against it: the mine
 //                may add at most EARN_CAP of what the same tokens earn here, which is twice them
 //                since 1.42.0 (mine.js, EARN_CAP, and the derivation is beside it)
-// The last three can go DOWN, once, when a collision drops a move: that is the move not having
-// happened, and the sword or the position is back in the player's hands to prove it. Writing either
+//   claw.netOf   what selling the claw machine's dolls has paid, read out of the one surviving
+//                record. Only the sales: a press is a fee and its cost is in `bankNet`, so a press
+//                the merge drops is still paid for, which is what stops a second window erasing a
+//                miss (claw.js)
+// The last four can go DOWN, once, when a collision drops a move: that is the move not having
+// happened, and the sword, the position or the dolls are back in the player's hands to prove it. Writing either
 // of them into the bank's counters instead is the bug that mints money, and it has been written
 // once already: a sale banked per window paid 372,000 credits for one sword
 function creditSummary(ledger, todayKey, counting) {
@@ -354,7 +370,8 @@ function creditSummary(ledger, todayKey, counting) {
   const earned = Math.floor(total / unit);
   return {
     balance: earned + bankNet(ledger.bank || {}) + forgeEarned(ledger.forge)
-      + market.netOf(ledger.market) + shop.netOf(ledger.shop) + mine.netOf(ledger.mine),
+      + market.netOf(ledger.market) + shop.netOf(ledger.shop) + mine.netOf(ledger.mine)
+      + claw.netOf(ledger.claw),
     today: earned - Math.floor((total - todayW) / unit),
     frac: (total % unit) / unit,
     perCredit: CREDIT_UNIT,

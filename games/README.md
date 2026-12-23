@@ -153,7 +153,8 @@ every rule in section 6 by hand.
 ### `order`: where it goes on the list
 
 `order` is a number, and the register sorts on it. **The existing games are spaced by ten**
-(blackjack 10, high-low 30, the slots 50, the wheel 70, the market 140, the mine 200), so a game
+(blackjack 10, high-low 30, the slots 50, the wheel 70, the claw machine 80, the market 140, the
+mine 200), so a game
 that belongs
 between two of them takes 20 or 60 and nothing is renumbered. The gaps are the nine games removed on
 2026-11-13, left open on purpose: a game put back where one was takes the number it had.
@@ -332,8 +333,10 @@ rather than running on the driver. The rules, in the order they bite:
 7. **`onPush()`** redraws when another window moved the shared state. The push already runs on a
    timer, so it costs nothing, and it says nothing when nothing moved.
 
-`games/market/meta.js` is the worked example, and the only one: the forge was the other and it went
-on 2026-11-13. Its `settle()` is points 4, 5 and the reply-before-push rule.
+`games/market/meta.js` is the worked example: its `settle()` is points 4, 5 and the
+reply-before-push rule. The mine (`games/mine/meta.js`) and the claw machine (`games/claw/host.js`)
+keep the same list, and the claw is the one to read for point 3's fee: a press goes to the bank in
+the same write as the record. The forge was a stored game too, and it went on 2026-11-13.
 
 ### Adding a field to a stored record: the two rules that come with it
 
@@ -727,8 +730,9 @@ The outcome space is usually small enough to walk whole:
 |---|---|---|
 | slots | every stop of three rings | 13,824 |
 | wheel | every slice of every wheel, by width | exact fraction, no count needed |
+| claw | every draw in `[0, price)` of every kind, then every pile a week can be in with every place still standing | 88,000 draws; 4,096 piles in each of three weeks |
 
-Two engines that are gone are worth keeping on this list as shapes to copy, because the two above do
+Two engines that are gone are worth keeping on this list as shapes to copy, because the ones above do
 not cover them: the scratch card enumerated every tally of nine draws (48,620, as an exact `BigInt`
 fraction) and Red Dog enumerated every opening and third card together with all 2,048 ways of
 choosing where to raise (48,516). A pay table whose outcome space is a multiset or a strategy space

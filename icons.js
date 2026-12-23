@@ -96,5 +96,11 @@ module.exports = {
   // tilted, as the tile's rocket is: stood upright it is a narrow pointed vertical with bars across
   // the bottom, which at 15px is a blade and not a rocket
   rocket: '<svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(40 12 11.7)"><path d="M12 3.4c2.2 2.4 3.3 5.1 3.3 8.2v3.8H8.7v-3.8c0-3.1 1.1-5.8 3.3-8.2z"/><path d="M8.7 11.8L5.6 16.2h3.1zM15.3 11.8l3.1 4.4h-3.1z"/><path d="M12 20.6l-2.1-4.6h4.2z"/></g></svg>',
-  wheel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="14" r="7.4"/><path d="M15.8 14h3.6M13.9 17.3l1.8 3.1M10.1 17.3l-1.8 3.1M8.2 14H4.6M10.1 10.7L8.3 7.6M13.9 10.7l1.8-3.1"/><circle cx="12" cy="14" r="1.8" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M12 7.4L8.6 1.6h6.8z"/></svg>'
+  wheel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="14" r="7.4"/><path d="M15.8 14h3.6M13.9 17.3l1.8 3.1M10.1 17.3l-1.8 3.1M8.2 14H4.6M10.1 10.7L8.3 7.6M13.9 10.7l1.8-3.1"/><circle cx="12" cy="14" r="1.8" fill="currentColor" stroke="none"/><path fill="currentColor" stroke="none" d="M12 7.4L8.6 1.6h6.8z"/></svg>',
+  // The claw machine's heading: the CLAW, hanging. One line down from the top edge, the bar it hangs
+  // from and two arms that bow out and turn back in, which is the one silhouette in this block with
+  // an open mouth at the bottom. Every stroke is 2.5 units, the floor above, and the two tips stop 6
+  // units apart (3.75px at 15) so the mouth stays open rather than closing into a loop. Nothing in it
+  // is the pick's diagonal or the tag's outline
+  claw: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v5.6"/><path d="M6.8 8.6h10.4"/><path d="M8 8.6l-2.6 5.6L9 20"/><path d="M16 8.6l2.6 5.6L15 20"/></svg>'
 };

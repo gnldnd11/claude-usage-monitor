@@ -93,18 +93,21 @@ test('the real register lists every game and has nothing to complain about', () 
   // the five the casino was cut down to on 2026-11-13: a game may be added, none of these may
   // quietly vanish. Nine games were removed that day on purpose, so this list is the decision
   // rather than a historical accident, and a tenth going without anyone meaning it should fail here
-  for (const id of ['blackjack', 'hilo', 'slots', 'wheel', 'market', 'mine']) {
+  // ...and the claw machine, added on 2026-12-23, is held to the same promise from the day it came
+  for (const id of ['blackjack', 'hilo', 'slots', 'wheel', 'market', 'mine', 'claw']) {
     assert.ok(real.BY_ID[id], id + ' is no longer listed');
   }
-  // Four on the list, and two behind doors of their own: the mine (2026-11-24) and the market
+  // Five on the list, and two behind doors of their own: the mine (2026-11-24) and the market
   // (1.42.0, docs/shop-spec.md 2-7). The two halves are counted apart because they are two
-  // decisions: which games the casino was cut down to, and which of them is not a bet. A game that
-  // moved off the list without anybody meaning it fails on the second figure alone
-  assert.equal(real.GAMES.length, 6, 'the register is six games: ' + real.GAMES.map((g) => g.id).join(','));
-  assert.equal(real.behind(real.LIST_DOOR).length, 4,
-    'the list is four rows: ' + real.behind(real.LIST_DOOR).map((g) => g.id).join(','));
-  // ...and the two that are not on it are the two that leave something behind when the window
-  // closes. Named, because which door a game stands behind is the decision this test is for
+  // decisions: which games the casino holds, and which of them is not a bet. A game that moved off
+  // the list without anybody meaning it fails on the second figure alone
+  assert.equal(real.GAMES.length, 7, 'the register is seven games: ' + real.GAMES.map((g) => g.id).join(','));
+  assert.equal(real.behind(real.LIST_DOOR).length, 5,
+    'the list is five rows: ' + real.behind(real.LIST_DOOR).map((g) => g.id).join(','));
+  // ...and the two that are not on it are named, because which door a game stands behind is the
+  // decision this test is for. Leaving something behind when the window closes is NOT what puts a
+  // game there: the claw machine keeps its week and its bag in the ledger and stands on the list,
+  // a bet among the bets. The market and the mine are off it because neither is one
   assert.deepEqual(real.GAMES.filter((g) => g.door !== real.LIST_DOOR).map((g) => g.id).sort(),
     ['market', 'mine'], 'the side doors hold ' + real.GAMES.filter((g) => g.door !== real.LIST_DOOR)
       .map((g) => g.id).join(','));

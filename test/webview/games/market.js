@@ -136,12 +136,14 @@ module.exports = {
     openCross();
     ok('the market has no screen at all until it is opened', !$('panelMarket') && !$('mkList'));
     // ...AND NO ROW ANYWHERE, which is the whole of 1.42.0 from the page's side. The games list is
-    // four rounds now and this screen is reached by a picture of a market
+    // rounds only now and this screen is reached by a picture of a market. The claw machine joined
+    // that list later: a grab is settled the moment it is made, and its bag is sold at fixed prices
+    // from its own screen, so nothing of it is a position
     ok('and it is not on the games list at all: a door of its own instead of a row',
       !listRow() && !!h.doorBtn('market'),
       'row ' + listRow() + ' | door ' + !!h.doorBtn('market'));
-    ok('the four games left on the list are the four that end when they are settled',
-      h.registry.behind(h.registry.LIST_DOOR).map((g) => g.id).join() === 'blackjack,hilo,slots,wheel',
+    ok('the games left on the list are the ones that end when they are settled',
+      h.registry.behind(h.registry.LIST_DOOR).map((g) => g.id).join() === 'blackjack,hilo,slots,wheel,claw',
       h.registry.behind(h.registry.LIST_DOOR).map((g) => g.id).join());
 
     // the door builds the panel and asks the host, both at once: this is the state before the answer

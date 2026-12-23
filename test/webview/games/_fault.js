@@ -1,9 +1,9 @@
 // A reply with no `state`: the host could not describe the table (games/README.md, section 5).
 //
-// ONE PAGE FOR ALL FIVE SCREENS, because the rule is the floor's and not any one game's. The five
-// receive() bodies are five copies of one sentence, and a mode per game would be five pages proving
-// the same thing five times. A sixth game is a row in GAMES below and nothing else. What is asked of
-// every screen is the same five things:
+// ONE PAGE FOR EVERY SCREEN, because the rule is the floor's and not any one game's. The receive()
+// bodies are copies of one sentence, and a mode per game would be a page per game proving the same
+// thing again. A new game is a row in GAMES below and nothing else. What is asked of every screen is
+// the same five things:
 //
 //   1. the reason shows
 //   2. what was drawn is still drawn, to the character, marks and held cards included
@@ -26,7 +26,8 @@
 module.exports = {
   id: 'fault',
   modes: ['stateless'],
-  // Five tables on one purse, and every one of them deals at 10. A round left live holds its stake
+  // Every table on one purse. The tables deal at 10 and the claw machine's grab is 1,000, twice
+  // here. A round left live holds its stake
   // back from every other game (games/README.md, section 6), so this runs on a purse deep enough
   // that no table here is ever refused for money: what is being measured is a fault, and a refused
   // deal would be a different reply with a different rule
@@ -79,6 +80,21 @@ module.exports = {
     }
     const slFace = (s) => slots.view(slots.newRound({ seed: s, id: 't', bet: 10 }), 1e9)
       .reels.map((r) => r.sym).join();
+    // The claw machine settles on the press as well, so the same is arranged for it: two presses
+    // that come out differently on the doll it is aiming at. A slip and then a drop, because both
+    // leave the doll where it is and the aim with it, so the second press is on the same doll
+    const claw = engineOf('claw.js');
+    const cwAimed = () => Number(doc.querySelector('#cwPile .cw-doll[aria-checked="true"]').getAttribute('data-slot'));
+    function cwPin() {
+      const row = claw.layoutOf(claw.weekOf(Date.now()))[cwAimed()];
+      const pick = (want, tag) => {
+        for (let i = 0; i < 40000; i++) if (claw.resultOf(tag + i, row) === want) return tag + i;
+        throw new Error('no claw seed for ' + want);
+      };
+      const seeds = [pick('slip', 'fault-cw-slip-'), pick('drop', 'fault-cw-drop-')];
+      let n = 0;
+      ext._test.setSeeds('claw', () => seeds[Math.min(n++, 1)]);
+    }
 
     // Each row is one screen. `shows` is what proves something is really on the table before the
     // fault, and it is not /svg/ for every game: the card games draw cards and the machines draw
@@ -126,6 +142,20 @@ module.exports = {
         press: () => doc.dispatchKey('s'),
         ready: () => !$('whPlay').hidden && !doc.querySelector('#whPlay [data-op="spin"]').disabled,
         next: () => { doc.dispatchKey('s'); advance(3000); }
+      },
+      {
+        // A PRESS SETTLES AT ONCE TOO, so what a fault may not wipe is the pile, the last verdict on
+        // the line and the bag. Grab costs a thousand here, and the purse above has room for both
+        id: 'claw', err: 'cwErr', key: 'claw', moves: ['play'], shows: /cw-doll/,
+        open: () => {
+          openGame('claw');
+          cwPin();
+          $('cwGrab').click(); advance(2200);
+        },
+        drawn: () => $('cwPile').innerHTML + '|' + text('cwLine') + '|' + $('cwHeap').innerHTML,
+        press: () => $('cwGrab').click(),
+        ready: () => !$('cwGrab').disabled && !$('cwCtl').hidden,
+        next: () => { $('cwGrab').click(); advance(2200); }
       },
       {
         // a position is the player's PROPERTY and not a round, so a market wiped back to an empty

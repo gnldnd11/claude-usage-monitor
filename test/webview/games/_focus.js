@@ -1,7 +1,7 @@
 // The keyboard: a panel may hand the focus back to itself, and it may never TAKE it from the editor.
 //
-// ONE PAGE FOR ALL FIVE SCREENS, because the rule is the floor's and not any one game's: it lives in
-// webview.js's refocusIn, which every panel's own <key>FocusAfter() calls. A sixth game is a row in
+// ONE PAGE FOR EVERY SCREEN, because the rule is the floor's and not any one game's: it lives in
+// webview.js's refocusIn, which every panel's own <key>FocusAfter() calls. A new game is a row in
 // GAMES below and nothing else.
 //
 // What it is protecting, and why it is worth a page: every screen wants the keyboard back after a
@@ -37,19 +37,19 @@
 // focus (anything in the sidebar pressed once is enough). `activeElement` is body there exactly as
 // it is after a repaint drops the focus, so a panel that reads only the body fallback steals the
 // keyboard every beat from a reader who never touched it. It is a mode of its own and not a block
-// in `focus` below, because "never been in" is a property of the whole page's history: the five
+// in `focus` below, because "never been in" is a property of the whole page's history: the
 // screens above each take the focus legitimately first, and nothing can un-visit them.
 //
 // The repaint nobody asked for is a real reply from the real host, fetched by sending `open` with a
 // request number no panel is waiting on: that is what a late reply, another window's broadcast and
-// the market's own beat all look like on the wire, and it is the path the five receive() bodies
-// treat as "draw it as it stands".
+// the market's own beat all look like on the wire, and it is the path every receive() body
+// treats as "draw it as it stands".
 'use strict';
 
 module.exports = {
   id: 'focus',
   modes: ['focus', 'focus-boot-list', 'focus-boot-game', 'focus-untouched'],
-  // Five tables on one purse. Nothing here is refused for money: what is being measured is the
+  // Every table on one purse. Nothing here is refused for money: what is being measured is the
   // keyboard, and a refused deal would be a different reply with a different rule.
   // `focus-untouched` is on the same purse so that its coin screen has a live Buy button to steal
   // the keyboard WITH: a screen whose every control is disabled would pass that mode by accident
@@ -158,7 +158,7 @@ module.exports = {
       return;
     }
 
-    // --- the five screens -------------------------------------------------------------------------
+    // --- every screen ------------------------------------------------------------------------------
     //
     // `root` is the panel the focus is allowed to be in, `open` leaves the screen in the state a
     // player would have left it in, and `n` is a request number nobody is waiting on
@@ -168,6 +168,9 @@ module.exports = {
       { id: 'hilo', key: 'hl', root: 'panelHiLo', open: () => { openGame('hilo'); } },
       { id: 'slots', key: 'sl', root: 'panel-slots', open: () => { openGame('slots'); } },
       { id: 'wheel', key: 'wh', root: 'panel-wheel', open: () => { openGame('wheel'); } },
+      // the pile redraws on every reply, so a repaint can take the very doll the focus is on: the
+      // hand-back is the claw's own rule (the pile for a reader who was in it, else Grab)
+      { id: 'claw', key: 'claw', root: 'panel-claw', open: () => { openGame('claw'); } },
       {
         // the market's focus rule only runs with a coin open (the list has its own row focus), and
         // the coin screen is also where the reported repaint happens

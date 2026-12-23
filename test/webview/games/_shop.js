@@ -215,9 +215,10 @@ module.exports = {
     ok('Escape takes the same step the arrow did', showing('panelCross'), bodyTabs());
     // ---------- 5. the list it left ----------
     doorBtn('games').click(); advance(20);
-    ok('the Games door opens a list of four rounds, and the market is not one of them',
+    // five since the claw machine: a grab is settled the moment it is made, like a hand
+    ok('the Games door opens a list of five rounds, and the market is not one of them',
       doc.querySelectorAll('#panelGames .gm-row').map((r) => r.getAttribute('data-game')).join()
-        === LISTED.join() && LISTED.length === 4 && LISTED.indexOf('market') < 0,
+        === LISTED.join() && LISTED.length === 5 && LISTED.indexOf('market') < 0,
       LISTED.join());
     ok('so there is no row for it to be starred on, and no figure slot either',
       !h.rowBox('market') && !h.rowFor('market') && !$('fig-market'), LISTED.join());

@@ -60,7 +60,7 @@ Every 10K tokens earn a credit, weighted like API prices. Your tokens dig a mine
 
 ## Play a hand while you wait
 
-Blackjack, High-Low, Slots and Wheel. Every pay table returns 96 to 97%, counted exactly. Credits cannot be bought and are worth nothing outside the panel, and the settings gear hides all of it.
+Blackjack, High-Low, Slots, Wheel and a weekly Claw machine stocked with astronaut Claudes. Every pay table returns 96 to 97%, counted exactly. Credits cannot be bought and are worth nothing outside the panel, and the settings gear hides all of it.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/blackjack-table.gif" width="290" alt="Blackjack: the cards are dealt, the player stands, the dealer turns the hole card and the win is paid" />

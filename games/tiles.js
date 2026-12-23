@@ -214,7 +214,30 @@ const market = tile('market',
   + '<rect x="16.3" y="5.2" width="1.2" height="8.2"/><rect x="15.1" y="6.6" width="3.6" height="5.4" rx=".3"/>'
   + '<rect x="20.7" y="2.6" width="1.2" height="8.8"/><rect x="19.5" y="4" width="3.6" height="6.2" rx=".3"/></g>');
 
-// `slots` and `wheel` are the two a meta.js asks for. `mines`, `tower`, `crash`, `keno` and, since
+// --- Claw. The machine's own picture is the claw with a doll in it: the rail it runs on, the cable
+// and the steel arms around a cream helmet with the red face behind its visor (the red Claude of
+// sprites.js, the first row of the machine). The doll is the light mass the plaque needs, and the
+// arms crossing in front of it are what say "caught" rather than "standing there"
+const claw = tile('claw',
+  shadow(12, 21.6, 5.4)
+  // the rail and the cart on it
+  + '<rect x="1.8" y="2.4" width="20.4" height="1.8" fill="' + C.stone + '" stroke="' + C.ink + '" stroke-width=".8"/>'
+  + '<rect x="9.4" y="1.6" width="5.2" height="3.2" rx=".4" fill="' + C.steel + '" stroke="' + C.ink + '" stroke-width=".8"/>'
+  + '<rect x="11.5" y="4.8" width="1" height="3.4" fill="' + C.stone + '"/>'
+  // the doll: the helmet, then the red face through the visor, with a glint on the glass
+  + '<circle cx="12" cy="15.4" r="4.2" fill="' + C.cream + '" stroke="' + C.ink + '" stroke-width=".9"/>'
+  + '<path fill="' + C.creamLo + '" d="M12 11.2a4.2 4.2 0 0 1 0 8.4 4.2 4.2 0 0 0 0-8.4z"/>'
+  + '<rect x="11.4" y="13.6" width="3.8" height="3.2" rx="1.2" fill="' + C.red + '" stroke="' + C.ink + '" stroke-width=".7"/>'
+  + '<rect x="12.4" y="14.6" width=".9" height="1.1" fill="' + C.ink + '"/>'
+  + '<rect x="14" y="14.6" width=".9" height="1.1" fill="' + C.ink + '"/>'
+  // the head of the claw and its two arms, drawn as an ink stroke with steel on top so the arms keep
+  // an outline where they cross the helmet
+  + '<rect x="8.4" y="8" width="7.2" height="2.6" rx=".5" fill="' + C.steel + '" stroke="' + C.ink + '" stroke-width=".8"/>'
+  + '<g fill="none" stroke-linecap="round" stroke-linejoin="round">'
+  + '<path stroke="' + C.ink + '" stroke-width="2.4" d="M9.2 10.6L6.8 14.6l1.8 3.2M14.8 10.6l2.4 4-1.8 3.2"/>'
+  + '<path stroke="' + C.steel + '" stroke-width="1.2" d="M9.2 10.6L6.8 14.6l1.8 3.2M14.8 10.6l2.4 4-1.8 3.2"/></g>');
+
+// `slots`, `wheel` and `claw` are the three a meta.js asks for. `mines`, `tower`, `crash`, `keno` and, since
 // 1.42.0, `market` are drawn but not used: a tile is a LIST ROW's 48px square, and the market stands
 // behind a door of its own now, where the picture is hero-market.png (games/market/meta.js). Those
 // four left the floor on 2026-11-06 and an export nobody reads costs nothing, so they were kept.
@@ -225,4 +248,4 @@ const market = tile('market',
 // return is worth its line. Nine games removed on purpose are not coming back, so the scratch
 // card, the plinko board, Red Dog and the four dice tiles went with them. Git has them if that
 // turns out to be wrong.
-module.exports = { mines, tower, crash, slots, wheel, keno, market };
+module.exports = { mines, tower, crash, slots, wheel, keno, market, claw };

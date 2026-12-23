@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.58.0: Claw machine
+
+- **A claw machine in the casino.** Each week it is stocked with astronaut Claudes; pick one and grab for 1,000 credits, and the Rainbow Claude sells for 50,000.
+- **What you catch goes in a bag.** Sell it for credits whenever you like. Every grab returns 96.5% on average, whichever Claude you aim at.
+
 ## 1.57.0: New Claude drawings, and the desk is gone
 
 - **Working and Burning have new Claudes.** Working shows Claude rolling a growing snowball, and Burning shows Claude typing on a laptop until it falls asleep.

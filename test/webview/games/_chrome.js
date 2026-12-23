@@ -175,7 +175,8 @@ module.exports = {
     // ---------- off again, from the keyboard ----------
     star(EX).focus(); doc.pressKey('Enter'); advance(20);
     ok('Enter on the star unstars it and the row goes home, in its own order',
-      rowsIn('gmFavRows').join() === 'blackjack' && rowsIn(home).join() === 'hilo,slots,' + EX
+      rowsIn('gmFavRows').join() === 'blackjack'
+      && rowsIn(home).join() === LISTED.map((g) => g.id).filter((id) => id !== 'blackjack').join()
       && kept() === 'blackjack',
       rowsIn('gmFavRows').join() + ' | ' + rowsIn(home).join());
     star('blackjack').focus(); doc.pressKey('Enter'); advance(20);

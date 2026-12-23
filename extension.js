@@ -998,6 +998,8 @@ const gameHandlers = registry.createHandlers({
   record: recordGameResult,
   storedMarket: () => (creditStore ? creditStore.read().market : null),
   storedMine: () => (creditStore ? creditStore.read().mine : null),
+  // The claw machine's record (claw.js), read by its handler (games/claw/host.js) on every message
+  storedClaw: () => (creditStore ? creditStore.read().claw : null),
   // The mine's own ruler, and the one dep that hands a game something read OUT of the ledger rather
   // than a door to write through. Its depth is this count and nothing else (mine.js), so it is taken
   // here, from the same merged ledger a reply's balance is read from, and never off the wire.
