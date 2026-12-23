@@ -52,7 +52,7 @@ const DAY = 86400;
 // THE RUNGS, as the page names them, and what each one draws when the reader has chosen nothing
 // (webview.js, MASCOT_ART). The names are the shop's scene ids, which is the whole point of them
 const RUNGS = ['quiet', 'typing', 'work', 'burn', 'spent'];
-const FALLBACK = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+const FALLBACK = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
 // A drive that lands on each rung FROM ANYWHERE, deadband included: 2.5 is above 2.0 and below
 // 2.64, 3.5 is above 3.3 and below 4.0, and 6 is above 5.0. So a rung can be asked for without the
 // asking depending on which rung the page was standing on, which is what keeps the scenes section
@@ -108,15 +108,15 @@ function ladder(h, push, shown, mascot) {
   const walk = [
     { drive: 0.4, want: 'coding', why: 'a reply is landing and the machine is barely busy' },
     { drive: 1.99, want: 'coding', why: 'a hundredth under the line' },
-    { drive: 2.0, want: 'working', why: 'and on it the limit is not what changed, the work is' },
-    { drive: 1.7, want: 'working', why: 'the deadband holds it there' },
+    { drive: 2.0, want: 'snowball', why: 'and on it the limit is not what changed, the work is' },
+    { drive: 1.7, want: 'snowball', why: 'the deadband holds it there' },
     { drive: 1.59, want: 'coding', why: '0.8 of the line is where it comes off' },
-    { drive: 3.3, want: 'despair', why: 'two rungs in one push is one change' },
-    { drive: 2.7, want: 'despair', why: 'inside its own lower edge' },
-    { drive: 2.6, want: 'working', why: 'and a hundredth under it, back a rung' },
+    { drive: 3.3, want: 'dozing', why: 'two rungs in one push is one change' },
+    { drive: 2.7, want: 'dozing', why: 'inside its own lower edge' },
+    { drive: 2.6, want: 'snowball', why: 'and a hundredth under it, back a rung' },
     { drive: 5.0, want: 'stunned', why: 'flat out' },
     { drive: 4.1, want: 'stunned', why: 'the top rung holds at 0.8 of its own line' },
-    { drive: 3.9, want: 'despair' },
+    { drive: 3.9, want: 'dozing' },
     { drive: 0, want: 'coding', why: 'the work stopped, but a reply landed a moment ago' },
     { drive: 0, quiet: true, want: 'float', why: 'and five minutes on, none has' }
   ];
@@ -177,18 +177,18 @@ function ladder(h, push, shown, mascot) {
   // 2.8 is above the burning rung's own lower edge (0.8 x 3.3 = 2.64), so a crab that is burning at
   // 2.8 stays burning at 2.8, and a single 2.5 in between may not change that a minute later
   skipAhead(DWELL); push(3.5); advance(400);
-  ok('a crab on the burning rung', shown() === 'despair', shown());
+  ok('a crab on the burning rung', shown() === 'dozing', shown());
   push(2.5);                       // one dip under the lower edge, inside the floor
-  ok('one dip under the edge inside the minute does not move it', shown() === 'despair', shown());
+  ok('one dip under the edge inside the minute does not move it', shown() === 'dozing', shown());
   push(2.8);                       // ...and back above it, still inside the floor
-  ok('and nor does coming back above the edge', shown() === 'despair', shown());
+  ok('and nor does coming back above the edge', shown() === 'dozing', shown());
   skipAhead(DWELL); push(2.8);
   ok('and a minute later 2.8 is still inside the burning rung, because the dip left nothing behind',
-    shown() === 'despair', shown());
+    shown() === 'dozing', shown());
   advance(400);
   // the edge itself still works from there, so what was fixed was the memory and not the deadband
   push(2.6);
-  ok('a reading that really is under the edge still comes off the rung', shown() === 'working', shown());
+  ok('a reading that really is under the edge still comes off the rung', shown() === 'snowball', shown());
   advance(400);
 
   // ...AND THE ONE TRANSITION THAT IS EXEMPT. Typing shows at once and stopping is noticed slowly,
@@ -277,7 +277,7 @@ function ladder(h, push, shown, mascot) {
   // one drawing swapped in one scene. This is also how a choice made in ANOTHER window arrives,
   // since what carries it is the push
   step(3.5, {}); advance(400);
-  ok('the burning rung is the sinking crab', shown() === 'despair', shown());
+  ok('the burning rung is the sinking crab', shown() === 'dozing', shown());
   push(3.5, { slots: { burn: 'float' } });
   ok('and the choice on its own turns it into the floating one, with the same beat as any change',
     shown() === 'float' && beating(), shown() + (beating() ? ' (beat)' : ' (no beat)'));
@@ -285,7 +285,7 @@ function ladder(h, push, shown, mascot) {
   // THE FLOOR DOES NOT HOLD A CHOICE BACK, and that is deliberate: the floor is about a reading
   // that will not settle, and a reader pressing a button in the shop is not a reading
   push(3.5, {});
-  ok('and taking it back out is immediate too, floor or no floor', shown() === 'despair', shown());
+  ok('and taking it back out is immediate too, floor or no floor', shown() === 'dozing', shown());
   advance(400);
 }
 
@@ -304,7 +304,7 @@ function withWindow(h) {
     const resets = () => Math.floor(pageNow() / 1000) + 3 * HOUR + 50 * 60;
     // every scene filled, which is what the HOST resolves and pushes (shop.js, wornSlots). The page
     // is handed answers and never a choice
-    const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+    const WORN = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
     // One push of the host's own message. `drive` is the crab's whole axis; `sess` and `wk` are the
     // two limits, which everything on this tab EXCEPT the crab is drawn from
     const push = (drive, opts) => {
@@ -331,7 +331,7 @@ function withWindow(h) {
     // pictures and not the shop's rows: `idle` left the catalog in 1.53.1 but still ships as
     // data-idle (html.js), so a page that drew it would be named here rather than shown as a path.
     // `sleep` is the scene walk's probe
-    const DRAWINGS = ['idle', 'working', 'despair', 'stunned', 'coding', 'float', 'sleep'];
+    const DRAWINGS = ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float', 'sleep'];
     const shown = () => {
       const m = mascot(), src = m.getAttribute('src');
       return DRAWINGS.filter((s) => m.getAttribute('data-' + s) === src)[0] || src;
@@ -524,7 +524,7 @@ function noSession(h) {
       agents: [], xp: {}, today: {}, count: 0, cfg: { panelHidden: [] },
       credits: { balance: 0, today: 0, frac: 0, perCredit: 10000, counting: false }
     };
-    const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+    const WORN = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
     // THE HOST'S OWN SHAPE for this account: five_hour null, seven_day present (extension.js keeps
     // only the limits the account has). `left` is how much of the week is still to run, in days
     const pushWeek = (wk, left, extra) => {
@@ -544,7 +544,7 @@ function noSession(h) {
     // the markup's pictures, as in withWindow: `sleep` is the scene walk's probe
     const shown = () => {
       const m = mascot(), src = m.getAttribute('src');
-      return ['idle', 'working', 'despair', 'stunned', 'coding', 'float', 'sleep']
+      return ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float', 'sleep']
         .filter((s) => m.getAttribute('data-' + s) === src)[0] || src;
     };
 
@@ -700,8 +700,8 @@ function noSession(h) {
 function cameo(h) {
   const { ok, advance, doc, $, toWebview, setRandom, skipAhead, pageNow } = h;
   const FLOOR = 360;
-  const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
-  const DRAWINGS = ['idle', 'working', 'despair', 'stunned', 'coding', 'float', 'sleep', 'blackhole'];
+  const WORN = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
+  const DRAWINGS = ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float', 'sleep', 'blackhole'];
   const mascot = () => $('mascot');
   const shown = () => {
     const m = mascot(), src = m.getAttribute('src');
@@ -808,14 +808,14 @@ function cameo(h) {
   // given was that a load is not a limit; on this axis it is a reader working hard, which is not an
   // emergency either, so the conclusion outlived the argument that reached it
   push(3.5, ['blackhole']);
-  ok('at a heavy drive the crab is the one the rung says', shown() === 'despair', shown());
+  ok('at a heavy drive the crab is the one the rung says', shown() === 'dozing', shown());
   const heavy = watchFor(1200);
   ok('and one may turn up over it, because working hard is not working flat out',
     heavy.on > 0, heavy.on + ' second(s) of it in twenty minutes');
   ok('still four seconds and no longer, at that rung like any other', heavy.longest === 4,
     'longest showing ' + heavy.longest + 's');
   for (let i = 0; i < 10 && shown() === 'blackhole'; i++) advance(1000);
-  ok('and the rung’s own drawing is what is back when it ends', shown() === 'despair', shown());
+  ok('and the rung’s own drawing is what is back when it ends', shown() === 'dozing', shown());
   // ...AND NOT UNDER A RAISED BUBBLE. That one is geometry rather than taste: the bubble's tail is
   // placed against the top of the ink of whatever is under it (styles.js, .mwarn), so swapping the
   // picture would point the tail at nothing
@@ -932,7 +932,7 @@ function cameo(h) {
 //      line is the countdown alone again and the class goes with it.
 function wall(h) {
   const { ok, advance, doc, $, toWebview, pageNow } = h;
-  const WORN = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+  const WORN = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
   const resets = () => Math.floor(pageNow() / 1000) + 2 * DAY + 4 * HOUR;
   // The host's own two pieces, verbatim: forecast.js writes these strings and the panel may not
   // write another. The figure in them is deliberately not derivable from anything else in the push

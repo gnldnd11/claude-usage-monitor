@@ -98,8 +98,10 @@ setTimeout(() => {
   test('the panel is told the floating Claude in both quiet and burning', () => {
     const d = posted.filter((m) => m.type === 'data').pop();
     assert.ok(d && d.data && d.data.shop, 'no push with the shop on it');
+    // typing still holds the 1.53.0 pick of the desk, which 1.57.0 took out of every scene, so
+    // the panel is told the laptop there: the stored pick is left as it is and read as stale
     assert.deepEqual(d.data.shop.slots,
-      { quiet: 'float', typing: 'working', work: 'working', burn: 'float', spent: 'stunned' });
+      { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'float', spent: 'stunned' });
   });
   // AND IT HAPPENS ONCE. Activating again over what the first activation stored writes nothing:
   // the purchase is still in the raw record until the first ledger write, and the choices it

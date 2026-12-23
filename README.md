@@ -32,9 +32,9 @@ Session (5h), Weekly (7d) and Fable (7d), the same numbers as Claude Code's own 
   &nbsp;
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-coding.gif" width="70" alt="Typing: Claude on a laptop" />
   &nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-working.gif" width="70" alt="Working: Claude heads-down" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-snowball.gif" width="70" alt="Working: Claude rolling a growing snowball" />
   &nbsp;
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-despair.gif" width="70" alt="Burning: Claude unravelling" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-dozing.gif" width="70" alt="Burning: Claude dozing off on the laptop" />
   &nbsp;
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mascot-stunned.gif" width="70" alt="Spent: Claude flat out" />
 </p>

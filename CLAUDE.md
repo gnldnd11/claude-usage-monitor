@@ -198,7 +198,7 @@ CHANGELOG  항목 하나 = 굵은 이름 + 한 문장. 길어도 두 문장
 | `agents-room.gif` (README 첫 그림) | `node tools/record-gifs.mjs capture` 를 띄우고 서브에이전트를 두세 개 부른 뒤 `room <폴더> --out media/agents-room.gif` (`--out` 없으면 캡처 폴더에 쓴다) | **진짜 서브에이전트가 드나든 리딩**을 진짜 패널에 차례로 넣어 녹화한다 |
 | `blackjack-table.gif` 외 게임 셋 | `node tools/record-gifs.mjs games --into media` | 스틸과 같은 시드 라운드. 진짜 버튼을 누르고 엔진 답을 그 요청 번호로 돌려준다 |
 | `usage-panel.gif` | `node tools/record-gifs.mjs usage --out media/usage-panel.gif` | `usage-live` 와 같은 리딩. 마스코트가 노트북 클로드(Typing 단계)가 아니면 거부한다 |
-| `mascot-*.gif` | 루트 `mascot-<키>.png`(APNG)를 ffmpeg 로 1/3 축소 변환 | 제품 그림 그대로. 다섯 단계 기본 그림(float·coding·working·despair·stunned) |
+| `mascot-*.gif` | 루트 `mascot-<키>.png`(APNG)를 ffmpeg 로 1/3 축소 변환 | 제품 그림 그대로. 다섯 단계 기본 그림(float·coding·snowball·dozing·stunned) |
 
 **움직이는 그림은 시간만 자른다(2026-12-23).** 시세 화면은 GIF 가 없다. 7초 동안 가격이 한 번도 안 움직여서 PNG 와 같은 그림이었다. 같은 사람·같은 상태인 리딩은 한 장면으로 묶고 장면마다
 같은 박자(2초)를 준다. 순서는 읽은 순서 그대로이고 장면을 지어내거나 빼거나 바꾸지 않는다.
@@ -316,8 +316,11 @@ human·monster 그림에는 안 나온다. 보려면 `measure-appearance-crab`.
 
 ## 마스코트
 
-4상태: idle · working · 절망 · stunned.
-에셋은 전량 AI 제작. 이모지·SF Symbol을 쓰지 않는다.
+다섯 단계(장면)와 기본 그림: Quiet `float` · Typing `coding` · Working `snowball` · Burning `dozing` · Spent `stunned`.
+정본은 `shop.js` 의 `SLOTS` 와 `webview.js` 의 `MASCOT_ART` 이고 시험이 둘을 대조한다.
+**책상 그림 둘(`working`, `despair`)은 1.57.0(2026-12-23)에 사용자가 버렸다. 다시 넣지 않는다.**
+그림은 사용자가 준다. 새 그림은 GIF 를 잉크에 맞춰 자르고 투명 여백만 붙여 몸 높이를 기존 그림과 맞춘다
+(`tools/fit-mascot.mjs --pad`, 픽셀은 안 건드림). 이모지·SF Symbol을 쓰지 않는다.
 
 ---
 

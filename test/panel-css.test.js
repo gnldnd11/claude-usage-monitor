@@ -147,11 +147,12 @@ const lastCompound = (group) => group.trim().split(/\s+/).pop();
 // The page the host renders, with the asset URIs standing in for themselves
 const PAGE = require(path.join(ROOT, 'html.js')).renderHtml({
   csp: '*', scriptUri: 'webview.js', crabUri: 'crab-winter.png',
-  mascotIdleUri: 'mascot-idle.png', mascotWorkingUri: 'mascot-working.png',
-  mascotDespairUri: 'mascot-despair.png', mascotStunnedUri: 'mascot-stunned.png',
+  mascotIdleUri: 'mascot-idle.png', mascotStunnedUri: 'mascot-stunned.png',
   mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
   mascotSleepUri: 'mascot-sleep.png', mascotBlackholeUri: 'mascot-blackhole.png',
   mascotDiggingUri: 'mascot-digging.png',
+  mascotSnowballUri: 'mascot-snowball.png', mascotDozingUri: 'mascot-dozing.png',
+  mascotStockingUri: 'mascot-stocking.png', mascotMerryUri: 'mascot-merry.png',
   // the crossroads' doors, as the host hands them over (games/registry.js's `doors`), with the
   // asset names standing in for themselves
   doors: require(path.join(ROOT, 'games/registry.js')).doors((f) => f),
@@ -532,9 +533,13 @@ const INK = {};   // per state: the canvas, the frame count, and the ink's union
 // through the same attribute, so every geometry rule below applies to each of them exactly as it
 // does to a scene's drawing. Nine ratios, 0.84 to 1.78, and every number is computed out of these
 // files' own headers, so a tenth fails here rather than on screen.
-const STATES = ['mascot-idle.png', 'mascot-working.png', 'mascot-despair.png', 'mascot-stunned.png',
+// 1.57.0: the two desk drawings (`working`, `despair`) left and four came in (shop.js, ITEMS), so
+// it is eleven now: the snowball and the dozing laptop are the working and burning scenes'
+// fallbacks and the two stockings are in the pool.
+const STATES = ['mascot-idle.png', 'mascot-stunned.png',
   'mascot-coding.png', 'mascot-float.png', 'mascot-sleep.png', 'mascot-blackhole.png',
-  'mascot-digging.png'];
+  'mascot-digging.png', 'mascot-snowball.png', 'mascot-dozing.png', 'mascot-stocking.png',
+  'mascot-merry.png'];
 
 const wrap = declOf('.mascot-wrap') || {};
 const img = declOf('.sparkle') || {};
@@ -551,7 +556,7 @@ function renderedHeight(state) {
   return w == null ? null : w / (s.w / s.h);
 }
 const heights = STATES.map(renderedHeight);
-ok('the nine mascot drawings lay out at one height',
+ok('the eleven mascot drawings lay out at one height',
   heights.every((v) => v != null) && new Set(heights).size === 1,
   STATES.map((s, i) => s.replace(/^mascot-|\.png$/g, '') + ' ' + heights[i]).join(', '));
 ok('and that height is the box’s, so no state can move what is under it',
@@ -627,7 +632,7 @@ ok('the ink is found inside the canvas, not assumed to fill it', padded.length >
 // handed: a state with no data-* of its own would leave the picture on whatever was there before
 const mascotEl = DOC.getElementById('mascot');
 const named = STATES.map((f) => f.replace(/^mascot-|\.png$/g, ''));
-ok('the page hands the script all nine drawings by name, each pointing at its own file',
+ok('the page hands the script all eleven drawings by name, each pointing at its own file',
   named.every((s, i) => mascotEl.getAttribute('data-' + s) === STATES[i]),
   named.map((s) => s + '=' + mascotEl.getAttribute('data-' + s)).join(' '));
 
@@ -784,7 +789,7 @@ ok('and the rung is picked by the drive and the clock, which are the only two in
 // the ladder is FIVE RUNGS WITH ONE DRAWING EACH, not four steps with two columns. The second
 // column was the activity axis, and it is the bottom rung now
 const art = /var MASCOT_ART = \{[\s\S]*?\n  \};/.exec(CLIENT0);
-const RUNGS = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+const RUNGS = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
 ok('the fallback table is five rungs, each with one drawing',
   !!art && Object.keys(RUNGS).every((k) => new RegExp('\\b' + k + ": '" + RUNGS[k] + "'").test(art[0]))
   && !/busy:|quiet: \{/.test(art[0]), art ? art[0].replace(/\s+/g, ' ') : 'MASCOT_ART not found');

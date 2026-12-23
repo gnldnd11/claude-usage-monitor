@@ -694,8 +694,6 @@ module.exports = `
      their canvas comes out. Written out anyway rather than left to the fallback, so the list is
      eight long and a reader does not have to work out which one is missing and why. */
   .mascot-wrap[data-state="idle"] .mwarn{top:20.5px;}
-  .mascot-wrap[data-state="working"] .mwarn{top:-0.4px;}
-  .mascot-wrap[data-state="despair"] .mwarn{top:-3px;}
   .mascot-wrap[data-state="stunned"] .mwarn{top:12.8px;}
   .mascot-wrap[data-state="coding"] .mwarn{top:25.6px;}
   .mascot-wrap[data-state="float"] .mwarn{top:7.2px;}
@@ -709,6 +707,16 @@ module.exports = `
      anyway, as the eight above it are: a rule per state is what makes a redrawn mascot a failing
      check instead of a bubble pointing at air (test/panel-css.test.js, section 2a) */
   .mascot-wrap[data-state="digging"] .mwarn{top:-15px;}
+  /* 1.57.0: the desk pair's two rules left with their drawings, and four came in. Each was cropped
+     to its ink and then PADDED back out evenly (tools/fit-mascot.mjs --pad) so the crab's body
+     comes out about 28.5px tall in this box, the height it has in the float, the laptop and the
+     flat Claude on either side of it on the ladder: at their own crop the snowball's crab was 43px
+     and the dozing one 47px, so the panel's crab grew by half going from Typing to Working. The
+     padding is why every figure below sits under the base value: the ink starts that far down */
+  .mascot-wrap[data-state="snowball"] .mwarn{top:2.3px;}
+  .mascot-wrap[data-state="dozing"] .mwarn{top:3.1px;}
+  .mascot-wrap[data-state="stocking"] .mwarn{top:0.7px;}
+  .mascot-wrap[data-state="merry"] .mwarn{top:0.3px;}
   .mwarn.calm{animation:none;cursor:default;}
   .mwarn.mid{animation:pulse 1.9s ease-in-out infinite;}
   .mwarn.high{animation:pulse 1.2s ease-in-out infinite;}

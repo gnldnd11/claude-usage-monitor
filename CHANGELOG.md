@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.57.0: New Claude drawings, and the desk is gone
+
+- **Working and Burning have new Claudes.** Working shows Claude rolling a growing snowball, and Burning shows Claude typing on a laptop until it falls asleep.
+- **The two desk drawings are gone from the shop.** If you had chosen one, you now see the drawing that replaced it.
+- **Two Christmas stockings in Random, 1K each.** Claude holding a stocking, and Claude shaking one.
+- **Four new Claude appearances for agents, free.** You can choose the snowball, the dozing laptop and the two stockings in an agent's settings.
+
 ## 1.56.4: Moving pictures for every section
 
 - **Usage tab recording.** Claude types on a laptop while Claude Code is answering, recorded from real readings.

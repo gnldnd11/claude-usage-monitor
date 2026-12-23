@@ -599,14 +599,15 @@ module.exports = {
       && shop.SLOTS.every((sc) => inScene(sc.id, sc.free).classList.contains('on')),
       cells().filter((c) => c.classList.contains('on')).map((c) => c.getAttribute('aria-label')).join(' | '));
     // ...and the shared drawing says which of its two cells is which, which is the whole of what a
-    // reader could not tell before: the busy crab is IN USE in the working step's own scene and
-    // merely THEIRS in the typing scene
+    // reader could not tell before: the floating Claude is IN USE in the quiet scene it is the
+    // fallback of and merely THEIRS in the burning scene (the busy desk crab made this point between
+    // typing and work until 1.57.0 took it out)
     ok('and the one in use says so in words too, not only with a ring',
       inScene('quiet', 'float').getAttribute('aria-label') === 'Floating Claude, in use'
-      && inScene('typing', 'working').getAttribute('aria-label') === 'Busy Claude, yours'
-      && inScene('work', 'working').getAttribute('aria-label') === 'Busy Claude, in use',
-      inScene('typing', 'working').getAttribute('aria-label') + ' / '
-      + inScene('work', 'working').getAttribute('aria-label'));
+      && inScene('burn', 'float').getAttribute('aria-label') === 'Floating Claude, yours'
+      && inScene('burn', 'dozing').getAttribute('aria-label') === 'Dozing Claude, in use',
+      inScene('burn', 'float').getAttribute('aria-label') + ' / '
+      + inScene('burn', 'dozing').getAttribute('aria-label'));
     // ---------- 5a. NOTHING IS AIMED UNTIL SOMETHING IS PRESSED ----------
     // The screen used to open with the first thing on the shelf already aimed at, so that a cell
     // being pressable was visible from the start. The reader threw it out, and the reason is the
@@ -767,25 +768,24 @@ module.exports = {
       stored() === null && h.sent('shop').length === sent0, JSON.stringify(stored()));
     // ...and the aim goes back where it was, so the rest of this run reads the shelf as it found it
     h.mouseClick(cells().filter((c) => c.classList.contains('buy'))[0]); advance(40);
-    // NAMED BY SCENE, for the reason block 5a gives: the two drawings pressed here stand in the
-    // typing scene AND in the work scene, so this says which of the two rows is being pressed
-    h.mouseClick(inScene('typing', 'working')); advance(20);   // a real press focuses what it presses
+    // NAMED BY SCENE, for the reason block 5a gives: the drawing pressed here stands in the burning
+    // scene AND in the quiet scene, so this says which of the two rows is being pressed
+    h.mouseClick(inScene('burn', 'float')); advance(20);   // a real press focuses what it presses
     ok('a choice swaps the drawing in that scene',
-      inScene('typing', 'working').classList.contains('on')
-      && !inScene('typing', 'coding').classList.contains('on')
-      && inScene('typing', 'working').getAttribute('aria-pressed') === 'true'
-      && inScene('typing', 'coding').getAttribute('aria-pressed') === 'false',
+      inScene('burn', 'float').classList.contains('on')
+      && !inScene('burn', 'dozing').classList.contains('on')
+      && inScene('burn', 'float').getAttribute('aria-pressed') === 'true'
+      && inScene('burn', 'dozing').getAttribute('aria-pressed') === 'false',
       wornKeys().join(' '));
-    // ...AND IT SWAPPED ONE CELL. The other scene holding the busy crab is untouched, which is the
-    // trade 3-1b made in place of one choice covering both cells. The two scenes no longer hold the
-    // SAME PAIR (1.48.0 put a priced drawing of its own in the second cell of the work scene), so
-    // what is read is the shared drawing's other cell and the fact that one press wrote one key
-    ok('and the other scene holding the busy crab did not move with it',
-      inScene('work', 'working').classList.contains('on')
-      && Object.keys(h.gs.data.mascotSlotsV1).join() === 'typing',
+    // ...AND IT SWAPPED ONE CELL. The other scene holding the floating Claude is untouched, which is
+    // the trade 3-1b made in place of one choice covering both cells: what is read is the shared
+    // drawing's other cell and the fact that one press wrote one key
+    ok('and the other scene holding the floating Claude did not move with it',
+      inScene('quiet', 'float').classList.contains('on')
+      && Object.keys(h.gs.data.mascotSlotsV1).join() === 'burn',
       JSON.stringify(h.gs.data.mascotSlotsV1));
     ok('and it is stored where the nicknames are, not in the ledger',
-      h.gs.data.mascotSlotsV1 && h.gs.data.mascotSlotsV1.typing === 'working',
+      h.gs.data.mascotSlotsV1 && h.gs.data.mascotSlotsV1.burn === 'float',
       JSON.stringify(h.gs.data.mascotSlotsV1));
     // THE MONEY DID NOT MOVE. Not the record, not the balance, and not one shop message either:
     // a choice is a preference and it does not go through the shop's own channel at all
@@ -798,15 +798,15 @@ module.exports = {
     // node afterwards: what is read here is that the focus came back to the new one and not that
     // it was merely left on something with the same name
     ok('the keyboard lands back on the cell that was pressed, which is a new node',
-      active() === inScene('typing', 'working') && $('shSlots').contains(active()),
+      active() === inScene('burn', 'float') && $('shSlots').contains(active()),
       'on ' + (active() && active().getAttribute('data-slot'))
       + '/' + (active() && active().getAttribute('data-key'))
       + (active() && $('shSlots').contains(active()) ? ', attached' : ', DETACHED'));
-    inScene('typing', 'coding').click(); advance(20);
+    inScene('burn', 'dozing').click(); advance(20);
     ok('and choosing the other one back is the same move the other way',
-      inScene('typing', 'coding').classList.contains('on')
-      && !inScene('typing', 'working').classList.contains('on')
-      && h.gs.data.mascotSlotsV1.typing === 'coding', wornKeys().join(' '));
+      inScene('burn', 'dozing').classList.contains('on')
+      && !inScene('burn', 'float').classList.contains('on')
+      && h.gs.data.mascotSlotsV1.burn === 'dozing', wornKeys().join(' '));
     // 7. REFUSED BY THE HOST, not by the screen: a drawing that does not belong to the scene, one
     // nobody bought, and a scene that does not exist.
     // THE PAIRS MOVED WITH 1.53.1, when the floating Claude went free and into quiet beside burn.
@@ -824,6 +824,7 @@ module.exports = {
     const slotsBefore = JSON.stringify(h.gs.data.mascotSlotsV1);
     for (const [slot, key] of [['quiet', 'sleep'], ['burn', 'sleep'], ['quiet', 'idle'],
       ['typing', 'float'], ['burn', 'coding'], ['spent', 'working'], ['nope', 'float'],
+      ['typing', 'working'], ['burn', 'despair'],
       ['typing', 'nothing'], ['typing', '']]) {
       h.hostSend({ type: 'mascotSlot', slot, key }); advance(20);
       ok('the host refuses ' + slot + ' <- "' + key + '", and nothing moves',

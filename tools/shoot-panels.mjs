@@ -586,7 +586,7 @@ export const SHOTS = {
   // written out would have quietly turned this back into "most of the shelf bought"
   'shop-own': {
     file: 'measure-shop-own', tab: 'games', door: 'shop', measure: true,
-    shop: { ownAll: true, slots: { burn: 'float', typing: 'working' } }
+    shop: { ownAll: true, slots: { burn: 'float', quiet: 'sleep' } }
   },
   // ...and the third door. A measuring shot for the same reason: what is read off it is the band's
   // geometry (how much rock the lookahead really is, where the crab's box lands against the face,
@@ -890,7 +890,7 @@ function fixtureBars(now) {
 // weekly sheet, which is drawn over a panel and reads that panel's last push for the one thing on
 // it the sheet's own message does not carry (the letter count; see `recap` above).
 function usagePush(shot, f) {
-  // --worn quiet=sleep,typing=working: which drawing is in which scene, as the reader's own
+  // --worn quiet=sleep,burn=float: which drawing is in which scene, as the reader's own
   // stored choice. Unknown scenes and drawings are dropped by shop.js, not here
   const worn = String(f.worn || '').split(',').filter(Boolean).reduce((o, pair) => {
     const [k, v] = pair.split('=');
@@ -1240,13 +1240,14 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
   let page = html.renderHtml({
     csp: '*',
     scriptUri: 'webview.js', crabUri: 'crab-winter.png',
-    mascotIdleUri: 'mascot-idle.png', mascotWorkingUri: 'mascot-working.png',
-    mascotDespairUri: 'mascot-despair.png', mascotStunnedUri: 'mascot-stunned.png',
+    mascotIdleUri: 'mascot-idle.png', mascotStunnedUri: 'mascot-stunned.png',
     // the activity axis's two drawings and the crossroads' two doors: the page names them all, so
     // leaving one out here measures a box with a broken image in it
     mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
     mascotSleepUri: 'mascot-sleep.png', mascotBlackholeUri: 'mascot-blackhole.png',
     mascotDiggingUri: 'mascot-digging.png',
+    mascotSnowballUri: 'mascot-snowball.png', mascotDozingUri: 'mascot-dozing.png',
+    mascotStockingUri: 'mascot-stocking.png', mascotMerryUri: 'mascot-merry.png',
     // the crossroads' doors, the register's own list of them: leaving one out measures a box with
     // a broken image in it, and the register is where a door's picture is named
     doors: registry.doors(uri), heroShopUri: 'hero-shop.png',

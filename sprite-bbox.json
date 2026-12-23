@@ -304,5 +304,29 @@
 24,
 43,
 40
+],
+"npc-crab-dozing.png": [
+5,
+16,
+54,
+48
+],
+"npc-crab-snowball.png": [
+2,
+16,
+59,
+48
+],
+"npc-crab-stocking.png": [
+6,
+16,
+51,
+48
+],
+"npc-crab-merry.png": [
+8,
+16,
+47,
+48
 ]
 }

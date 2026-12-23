@@ -2908,11 +2908,13 @@
   // there is nothing to read (a window that has not had a push yet, or a host older than this file).
   // It is each scene's own free drawing, so a fresh install and an old host draw the crab the shop
   // would have handed them anyway.
+  // The working and burning rungs fell back to two desk drawings until 1.57.0; the owner threw
+  // both out and the snowball and the dozing laptop took their places (shop.js, SLOTS)
   var MASCOT_ART = {
     quiet: 'float',
     typing: 'coding',
-    work: 'working',
-    burn: 'despair',
+    work: 'snowball',
+    burn: 'dozing',
     spent: 'stunned'
   };
   function mascotArt(step) {

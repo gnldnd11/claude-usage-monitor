@@ -19,8 +19,8 @@
 //            const b={};Object.keys(c).forEach(k=>b[c[k].cat]=(b[c[k].cat]||0)+1);
 //            console.log(Object.keys(c).length,b)"
 //
-// 50 today, 23 human, 15 monster and 12 crab (1.48.0 added eight recoloured spacewalk crabs;
-// sprites.js). Four of the crabs are the THIRD SHELF below and are the only appearances
+// 54 today, 23 human, 15 monster and 16 crab (1.48.0 added eight recoloured spacewalk crabs and
+// 1.57.0 four drawings from the owner's GIFs; sprites.js). Four of the crabs are the THIRD SHELF below and are the only appearances
 // with a price on them; each of them was
 // free for at least one release and the readers who are already wearing one keep it for
 // nothing, which is the same promise the first sentence of this paragraph makes (see `grant`).
@@ -162,9 +162,17 @@ const REPLICA_RE = /^[0-9a-f]{16}$/;
 // also means the ladder cannot drift, because nobody has to argue about how good a drawing is.
 //
 //     1K      4 frames    sleeping Claude (the floating one stood here until 1.53.1 made it free)
+//             6 frames    the two stockings (1.57.0), on the rung their frames reach
 //     10K     8 frames    black hole crab, snowboarding crab
 //     100K   16 frames    digging crab, machete crab
 //     1000K  32 frames    unclaimed
+//
+// A COUNT BETWEEN TWO RUNGS STANDS ON THE LOWER ONE (1.57.0). The owner's GIFs stopped coming in
+// powers of two: the stockings have six frames and the snowball twelve. Refusing them would make
+// the ladder decide what may be drawn, and inventing a rung for six is the number pulled out of the
+// air the paragraph above forbids, so a drawing stands on the highest rung its count REACHES, which
+// is the rule the panel themes already keep for their own count (themes/registry.js, rungOf).
+// Every count that was on the ladder before lands where it was.
 //
 // Frames double while the price goes up tenfold, which is on purpose: drawing twice as many
 // frames is far more than twice the work, and the top of the ladder should be something somebody
@@ -181,14 +189,16 @@ const REPLICA_RE = /^[0-9a-f]{16}$/;
 const PRICES = Object.freeze([1000, 10000, 100000, 1000000]);
 
 // WHICH RUNG A FRAME COUNT STANDS ON, as a function rather than as a comment, because the third
-// shelf prices itself off it (see CREW below) and themes/registry.js prices itself off its own
-// count of pictures. Four frames is the bottom rung and every doubling is one step up, which is
-// exactly the table above read as arithmetic. A count that is not one of the four returns null and
-// the load check refuses the row, so a sixteen-and-a-half frame drawing cannot invent a rung.
+// shelf prices itself off it (see CREW below) and test/credits.test.js holds the first shelf's
+// declared prices to it. Four frames is the bottom rung and every doubling is one step up, which
+// is exactly the table above read as arithmetic, and a count between two rungs stands on the lower
+// one. Under four frames, or something that is not a count, returns null and the load check
+// refuses the row; past the top rung it stays on the top rung.
 function rungOf(frames) {
   if (!Number.isSafeInteger(frames) || frames < 4) return null;
-  const step = Math.log2(frames / 4);
-  return Number.isInteger(step) && step < PRICES.length ? PRICES[step] : null;
+  let step = 0;
+  while (step + 1 < PRICES.length && frames >= 4 * Math.pow(2, step + 1)) step++;
+  return PRICES[step];
 }
 
 // The prefix every record key carries (`mascot:float`). It names the KIND of thing bought, not the
@@ -219,8 +229,19 @@ const ITEMS = Object.freeze([
   // the badge's own rule calls worse than no hat. Accepted 2026-12-17, and in the 1.53.1 changelog.
   { key: 'sleep', name: 'Sleeping Claude', price: 1000 },
   { key: 'coding', name: 'Laptop Claude', price: 0 },
-  { key: 'working', name: 'Busy Claude', price: 0 },
-  { key: 'despair', name: 'Sinking Claude', price: 0 },
+  // `working` (Busy Claude) and `despair` (Sinking Claude) STOOD HERE until 1.57.0: the two desk
+  // drawings, the working and burning scenes' fallbacks. The owner threw both out (12-23). They were
+  // free, so no record ever held them and taking the rows away orphans nothing; a stored choice of
+  // either is moved by SUCCEEDED below to the drawing that took its scene. Their files left too.
+  //
+  // THE FOUR THAT CAME IN, from the owner's GIFs (1.57.0). Two are scene fallbacks and so free: the
+  // snowball, pushed until it is bigger than the crab, is load building up (Working), and the
+  // laptop that is typed at until the crab falls asleep on it is burning out (Burning). The two
+  // stockings are seasonal and so they are in the POOL rather than in a scene, where a reader who
+  // wants one has bought it and one who has not sees nothing change. Six frames each, which reaches
+  // the bottom rung (PRICES)
+  { key: 'snowball', name: 'Snowball Claude', price: 0 },
+  { key: 'dozing', name: 'Dozing Claude', price: 0 },
   { key: 'stunned', name: 'Flat Claude', price: 0 },
   // FREE SINCE 1.53.1, because it is the quiet scene's fallback now (SLOTS) and a fallback has to be
   // free. It was 1,000 on the burning scene's shelf until then. A record that bought it keeps its
@@ -236,7 +257,9 @@ const ITEMS = Object.freeze([
   // IT CARRIES NO PICKAXE OF ITS OWN and must not be given one. The swing arc and the sparks are
   // in the drawing, so the crab is not swinging at air; and the mine's pickaxe is a ten-rung
   // ladder of its own (mine.js), so a mascot holding one would be holding tier 1 for ever
-  { key: 'digging', name: 'Digging Claude', price: 100000 }
+  { key: 'digging', name: 'Digging Claude', price: 100000 },
+  { key: 'stocking', name: 'Stocking Claude', price: 1000 },
+  { key: 'merry', name: 'Merry Claude', price: 1000 }
 ].map((s) => Object.freeze(s)));
 
 // --- THE SECOND SHELF: the panel themes ---------------------------------------------------------
@@ -464,11 +487,16 @@ const RETIRED = Object.freeze([]);
 // not: it stands in typing alone now.
 // The id is `work` and not `working`, because `working` is already a step's name and a drawing's
 // key and a third meaning would make a typo in the rung table invisible (webview.js, MASCOT_ART).
+// 1.57.0 TOOK THE DESK OUT OF THREE CELLS (the owner: the two desk drawings were badly made and
+// were to go). `working` stood in typing's second cell and in work's first, `despair` in burn's
+// first. The two fallbacks were replaced by two of the owner's new drawings and typing's second
+// cell was LEFT EMPTY rather than given a drawing that is already on the shelf: every drawing now
+// stands in one scene except the floating Claude, whose second place is the one readers bought.
 const SLOTS = Object.freeze([
   { id: 'quiet', name: 'Quiet', when: 'Nothing answered', free: 'float', opts: ['float', 'sleep'] },
-  { id: 'typing', name: 'Typing', when: 'Light load', free: 'coding', opts: ['coding', 'working'] },
-  { id: 'work', name: 'Working', when: 'Steady load', free: 'working', opts: ['working', 'digging'] },
-  { id: 'burn', name: 'Burning', when: 'Heavy load', free: 'despair', opts: ['despair', 'float'] },
+  { id: 'typing', name: 'Typing', when: 'Light load', free: 'coding', opts: ['coding'] },
+  { id: 'work', name: 'Working', when: 'Steady load', free: 'snowball', opts: ['snowball', 'digging'] },
+  { id: 'burn', name: 'Burning', when: 'Heavy load', free: 'dozing', opts: ['dozing', 'float'] },
   { id: 'spent', name: 'Spent', when: 'Overloaded', free: 'stunned', opts: ['stunned'] }
 ].map((s) => Object.freeze(Object.assign({}, s, { opts: Object.freeze(s.opts) }))));
 
@@ -477,8 +505,8 @@ const SLOTS = Object.freeze([
 // A scene is a condition: nothing answered, a reply landing, the limit nearly gone, the limit gone.
 // The pool is the absence of one. What is in it turns up now and then, for a few seconds, and then
 // is not there any more, and the whole of it is that there is no rule to find. It holds four and
-// there is one drawing in it today; the other three cells are empty on the shelf for the same
-// reason the scenes' spare cells are, and nothing can be bought or stored under them.
+// there are three drawings in it since 1.57.0; the fourth cell is empty on the shelf for the same
+// reason the scenes' spare cells are, and nothing can be bought or stored under it.
 //
 // IT IS NOT A SCENE AND IT IS NOT A FIFTH SLOT, which is a shape decision and not a label. A slot
 // holds exactly ONE drawing and always has one, because a moment the panel can be in must always
@@ -498,7 +526,8 @@ const POOL_NAME = 'Random';
 // itself, and this product does not do that on screen (docs/game-panels.md)
 const POOL_WHEN = 'Now and then';
 const POOL_CELLS = 4;                   // how many fit on the shelf's last row
-const POOL = Object.freeze(['blackhole']);
+// The two stockings joined the black hole in 1.57.0 (see ITEMS)
+const POOL = Object.freeze(['blackhole', 'stocking', 'merry']);
 
 const OPS = Object.freeze(['buy']);
 
@@ -605,8 +634,8 @@ for (const c of CREW) {
   // fifth scene arrived under (docs/shop-spec.md, 3-1b). `shopForSale` in webview.js walks the whole
   // shelf without de-duplicating and the one aiming bar is chosen by KEY alone, so a priced key
   // standing in two scenes would put that bar on two cells at once and break "there is one mark on
-  // the whole screen". Free keys may be shared and two are: `working` stands in typing and in work,
-  // and `float` in quiet and in burn.
+  // the whole screen". Free keys may be shared and one is: `float` stands in quiet and in burn
+  // (`working` stood in typing and in work until 1.57.0 took it out).
   // It throws here rather than only being tested because every other rule in this block does, and a
   // rule that lives in a test is a comment with a test beside it.
   const inScenes = new Map();
@@ -924,7 +953,14 @@ const FREED = Object.freeze({ float: 'burn' });
 // bought who pressed the small one back), and wornSlots keeps a choice by name, so it is moved by
 // name to the drawing that is the scene's free one now. Left alone it would fall back to what was
 // bought first, which is the opposite of what the reader pressed.
-const SUCCEEDED = Object.freeze({ idle: Object.freeze({ at: 'quiet', by: 'float' }) });
+// The desk pair are the second and third (1.57.0). `working` also stood in typing's second cell,
+// and a choice of it there needs no entry: typing sells nothing, so wornSlots already lands it on
+// the laptop, which is the free drawing a reader who pressed nothing there has always had.
+const SUCCEEDED = Object.freeze({
+  idle: Object.freeze({ at: 'quiet', by: 'float' }),
+  working: Object.freeze({ at: 'work', by: 'snowball' }),
+  despair: Object.freeze({ at: 'burn', by: 'dozing' })
+});
 // The preference with each freed purchase and each succeeded choice written in, or null when
 // nothing changes. A scene the reader already chose a drawing for is left as it is, whichever
 // drawing that was: only "nothing chosen" was being decided by the price. `rawShop` is the stored

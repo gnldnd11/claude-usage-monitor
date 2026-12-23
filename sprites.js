@@ -140,6 +140,28 @@ function buildNpcCatalog(spriteUri, bboxPath) {
     npcs['crab_astro_' + c] = D({ u: su('npc-crab-astro-' + c + '.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
   });
 
+  // ...AND FOUR MORE, from the owner's GIFs of 2026-12-23 (1.57.0), the same four the mascot shop
+  // took in: the laptop typed at until the Claude falls asleep on it (8 frames), the snowball pushed
+  // until it is bigger than the Claude (12), and the Christmas stocking held up (6) and shaken (6).
+  // A fifth GIF came in the same mail and is crab_coding above, pixel for pixel.
+  // Free, like 46 of the others, and NOT in the deal (webview.js, NPC_ORDER): they are picked.
+  //
+  // SIZED BY THE BODY AND NOT BY THE CANVAS, which is crab_coding's rule above read over four more
+  // drawings of the same body. The four GIFs are drawn at four different scales (the body is 137 to
+  // 251 source pixels tall), so a box fitted to each one's ink would draw four sizes of Claude. Each
+  // was reduced until its body is 29 sheet pixels tall, crab_coding's own, and given crab_coding's
+  // box height of 48 with the bottom on the cell's bottom, so all five draw their body at 24px in
+  // the 40px roster. The box is the union of the ink across every frame horizontally.
+  // THE RECIPE: PIL to coalesce the GIF frames, one crop to the union alpha box of all of them, then
+  //   magick c_N.png -filter Box -resize WxH! r_N.png      (54x39 dozing, 59x43 snowball,
+  //                                                          51x43 stocking, 47x44 merry)
+  //   magick r_* -background none -gravity south -extent 64x64 +append -colors 128 npc-crab-<k>.png
+  // The GIFs are kept in docs/sprite-sources/. No walk cycle of their own, so the walk row IS the
+  // idle row, as for every crab here.
+  [['dozing', 8], ['snowball', 12], ['stocking', 6], ['merry', 6]].forEach(([k, n]) => {
+    npcs['crab_' + k] = D({ u: su('npc-crab-' + k + '.png'), w: 64 * n, h: 64, cell: 64, cols: n, idleFrames: n, walkRow: 0, walkFrames: n, cat: 'crab' });
+  });
+
   // attach measured character bounding boxes ([x,y,w,h] in cell px) so the webview can crop to the character
   try {
     const bbox = JSON.parse(fs.readFileSync(bboxPath, 'utf8'));

@@ -82,21 +82,23 @@ const symbols = require('./games/symbols');
 // crab, the rock face and the swing arc read at 10.1 to 13.4:1. It clears the 3:1 floor, so by the
 // rule above it is LEFT ALONE, full stop, and it is in neither list below. Nothing in it is dim
 // enough to be dropped by silence.
-const INK_LIFT = ['coding'];
+// 2026-12-23 (1.57.0), the desk pair left and four drawings came in, measured the same way:
+//
+//   snowball   4.77:1 at its dimmest of 31 marks. It clears the floor: left alone.
+//   stocking  10.69:1 at its dimmest of 18. Left alone.
+//   merry      9.79:1 at its dimmest of 17. Left alone.
+//   dozing     1.44:1, 5 of 22 marks under 3:1, and every one of the five is the LAPTOP. It is
+//              coding's construction exactly: a coral body with no black line round it and a
+//              near-black laptop under it, so the edge the filter grows lands on the laptop and the
+//              eyes' edge is covered by the body. That is coding's 57% case and not despair's 32%,
+//              so it is lifted, for coding's reason: the laptop is what the picture is OF.
+const INK_LIFT = ['coding', 'dozing'];
 // ...and the ones that measure under 3:1 and are deliberately left alone, with the reason, so that
 // test/panel-css.test.js can tell a decision from an oversight. A drawing under 3:1 that is in
 // neither list fails there.
 const INK_LIFT_DECLINED = {
-  // 2026-11-24, both desk drawings replaced by the user. Measured again rather than carried over,
-  // because the figures in here are only worth having if they came off the files that shipped.
-  // Both are the same construction as the six before them: pixel art with a black line round it,
-  // on a desk, so what the dark card swallows is outline rather than anything the picture says.
-  // working is the least dim of the eight: 4 of its 12 marks fall under 3:1 and they carry 0.2% of
-  // its ink, against coding's 1.8%, which is the one that is lifted. The rest of it reads to
-  // 15.66:1. Rimming the whole crab, the desk, the lamp and the chair to rescue a fiftieth of a
-  // percent is the sticker the paragraph above is about.
-  working: '4 of 12 marks and 0.2% of the ink, the least of the eight; the rest reads to 15.66:1',
-  despair: '18 of 27 marks but 1.0% of the ink; the crab and the desk under them read to 15.52:1',
+  // The two desk drawings (`working`, `despair`) stood here until 1.57.0, declined for their
+  // outline. The owner threw both out that day and their files left the package with them.
   float: 'only 12%; the rest outlines an astronaut at 15.4:1 to rescue two 2.75px bubbles',
   // 39% of the edge, which is between despair's 32% and coding's 57%, so the share alone does not
   // settle it and the drawing does. This is the only one of the eight that is LIT rather than
@@ -135,8 +137,9 @@ function renderHtml(vars) {
   // package: the drawings are being redone and the header may want one of them again
   const {
     csp, scriptUri, crabUri,
-    mascotIdleUri, mascotWorkingUri, mascotDespairUri, mascotStunnedUri,
+    mascotIdleUri, mascotStunnedUri,
     mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri, mascotDiggingUri,
+    mascotSnowballUri, mascotDozingUri, mascotStockingUri, mascotMerryUri,
     doors, heroShopUri,
     roomMinecraftUri, assetsJson, gameList, gameScripts,
     // WHICH THEME THE PANEL OPENS WEARING, resolved by the host out of what was bought and what
@@ -411,13 +414,14 @@ function renderHtml(vars) {
        every ratio from 0.84 to 1.78, so a width with height:auto rendered them 49.5 to 104.5
        tall: every state change shoved the stat tiles below down or up, and a session reset
        (90%+ to single digits) did it in one 55px jump.
-       EIGHT DRAWINGS, ONE AXIS OF FIVE RUNGS, AND ONE POOL. How hard the machine is being
-       worked right now picks the rung (drive.js), the rungs are the shop's five scenes
-       exactly, and the reader's own choice picks the picture a rung draws; with nothing
-       chosen a rung draws its scene's free drawing (webview.js, MASCOT_ART).
-       The eighth belongs to no rung at all: it is in the pool, and it covers whatever is
-       there for four seconds now and then (webview.js, the cameo). All eight are named here
-       so the script only ever swaps the source for one of them.
+       ONE AXIS OF FIVE RUNGS, AND ONE POOL. How hard the machine is being worked right now
+       picks the rung (drive.js), the rungs are the shop's five scenes exactly, and the
+       reader's own choice picks the picture a rung draws; with nothing chosen a rung draws
+       its scene's free drawing (webview.js, MASCOT_ART).
+       The pool's drawings belong to no rung at all, and cover whatever is there for four
+       seconds now and then (webview.js, the cameo). Every drawing is named here so the
+       script only ever swaps the source for one of them. The small idle Claude stands in no scene since
+       1.53.1 and is still named, because the retired themes' badge is drawn against it.
        data-lift is beside them because it is a fact ABOUT those files: which of them carry
        ink the dark floor swallows (see INK_LIFT at the top). It is read by whatever draws one
        of these pictures, in all three places they appear, so the stylesheet never learns a
@@ -430,7 +434,7 @@ function renderHtml(vars) {
          crab's own geometry and nothing outside it knows that -->
     <div class="th-badge" aria-hidden="true"></div>
     <div class="mwarn" id="mwarn" hidden>${IC.warn}</div>
-    <img id="mascot" class="sparkle" src="${mascotFloatUri}" data-idle="${mascotIdleUri}" data-working="${mascotWorkingUri}" data-despair="${mascotDespairUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-digging="${mascotDiggingUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
+    <img id="mascot" class="sparkle" src="${mascotFloatUri}" data-idle="${mascotIdleUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-digging="${mascotDiggingUri}" data-snowball="${mascotSnowballUri}" data-dozing="${mascotDozingUri}" data-stocking="${mascotStockingUri}" data-merry="${mascotMerryUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
   </div>
   <div class="inner agents" id="panelAgents" style="display:none">
     <div class="ws-head">

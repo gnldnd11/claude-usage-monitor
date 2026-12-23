@@ -331,7 +331,8 @@ test('the layers are boxes, and the order they are in is a number', () => {
   const cardKids = (() => {
     const page = html.renderHtml({
       csp: 'x', scriptUri: 's', crabUri: 'c',
-      mascotIdleUri: 'i', mascotWorkingUri: 'w', mascotDespairUri: 'd', mascotStunnedUri: 'st',
+      mascotIdleUri: 'i', mascotStunnedUri: 'st', mascotSnowballUri: 'sb', mascotDozingUri: 'dz',
+      mascotStockingUri: 'sk', mascotMerryUri: 'mr',
       mascotCodingUri: 'co', mascotFloatUri: 'fl', mascotSleepUri: 'sl', mascotBlackholeUri: 'bh',
       doors: [], heroShopUri: 'hs', roomMinecraftUri: 'rm', assetsJson: '{}',
       gameList: [], gameScripts: [], theme: '', themeVars: ''
@@ -607,7 +608,8 @@ test('an id that could write markup never reaches the page', () => {
   // HTML, because that is the one place a value could write markup rather than be one
   const page = (theme) => html.renderHtml({
     csp: 'x', scriptUri: 's', crabUri: 'c',
-    mascotIdleUri: 'i', mascotWorkingUri: 'w', mascotDespairUri: 'd', mascotStunnedUri: 'st',
+    mascotIdleUri: 'i', mascotStunnedUri: 'st', mascotSnowballUri: 'sb', mascotDozingUri: 'dz',
+      mascotStockingUri: 'sk', mascotMerryUri: 'mr',
     mascotCodingUri: 'co', mascotFloatUri: 'fl', mascotSleepUri: 'sl', mascotBlackholeUri: 'bh',
     doors: [], heroShopUri: 'hs', roomMinecraftUri: 'rm', assetsJson: '{}',
     gameList: [], gameScripts: [], theme: theme, themeVars: ''

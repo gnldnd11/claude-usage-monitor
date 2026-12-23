@@ -557,8 +557,13 @@ test('shop: prices come off a ladder, and the rung is the drawing\'s frame count
   for (const s of shopMod.ITEMS) {
     if (!s.price) continue;
     const f = apng.read(path.join(ROOT, 'mascot-' + s.key + '.png')).frames;
-    assert.equal(s.price, RUNG_OF_FRAMES[f], s.key + ' has ' + f + ' frames but costs ' + s.price);
+    assert.equal(s.price, shopMod.rungOf(f), s.key + ' has ' + f + ' frames but costs ' + s.price);
   }
+  // A COUNT BETWEEN TWO RUNGS STANDS ON THE LOWER ONE (1.57.0, the stockings have six frames), and
+  // every count the table names lands on its own rung, so nothing that was priced moved
+  for (const f of Object.keys(RUNG_OF_FRAMES).map(Number)) assert.equal(shopMod.rungOf(f), RUNG_OF_FRAMES[f]);
+  assert.deepEqual([3, 5, 6, 7, 12, 15, 31, 64].map(shopMod.rungOf),
+    [null, 1000, 1000, 1000, 10000, 10000, 100000, 1000000]);
   // the floating Claude is the quiet scene's fallback since 1.53.1 and so it is free (shop.js)
   assert.equal(shopMod.itemOf('float').price, 0);
   assert.equal(shopMod.itemOf('sleep').price, FLOAT);
@@ -570,7 +575,7 @@ test('shop: prices come off a ladder, and the rung is the drawing\'s frame count
   // rather than taken as whatever the file happens to list: a row out of order would still pass
   // every other check in this file and would say the wrong thing on the screen
   assert.deepEqual(shopMod.SLOTS.map((s) => s.id), ['quiet', 'typing', 'work', 'burn', 'spent']);
-  assert.deepEqual(shopMod.SLOTS.map((s) => s.free), ['float', 'coding', 'working', 'despair', 'stunned']);
+  assert.deepEqual(shopMod.SLOTS.map((s) => s.free), ['float', 'coding', 'snowball', 'dozing', 'stunned']);
   // ...AND WHAT IS WRITTEN UNDER EACH NAME, word for word. The reported fault in this shop was a
   // line of text that lied: typing said `Replies landing` while the drawing chosen under that line
   // was not the one the panel drew in the cell replies land in. These five were not checked
@@ -756,17 +761,19 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   // choice naming a scene this build dropped, a drawing that scene does not hold, a drawing this
   // build has no row for, a purchase whose record lost a merge, and a first launch with nothing
   // stored at all. The answer is the drawing the scene has always had
-  const FREE_SET = { quiet: 'float', typing: 'coding', work: 'working', burn: 'despair', spent: 'stunned' };
+  const FREE_SET = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
   assert.deepEqual(shopMod.wornSlots([], null), FREE_SET, 'a fresh install is not the defaults');
-  // THE WORKING STEP'S BUSY CELL IS STILL THE BUSY CRAB with nothing pressed, which is the whole
-  // of why the fifth scene could be added without redrawing anybody's panel (docs/shop-spec.md,
-  // 3-1b: "the default does not move a pixel")
-  assert.equal(shopMod.wornSlots([], null).work, 'working');
+  // THE DESK PAIR LEFT IN 1.57.0 (the owner threw them out), and the working and burning scenes
+  // fall back to the snowball and the dozing laptop with nothing pressed
+  assert.equal(shopMod.wornSlots([], null).work, 'snowball');
+  assert.equal(shopMod.wornSlots([], null).burn, 'dozing');
   assert.deepEqual(shopMod.wornSlots([], {}), FREE_SET);
   assert.deepEqual(shopMod.wornSlots([], { quiet: 'sleep' }), FREE_SET, 'a drawing nobody bought is worn');
   assert.deepEqual(shopMod.wornSlots([], { burn: 'coding', typing: 'sleep', quiet: 'nothing', bogus: 'idle' }), FREE_SET);
-  assert.deepEqual(shopMod.wornSlots([], { typing: 'working' }),
-    Object.assign({}, FREE_SET, { typing: 'working' }), 'a free alternative needs no purchase');
+  // ...and a stored choice of a desk drawing names something no scene holds now, so it lands on the
+  // scene's free drawing like any other stale choice
+  assert.deepEqual(shopMod.wornSlots([], { typing: 'working', work: 'working', burn: 'despair' }), FREE_SET,
+    'a scene kept a desk drawing it no longer holds');
   // ...AND THE SCENE THAT WAS ADDED FOR IT NOW SELLS ITS OWN DRAWING. Its second cell was `coding`
   // borrowed from the typing scene until 1.48.0, when `digging` replaced it (shop.js, SLOTS), so
   // choosing that cell is a purchase and not a free alternative any more. Both halves:
@@ -778,13 +785,13 @@ test('shop: the scenes are what the choice and the record mean together', () => 
     'the borrowed cell is still being shared');
   const dug = [shopMod.slotOf('digging')];
   assert.deepEqual(shopMod.wornSlots(dug, null), Object.assign({}, FREE_SET, { work: 'digging' }));
-  assert.deepEqual(shopMod.wornSlots(dug, { work: 'working' }), FREE_SET, 'a choice of the free one was overruled');
+  assert.deepEqual(shopMod.wornSlots(dug, { work: 'snowball' }), FREE_SET, 'a choice of the free one was overruled');
   assert.equal(shopMod.whyNotWear(dug, 'work', 'digging'), null);
-  // ...and ONE PRESS STILL MOVES ONE CELL, which is worth keeping because the two scenes still
-  // share a drawing (`working` is typing's alternative and work's fallback): the two cells that
-  // both mean "a reply is landing" answer separately, and this is the pair that says so
-  assert.deepEqual(shopMod.wornSlots(dug, { typing: 'working' }),
-    Object.assign({}, FREE_SET, { typing: 'working', work: 'digging' }),
+  // ...and ONE PRESS STILL MOVES ONE CELL, which is worth keeping because two scenes still share a
+  // drawing (`float` is quiet's fallback and burn's alternative): a choice made in one of them
+  // answers there and nowhere else
+  assert.deepEqual(shopMod.wornSlots(dug, { burn: 'float' }),
+    Object.assign({}, FREE_SET, { burn: 'float', work: 'digging' }),
     'one scene\'s choice reached another scene');
   // and the condition that shared cell arrived under is still true: a PRICED drawing stands in one
   // scene only, or the shop's one aiming bar would land on two cells at once (shop.js asserts it at
@@ -811,7 +818,11 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   assert.equal(shopMod.whyNotWear([], 'quiet', 'float'), null);
   assert.equal(shopMod.whyNotWear([], 'nope', 'idle'), 'no such scene');
   assert.equal(shopMod.whyNotWear([], null, 'idle'), 'no such scene');
-  assert.equal(shopMod.whyNotWear([], 'typing', 'working'), null, 'a free alternative was refused');
+  // 1.57.0: the desk pair go nowhere any more
+  assert.equal(shopMod.whyNotWear([], 'typing', 'working'), 'that does not go there');
+  assert.equal(shopMod.whyNotWear([], 'work', 'working'), 'that does not go there');
+  assert.equal(shopMod.whyNotWear([], 'burn', 'despair'), 'that does not go there');
+  assert.equal(shopMod.whyNotWear([], 'burn', 'dozing'), null, 'a scene\'s free drawing was refused');
 
   // A PURCHASE THAT TURNED FREE (1.53.1). The floating Claude was 1,000 in the burning scene and a
   // buyer who never pressed it wore it there because it was bought; free, it is not bought, so the
@@ -820,7 +831,7 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   assert.deepEqual(shopMod.FREED, { float: 'burn' });
   assert.equal(shopMod.clean(boughtFloat).owned['mascot:float'], undefined,
     'clean() keeps the free key, so the purchase could be read off the cleaned record instead');
-  assert.equal(shopMod.wornSlots([], {}).burn, 'despair', 'without the carry a buyer goes back to sinking');
+  assert.equal(shopMod.wornSlots([], {}).burn, 'dozing', 'without the carry a buyer goes back to the fallback');
   assert.deepEqual(shopMod.carryFreed(boughtFloat, {}), { burn: 'float' });
   assert.deepEqual(shopMod.carryFreed(boughtFloat, null), { burn: 'float' });
   assert.equal(shopMod.wornSlots([], shopMod.carryFreed(boughtFloat, {})).burn, 'float',
@@ -832,7 +843,11 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   assert.deepEqual(shopMod.carryFreed(boughtFloat, { burn: 'sleep' }), { burn: 'float' });
   assert.deepEqual(shopMod.carryFreed(boughtFloat, { burn: 7 }), { burn: 'float' });
   // A CHOICE THAT STANDS IS KEPT, whichever drawing it names
-  assert.equal(shopMod.carryFreed(boughtFloat, { burn: 'despair' }), null, 'a reader who chose sinking was overruled');
+  assert.equal(shopMod.carryFreed(boughtFloat, { burn: 'dozing' }), null, 'a reader who chose the fallback was overruled');
+  // ...and a choice of the drawing that WAS the fallback is a choice of the fallback, so it moves to
+  // the one that is the fallback now rather than to the purchase (SUCCEEDED, below)
+  assert.deepEqual(shopMod.carryFreed(boughtFloat, { burn: 'despair' }), { burn: 'dozing' },
+    'a reader who chose sinking over the purchase was handed the purchase');
   assert.equal(shopMod.carryFreed(boughtFloat, { burn: 'float' }), null, 'an already carried choice was written again');
   // NOTHING BOUGHT, NOTHING CARRIED: every reader who never paid for it keeps the free fallback
   assert.equal(shopMod.carryFreed({ by: '', owned: {}, moves: 0, spent: 0 }, {}), null);
@@ -849,7 +864,21 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   // A PICK OF THE SMALL CLAUDE IS A PICK OF THE QUIET SCENE'S FREE DRAWING, and is moved to the one
   // that is free there now. Left alone it would fall back to what was BOUGHT first: a reader with
   // the sleeping Claude who had pressed the small one back would be put to sleep
-  assert.deepEqual(shopMod.SUCCEEDED, { idle: { at: 'quiet', by: 'float' } });
+  assert.deepEqual(shopMod.SUCCEEDED, {
+    idle: { at: 'quiet', by: 'float' },
+    working: { at: 'work', by: 'snowball' },
+    despair: { at: 'burn', by: 'dozing' }
+  });
+  // THE DESK PAIR (1.57.0) are the same case. A reader with the digging Claude bought who pressed the
+  // desk back in the working scene pressed THE FREE ONE, and is given the free one that is there now
+  assert.equal(shopMod.wornSlots(dug, { work: 'working' }).work, 'digging',
+    'without the move a stale desk pick falls back to the bought drawing (so this test no longer says anything)');
+  assert.deepEqual(shopMod.carryFreed(null, { work: 'working' }), { work: 'snowball' });
+  assert.equal(shopMod.wornSlots(dug, shopMod.carryFreed(null, { work: 'working' })).work, 'snowball');
+  assert.deepEqual(shopMod.carryFreed(null, { burn: 'despair' }), { burn: 'dozing' });
+  // ...and a pick of the desk in TYPING needs no move: typing sells nothing, so it lands on the laptop
+  assert.equal(shopMod.carryFreed(null, { typing: 'working' }), null);
+  assert.equal(shopMod.wornSlots(dug, { typing: 'working' }).typing, 'coding');
   assert.equal(shopMod.wornSlots(['mascot:sleep'], { quiet: 'idle' }).quiet, 'sleep',
     'without the move a stale pick falls back to the bought drawing (so this test no longer says anything)');
   const moved = shopMod.carryFreed(null, { quiet: 'idle', typing: 'working' });

@@ -1901,8 +1901,6 @@ class UsageViewProvider {
     const crabUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'crab-winter.png'));
     const mascotIdleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-idle.png'));
     const mascotStunnedUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-stunned.png'));
-    const mascotDespairUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-despair.png'));
-    const mascotWorkingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-working.png'));
     // the activity axis: which drawing the step picks depends on whether anything is being answered
     // right now (webview.js, MASCOT_ART)
     const mascotCodingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-coding.png'));
@@ -1913,6 +1911,13 @@ class UsageViewProvider {
     // ...and the working scene's second drawing, which replaced a cell that was borrowing the one
     // above it (shop.js, SLOTS)
     const mascotDiggingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-digging.png'));
+    // 1.57.0: the two desk drawings left (the owner threw them out) and four of the owner's GIFs came
+    // in. The working and burning scenes fall back to the snowball and the dozing laptop, and the
+    // two stockings are in the pool (shop.js, SLOTS and POOL)
+    const mascotSnowballUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-snowball.png'));
+    const mascotDozingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-dozing.png'));
+    const mascotStockingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-stocking.png'));
+    const mascotMerryUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-merry.png'));
     // The shop's door of the crossroads (html.js, #panelCross). The other doors' pictures come
     // with the doors themselves, below: the shop is not a game, so its door is the one the register
     // does not own (docs/shop-spec.md, section 4-5)
@@ -1979,8 +1984,9 @@ class UsageViewProvider {
     return renderHtml({
       csp: webview.cspSource,
       scriptUri, crabUri,
-      mascotIdleUri, mascotWorkingUri, mascotDespairUri, mascotStunnedUri,
+      mascotIdleUri, mascotStunnedUri,
       mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri, mascotDiggingUri,
+      mascotSnowballUri, mascotDozingUri, mascotStockingUri, mascotMerryUri,
       doors, heroShopUri,
       roomMinecraftUri, assetsJson, gameList, gameScripts,
       theme, themeVars, themeOwned

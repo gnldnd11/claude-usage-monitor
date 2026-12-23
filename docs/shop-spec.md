@@ -8,10 +8,22 @@
 > | 장면 | 언제 | 기본(공짜) | 그 밖에 |
 > |---|---|---|---|
 > | Quiet | 아무 응답 없음 | `mascot-float` (12-17, 1.53.1 부터. 전에는 `mascot-idle`) | **`mascot-sleep` 1K (11-20)** |
-> | Typing | 응답이 오는 중 | `mascot-coding` | `mascot-working` (공짜, 처음부터) |
-> | Burning | 한도를 거의 씀 | `mascot-despair` | `mascot-float` (공짜, 1.53.1 까지 1K) |
-> | Spent | 한도 다 씀 | `mascot-stunned` | (없음) |
-> | **(장면 아님) Random** | **조건 없음. 가끔** | (없음) | **`mascot-blackhole` 10K (11-20)** |
+> | Typing | 가벼운 부하 | `mascot-coding` | (없음. 1.57.0 까지 `mascot-working`) |
+> | Working | 꾸준한 부하 | `mascot-snowball` (1.57.0. 전에는 `mascot-working`) | `mascot-digging` 100K |
+> | Burning | 무거운 부하 | `mascot-dozing` (1.57.0. 전에는 `mascot-despair`) | `mascot-float` (공짜, 1.53.1 까지 1K) |
+> | Spent | 과부하 | `mascot-stunned` | (없음) |
+> | **(장면 아님) Random** | **조건 없음. 가끔** | (없음) | **`mascot-blackhole` 10K (11-20)**, `mascot-stocking`·`mascot-merry` 1K (1.57.0) |
+>
+> **1.57.0 (2026-12-23) 정정. 책상 그림 둘(`working`, `despair`)을 사용자가 버렸다.**
+> 「책상에서 일하는 그 이펙트가 너무 구리게 만들어져서 버려버리고 싶음」. 파일째 뺐다.
+> 같은 날 메일로 온 GIF 다섯 중 하나는 `mascot-coding` 과 화소까지 같아서 새 그림은 넷이다.
+> 눈덩이(굴릴수록 커진다)는 Working 기본, 노트북 치다 조는 것은 Burning 기본, 크리스마스 양말 둘은
+> 철 그림이라 장면이 아니라 Random 에 1K 로 넣었다(사지 않은 사람의 패널은 안 바뀐다).
+> Typing 의 둘째 칸은 비웠다. 선반에 이미 있는 그림을 한 번 더 세우는 것이 정리가 아니라서다.
+> 넷 다 잉크에 맞춰 자른 뒤 **투명 여백을 고르게 붙여** 88x74 상자에서 몸 높이가 28.5px 가 되게 했다
+> (float·coding·stunned 와 같은 키. 안 붙이면 Typing 에서 Working 으로 갈 때 게가 1.5배 커진다).
+> 양말은 6프레임이라 사다리 단에 정확히 안 서서, **단 사이의 수는 아래 단에 선다**로 규칙을 넓혔다
+> (`shop.js` `rungOf`, 테마 쪽 `themes/registry.js` 와 같은 읽기). 외형 넷은 에이전트 고르개 Claude 탭에 공짜로 들어갔다.
 >
 > **2026-11-20 에 장면이 아닌 줄이 하나 더 붙었다.** 선반 맨 아래의 `Random` 네 칸이고,
 > 조건 없이 가끔 4초 나왔다 사라진다. 11절이 그 정본이다. 네 장면과 **다른 모양의 것**이라
