@@ -64,10 +64,14 @@ test('the machine holds the twelve dolls agreed, at the prices agreed', () => {
   assert.equal(cl.FULL, 4095);
   assert.equal(cl.PLAY, 1000);
   assert.equal(cl.WIN_NUM, 965);
-  // every kind is a drawing the extension ships, under the key the panel will hand CUC.npc
+  // every kind is a drawing the extension ships, under the key the panel will hand CUC.npc.
+  // ASKED OF sprite-data.js AND NOT OF THE PNG: the raw npc-*.png files are gitignored and kept
+  // local only (.gitignore), so a disk check passes here and fails on the mirror's CI, which is
+  // what stopped the first 1.58.0 publish. sprite-data.js is what the extension actually ships
+  const shipped = require(path.join(ROOT, 'sprite-data.js'));
   for (const k of cl.KIND_VIEWS) {
     assert.equal(k.sprite, 'crab_astro_' + k.kind);
-    assert.ok(fs.existsSync(path.join(ROOT, 'npc-crab-astro-' + k.kind + '.png')), k.kind + ' has no drawing');
+    assert.ok(shipped['npc-crab-astro-' + k.kind + '.png'], k.kind + ' has no drawing');
     assert.equal(k.name, k.kind.charAt(0).toUpperCase() + k.kind.slice(1) + ' Claude', k.kind + ' is not named the shop\'s way');
   }
   // ...and the two the shop sells as appearances carry the shop's own spelling, so one picture
