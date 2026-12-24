@@ -94,21 +94,24 @@
   var WOBBLE = T.wobble[1] - T.wobble[0];  // one more of it, each time round, while the answer is late
   var NO_REPLY_MS = 5000;                  // the host answers in milliseconds: past this, the reader may give up
   var CHIP_STILL_MS = 1400;                // the receipt's hold, on its own after a skip or without motion
-  var CAST_IN = 170;                       // how far outside their places the two Claudes start
+  var CAST_IN = 170;                       // the least the two Claudes start outside their places
+  var CAST_CLEAR = 8;                      // and how far past the stage's edge they wait to come on
   // where everything ends up: the stocking Claude | the box | the snowball Claude, centred on the slot.
   // The snowball one is mirrored to face the box, so its lead is the snowball, LEFT of its body
   // The ink widths are at 36px of body (k = 1); the box and the gaps do not scale
   var GROUP = { merryInk: 59.1, gap: 8, box: 48, snowLead: 22.8, snowInk: 51.4 };
   var CAST_INK = GROUP.merryInk + GROUP.snowLead + GROUP.snowInk;
-  // THE TWO CLAUDES GROW WITH THE ROOM THEY HAVE (1.59.1). At the mockup's 36px they stood shorter
-  // than the 56px box and read as specks in a real sidebar (the owner, 2026-12-24). So the cast is
-  // as large as the slot allows, from 1x (the narrowest panel, where 36px was already the fit) to
-  // 2x, the ink reaching the slot's edges at most (the card's padding is outside it). The scale is --gx-k on
-  // the ground, and styles.js sizes the cast by it
-  var CAST_K_MAX = 2, CAST_EDGE = 0;
+  // THE TWO CLAUDES TAKE THE ROOM THEY HAVE (1.59.1, 1.60.1). The cast is as large as the slot allows,
+  // up to 2x, the ink reaching the slot's edges at most (the card's padding is outside it). Below the
+  // mockup's slot (197px of group at 1x) it shrinks to fit rather than run off the card: a 180px panel
+  // put the stocking Claude 18px outside it. The floor only keeps a collapsed slot from a negative
+  // size. The scale is --gx-k on the ground, and styles.js sizes the cast by it.
+  //   The "specks" the owner saw on 2026-12-24 were not this scale: VS Code's own img max-width and
+  // max-height 100% shrank each picture into its body box (styles.js, .gx-cl img)
+  var CAST_K_MAX = 2, CAST_K_MIN = 0.3, CAST_EDGE = 0;
   function castK(w) {
     var k = (w - 2 * CAST_EDGE - GROUP.box - 2 * GROUP.gap) / CAST_INK;
-    return Math.max(1, Math.min(CAST_K_MAX, k));
+    return Math.max(CAST_K_MIN, Math.min(CAST_K_MAX, k));
   }
   // A measures nothing in a page that is not laid out; the mockup's own slot is what it falls back to
   var SLOT_FALLBACK = { w: 254 };
@@ -193,7 +196,7 @@
       var k = castK(w);
       q('.gx-ground').style.setProperty('--gx-k', k.toFixed(3));
       sr = rel(slot, stage);
-      var h = sr.h > 0 ? sr.h : 5 + 59 * k;
+      var h = sr.h > 0 ? sr.h : 5 + 59 * Math.max(1, k);
       var snow = q('.gx-snow'), fresh = document.createElement('div');
       fresh.innerHTML = snowSvg(w + 8);
       snow.parentNode.insertBefore(fresh.firstElementChild, snow);
@@ -202,7 +205,16 @@
       var boxX = x0 + GROUP.merryInk * k + GROUP.gap;
       var m = q('.gx-merry'), s = q('.gx-snowc');
       m.style.left = x0 + 'px'; m.style.bottom = (h - ground) + 'px';
-      s.style.left = (boxX + GROUP.box + GROUP.gap + GROUP.snowLead * k) + 'px'; s.style.bottom = (h - ground) + 'px';
+      var snowX = boxX + GROUP.box + GROUP.gap + GROUP.snowLead * k;
+      s.style.left = snowX + 'px'; s.style.bottom = (h - ground) + 'px';
+      // WHERE THE ENTRANCES START: wholly off the stage. Each waits there, drawn, until its turn
+      // (fill both), so a fixed 170px left both in view inside a wide panel for a second (1.60.1)
+      var stageW = stage.getBoundingClientRect().width || (sr.x * 2 + w);
+      run.castOff = {
+        merry: Math.max(CAST_IN, sr.x + x0 + GROUP.merryInk * k + CAST_CLEAR),
+        snow: Math.max(CAST_IN, stageW - (sr.x + snowX - GROUP.snowLead * k) + CAST_CLEAR)
+      };
+      run.castK = k;
       run.boxAt = { x: sr.x + boxX, y: sr.y + ground - 56 + 1 };
       var box = q('.gx-box');
       box.style.left = run.boxAt.x + 'px'; box.style.top = run.boxAt.y + 'px';
@@ -389,13 +401,13 @@
     }
     // the stocking Claude hops in from the left, the snowball one rolls in from the right
     function castIn() {
-      var d = -OPEN_AT, off = CAST_IN;
+      var d = -OPEN_AT, co = run.castOff || { merry: CAST_IN, snow: CAST_IN }, off = co.merry, hop = run.castK || 1;
       anim(q('.gx-merry'), [
-        { transform: 'translate(' + (-off) + 'px,0)', opacity: 1 }, { transform: 'translate(' + (-off * 0.66) + 'px,-9px)', offset: 0.25 },
-        { transform: 'translate(' + (-off * 0.33) + 'px,0)', offset: 0.5 }, { transform: 'translate(' + (-off * 0.1) + 'px,-7px)', offset: 0.75 },
+        { transform: 'translate(' + (-off) + 'px,0)', opacity: 1 }, { transform: 'translate(' + (-off * 0.66) + 'px,' + (-9 * hop) + 'px)', offset: 0.25 },
+        { transform: 'translate(' + (-off * 0.33) + 'px,0)', offset: 0.5 }, { transform: 'translate(' + (-off * 0.1) + 'px,' + (-7 * hop) + 'px)', offset: 0.75 },
         { transform: 'translate(0,0)', opacity: 1 }
       ], T.merry[0] + d, T.merry[1] + d, 'linear');
-      anim(q('.gx-snowc'), [{ transform: 'translate(' + off + 'px,0)', opacity: 1 }, { transform: 'translate(0,0)', opacity: 1 }],
+      anim(q('.gx-snowc'), [{ transform: 'translate(' + co.snow + 'px,0)', opacity: 1 }, { transform: 'translate(0,0)', opacity: 1 }],
         T.snow[0] + d, T.snow[1] + d, 'cubic-bezier(.25,.6,.35,1)');
     }
     function done() {

@@ -1808,7 +1808,7 @@ module.exports = `
   .gx-mail{font:inherit;font-weight:600;color:var(--text);text-decoration:underline;text-underline-offset:2px;
     cursor:pointer;background:transparent;border:0;padding:0;margin:0;-webkit-appearance:none;appearance:none;}
   .gx-mail:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px;}
-  .gx-ground{position:relative;height:calc(5px + 59px * var(--gx-k, 1));margin-top:6px;}
+  .gx-ground{position:relative;height:calc(5px + 59px * max(1, var(--gx-k, 1)));margin-top:6px;}   /* never shorter than at 1x: the 56px box does not shrink with the cast */
   .gx-slot{position:absolute;inset:0;}
   .gx-snow{position:absolute;left:-4px;bottom:0;height:10px;display:block;}
   /* THE TWO CLAUDES, 36px of body each at --gx-k 1. The two APNGs have different canvases, so each is scaled by
@@ -1816,8 +1816,11 @@ module.exports = `
      fills it. The snowball one is MIRRORED to face the box, on the img, because the entrance moves
      the outer box and two transforms on one element would overwrite each other */
   .gx-cl{position:absolute;bottom:0;}
-  .gx-cl img{position:absolute;display:block;image-rendering:pixelated;pointer-events:none;}
-  /* --gx-k is giftscene.js's castK(): 1 at the narrowest panel, up to 2 where there is room */
+  /* max-width/max-height none: VS Code puts img{max-width:100%;max-height:100%} in every webview (its
+     vscode-default layer), and the img is MEANT to overflow its body box. Without this the editor shrank
+     each Claude into that box and its bottom offset sank it under the snow (1.59.0 and 1.60.0, 2026-12-24) */
+  .gx-cl img{position:absolute;display:block;image-rendering:pixelated;pointer-events:none;max-width:none;max-height:none;}
+  /* --gx-k is giftscene.js's castK(): what fits the slot, from 0.3 in the narrowest sidebar up to 2 */
   .gx-merry{width:calc(47.1px * var(--gx-k, 1));height:calc(36px * var(--gx-k, 1));}
   .gx-merry img{width:calc(102.7px * var(--gx-k, 1));left:calc(-23.1px * var(--gx-k, 1));bottom:calc(-25.7px * var(--gx-k, 1));}
   .gx-snowc{width:calc(47.9px * var(--gx-k, 1));height:calc(36px * var(--gx-k, 1));}

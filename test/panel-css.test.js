@@ -1287,5 +1287,32 @@ ok('the flake count is thinned by a class the webview derives, not by the theme 
   && !RULES.some((r) => /\.sn-l/.test(r.sel) && /data-theme/.test(r.sel)),
   (RULES.filter((r) => /\.sn-l/.test(r.sel) && /data-theme/.test(r.sel)).map((r) => r.sel).join(' | ')) || 'no theme-attribute rule reaches the snow');
 
+// VS CODE'S OWN img RULE. The editor puts img{max-width:100%;max-height:100%} in every webview, in a
+// layer of its own that any rule here outranks but only by saying so. A picture placed to overflow its
+// box (a negative offset) is shrunk into that box unless its rules lift both: the Christmas gift's two
+// Claudes shipped that way from 1.59.0 to 1.60.0 and stood tiny and sunk under the snow in every real
+// panel, while Chrome, which has no such rule, drew them right. The box's class is looked up in the
+// markup, so a lift written on a class the element also carries (.gx-cl beside .gx-merry) counts
+const IMG_MARKUP = ['html.js', 'webview.js', 'giftscene.js']
+  .concat(fs.readdirSync(path.join(ROOT, 'games')).filter((d) => fs.existsSync(path.join(ROOT, 'games', d, 'panel.js'))).map((d) => path.join('games', d, 'panel.js')))
+  .map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+const CLASS_LISTS = [...IMG_MARKUP.matchAll(/class="([^"$]+)"/g), ...IMG_MARKUP.matchAll(/className\s*=\s*'([^']+)'/g)].map((m) => m[1].split(/\s+/));
+const OUTSIDE = /(?:^|[\s(,])-\d|calc\(\s*-/;
+const overflowing = RULES.filter((r) => !r.at).flatMap((r) => groups(r.sel)
+  .filter((g) => /\s\.[\w-]+\s+img$/.test(' ' + g))
+  .filter(() => ['left', 'right', 'top', 'bottom'].some((k) => OUTSIDE.test(decls(r.body)[k] || '')))
+  .map((g) => g.split(/\s+/).slice(-2)[0].slice(1)));
+const unlifted = [...new Set(overflowing)].filter((cls) => {
+  const kin = new Set([cls]);
+  CLASS_LISTS.filter((l) => l.includes(cls)).forEach((l) => l.forEach((c) => kin.add(c)));
+  const d = [...kin].reduce((acc, c) => Object.assign(acc, declOf('.' + c + ' img') || {}), {});
+  return d['max-width'] !== 'none' || d['max-height'] !== 'none';
+});
+ok('a picture placed outside its box lifts the editor\'s img max-width and max-height',
+  overflowing.length > 0 && unlifted.length === 0,
+  unlifted.length ? unlifted.map((c) => '.' + c + ' img is shrunk into its box by VS Code').join(' | ')
+    : overflowing.length ? [...new Set(overflowing)].map((c) => '.' + c).join(', ')
+    : 'no picture placed outside its box was read: the gift cast has one, so the selector reading here is out of date');
+
 console.log(fails ? '\n' + fails + ' FAILED' : '\nALL PASS');
 process.exit(fails ? 1 : 0);

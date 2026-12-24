@@ -63,6 +63,17 @@ const forecast = require(path.join(ROOT, 'forecast.js'))._internal;
 const usagebars = require(path.join(ROOT, 'usagebars.js'));
 
 // ---------------------------------------------------------------------------------------------
+// THE EDITOR'S OWN DEFAULT STYLES, the part of them that moves a layout. VS Code puts a stylesheet
+// in every webview before the page's own (workbench/contrib/webview/browser/pre/index.html, in a
+// `@layer vscode-default`), and one rule in it, img/video max-width and max-height 100%, shrinks any
+// picture that is meant to overflow its box. A plain Chrome page does not have it, so the Christmas
+// gift's mockup and a Chrome probe of the real page drew its two Claudes right while every real panel
+// shrank them into their body boxes and sank them under the snow (1.59.0 to 1.60.0, 2026-12-24).
+// This file does not draw that scene; the rule is here so that no capture it makes differs the same
+// way. The rest of that sheet is colours, scrollbars, a body margin and padding and the font, all of
+// which styles.js sets itself
+const VSCODE_DEFAULTS = '<style id="_defaultStyles">@layer vscode-default { img, video { max-width: 100%; max-height: 100%; } }</style>';
+
 // the house style of the existing media/*.png, MEASURED off them rather than chosen here.
 // usage-panel.png and agents-room.png both have a 331px .card, which is a 351px sidebar once the
 // wrap's 10px padding is added back, and all three sample the same page background. A new capture
@@ -1269,7 +1280,7 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
   page = page.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
 
   const boot = `
-<base href="${pathToFileURL(ROOT + path.sep).href}">
+<base href="${pathToFileURL(ROOT + path.sep).href}">${VSCODE_DEFAULTS}
 <style>
   /* the page background is the VS Code sidebar's, which the webview does not own: body is
      transparent in styles.js. Sampled off the existing media/*.png so a new capture sits on the
@@ -1492,7 +1503,7 @@ function renderLetterPage({ message, theme, width, bg, probe, still, state }) {
   // line of the page this harness removes, exactly as above
   page = page.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '');
   const boot = `
-<base href="${pathToFileURL(ROOT + path.sep).href}">
+<base href="${pathToFileURL(ROOT + path.sep).href}">${VSCODE_DEFAULTS}
 <style>
   /* the editor's background, which this page does not own: body is transparent in styles.js and
      what is beside the 840px sheet belongs to the editor theme */
@@ -2172,6 +2183,9 @@ async function main() {
 //    the editor theme. HOUSE.bg is sampled off the existing media/*.png so the new files match
 //    them, which means it matches THAT editor theme and not every reader's.
 //  - CSP. The page's Content-Security-Policy meta is removed so file:// scripts load.
+//  - EDITOR DEFAULTS. Of the stylesheet VS Code puts in every webview only the img/video rule is
+//    mirrored (VSCODE_DEFAULTS); the rest is colours, scrollbars, body margin, padding and font,
+//    which styles.js sets itself.
 //  - MOTION. Shot under prefers-reduced-motion, which is a state the product really has; every
 //    panel is specified to draw its final frame in one step under it.
 //  - WEEKLY. Built by the shipped report() over synthetic transcripts in a temp directory. The

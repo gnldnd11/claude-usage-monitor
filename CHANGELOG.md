@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.1: The gift scene, fixed
+
+- **The two Claudes by the gift stand where they belong.** They were drawn tiny and half under the snow in VS Code; now they stand beside the box at every panel width.
+
 ## 1.60.0: New Claudes
 
 - **A new miner.** The Mine has a new pickaxe Claude, and each pick upgrade makes it swing faster.
