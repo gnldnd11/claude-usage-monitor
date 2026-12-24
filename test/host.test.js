@@ -1168,10 +1168,7 @@ test('shop: open answers with the catalog, nothing owned and nothing held', () =
   // the shelf is the scenes, each with what may go in it and what that costs. The screen is
   // handed those figures and prices nothing itself
   assert.deepEqual(r.state.slots.map((s) => s.id), shop.SLOTS.map((s) => s.id));
-  // ...minus what is off the price list (shop.js, RETIRED): a fresh install bought none of it, so it
-  // is handed no cell for it at all (1.58.0)
-  assert.deepEqual(r.state.slots.map((s) => s.opts.map((o) => o.key)),
-    shop.SLOTS.map((s) => s.opts.filter((k) => !shop.itemOf(k).retired)), 'a retired drawing was offered');
+  assert.deepEqual(r.state.slots.map((s) => s.opts.map((o) => o.key)), shop.SLOTS.map((s) => s.opts));
   assert.deepEqual(r.state.slots.map((s) => s.opts.map((o) => o.price)),
     r.state.slots.map((s) => s.opts.map((o) => shop.itemOf(o.key).price)), 'the screen is not pricing anything');
   // everything free is had from the first launch and nothing priced is
@@ -1181,10 +1178,10 @@ test('shop: open answers with the catalog, nothing owned and nothing held', () =
   assert.equal(row('burn', 'dozing').owned, true);
   assert.equal(row('burn', 'float').owned, true, 'the floating Claude is free since 1.53.1');
   // the sleeping Claude and the digging Claude (the working scene's own second drawing since 1.48.0)
-  // were sold here until 1.58.0 took them off the price list, so a reader who never bought one is not
-  // shown its cell at all. Whoever did buy one keeps it (the test after the live round below)
-  assert.equal(row('quiet', 'sleep'), undefined, 'a retired drawing was offered to a reader who never bought it');
-  assert.equal(row('work', 'digging'), undefined, 'a retired drawing was offered to a reader who never bought it');
+  // were sold here until 1.58.0 took them off the price list, and since 1.58.2 they are on nobody's
+  // shelf, their owners' included (the test after the live round below)
+  assert.equal(row('quiet', 'sleep'), undefined, 'a withdrawn drawing was offered');
+  assert.equal(row('work', 'digging'), undefined, 'a withdrawn drawing was offered');
   assert.equal(row('work', 'snowball').owned, true);
   // ...and the desk pair are on no row since 1.57.0 (the owner threw them out)
   assert.equal(row('typing', 'working'), undefined, 'a desk drawing is still on the shelf');
@@ -1201,10 +1198,9 @@ test('shop: open answers with the catalog, nothing owned and nothing held', () =
   // is why quiet is settled here and not after the purchase a few tests down
   assert.deepEqual(r.state.slots.map((s) => s.pick),
     shop.SLOTS.map((s) => s.opts.filter((k) => !shop.itemOf(k).price).length > 1));
-  // burn alone, since 1.57.0: the working scene's second drawing is priced (1.48.0) and so is
-  // quiet's (both retired in 1.58.0, so not even shown), typing lost its second cell with the desk,
-  // and burn holds the floating Claude beside its own, free since 1.53.1, so burn is the one scene a
-  // fresh install has two drawings for
+  // burn alone, since 1.57.0: typing lost its second cell with the desk, quiet and work lost theirs
+  // when the sleeping and the digging Claude were withdrawn (1.58.2), and burn holds the floating
+  // Claude beside its own, free since 1.53.1, so burn is the one scene with two drawings in it
   assert.deepEqual(r.state.slots.map((s) => s.pick), [false, false, false, true, false]);
   assert.equal(r.free, r.balance, 'nothing is riding, so the whole balance may be spent');
   assert.equal(shopRec(), null, 'opening the shop wrote a record');
@@ -1223,9 +1219,9 @@ test('shop: the shelf carries the row that has no scene, and it is sold like the
   const r = send({ type: 'shop', op: 'open', n: 12 });
   assert.equal(r.state.pool.id, shop.POOL_ID);
   assert.ok(r.state.pool.cells >= r.state.pool.opts.length, 'the row shows at least what is in it');
-  // ...minus the first stocking, which is off the price list since 1.58.0 and was never bought here
-  assert.deepEqual(r.state.pool.opts.map((o) => o.key), shop.POOL.filter((k) => !shop.itemOf(k).retired));
-  assert.equal(r.state.pool.opts.some((o) => o.key === 'stocking'), false, 'a retired drawing was offered');
+  // ...and the first stocking is not in it, for anybody, since 1.58.2 (shop.js, RETIRED)
+  assert.deepEqual(r.state.pool.opts.map((o) => o.key), shop.POOL);
+  assert.equal(r.state.pool.opts.some((o) => o.key === 'stocking'), false, 'a withdrawn drawing was offered');
   // ITS PRICES COME OFF THE SAME LADDER as every other row's, and the screen is handed them rather
   // than working one out. Read against the catalog, so a drawing moving rung moves both at once
   assert.deepEqual(r.state.pool.opts.map((o) => o.price), r.state.pool.opts.map((o) => shop.itemOf(o.key).price));
@@ -1344,38 +1340,64 @@ test('shop: credits riding on a live round cannot be spent, and a refusal writes
   } finally { ext._test.setBjSeeds(null); }
 });
 
-// A DRAWING OFF THE PRICE LIST (1.58.0, shop.js RETIRED: the owner took three off for their
-// quality). Through the real host, both sides of it. A reader who never bought one is refused it on
-// the message, with its own sentence, and nothing is written. A reader who bought one while it was
-// sold keeps it: that reader is seeded here through STORAGE, which is how a purchase made on 1.57.0
-// reaches this build, and the rest of this file's shop tests run on that reader's record.
-test('shop: a drawing off the price list is refused to anyone who never bought it, and kept by whoever did', () => {
+// A DRAWING OFF THE PRICE LIST (shop.js RETIRED). 1.58.0 took three off for their quality, and
+// 1.58.2 took them from their owners as well, on the owner's call (2026-12-24): the receipt stays
+// and the drawing goes. Through the real host, both readers: neither is sold one, shown one or
+// allowed to wear one, and the owner's record and balance do not move by a credit. The owner is
+// seeded through STORAGE, which is how a purchase made on 1.57.0 reaches this build, and the rest
+// of this file's shop tests run on that reader's record.
+// TWO OF THE THREE, the two 1K ones, and not the digging Claude: its 100K would put this reader's
+// purse under what the funded tests below were sized for. All three, with a stored choice naming
+// each, are seeded through a real activation in test/withdrawn.test.js
+test('shop: a withdrawn drawing is sold, shown and worn to nobody, and its owner keeps the receipt', () => {
   assert.equal(shopRec(), null, 'the test needs a reader who has bought nothing yet');
   for (const s of shop.RETIRED) {
     const r = send({ type: 'shop', op: 'buy', key: s.key, n: 16 });
     assert.equal(r.error, 'the ' + s.name + ' is no longer sold', s.key + ' was sold or refused for another reason');
   }
   assert.equal(shopRec(), null, 'a refused purchase wrote a record');
-  // THE OWNER: a record holding the sleeping Claude, written by another window before this one read
-  // storage. More moves than nothing, so the merge takes it whole
-  gs.data[LEDGER].shop = { by: 'eeeeeeeeeeeeeeee', owned: { [shop.slotOf('sleep')]: 1 }, moves: 1, spent: priceOf('sleep') };
+  const balance0 = send({ type: 'shop', op: 'open' }).balance;
+  // THE OWNER: a record holding the sleeping Claude and the first stocking, written by another
+  // window before this one read storage. More moves than nothing, so the merge takes it whole
+  const HELD = ['sleep', 'stocking'];
+  const paid = HELD.reduce((n, k) => n + priceOf(k), 0);
+  const receipts = HELD.map((k) => shop.slotOf(k));
+  gs.data[LEDGER].shop = { by: 'eeeeeeeeeeeeeeee', owned: { [receipts[0]]: 1, [receipts[1]]: 1 }, moves: 2, spent: paid };
   const r = send({ type: 'shop', op: 'open', n: 17 });
   const scene = (id) => r.state.slots.filter((s) => s.id === id)[0];
-  // ...is shown it, as theirs, and the scene it stands in is pressable again: two of their own in it
-  assert.deepEqual(scene('quiet').opts.map((o) => o.key + (o.owned ? '' : '?')), ['float', 'sleep']);
-  assert.equal(scene('quiet').pick, true, 'an owner cannot choose between the two they have');
-  // ...and is still not shown the two they did not buy
-  assert.deepEqual(scene('work').opts.map((o) => o.key), ['snowball'], 'a retired drawing nobody here bought was offered');
-  assert.equal(r.state.pool.opts.some((o) => o.key === 'stocking'), false, 'a retired drawing nobody here bought was offered');
-  // ...and wears it with nothing pressed, on the push the panel's own crab is drawn from
+  // ...is shown neither of them: the quiet scene is the floating Claude alone and settled, the same
+  // shelf a reader who bought nothing is shown, and the stocking is not in the row with no scene
+  assert.deepEqual(scene('quiet').opts.map((o) => o.key + (o.owned ? '' : '?')), ['float']);
+  assert.equal(scene('quiet').pick, false, 'a receipt made a scene pressable');
+  assert.deepEqual(scene('work').opts.map((o) => o.key), ['snowball']);
+  assert.deepEqual(r.state.pool.opts.map((o) => o.key), shop.POOL, 'a withdrawn drawing was offered to its owner');
+  // ...STILL HOLDS BOTH RECEIPTS, and the balance is down by exactly what they cost: no refund
+  // arrived and nothing was charged again
+  assert.deepEqual(r.state.owned, receipts, 'a receipt was dropped');
+  assert.equal(r.state.spent, paid);
+  assert.equal(r.balance, balance0 - paid, 'the owner\'s balance moved by something other than what was paid');
+  // ...and wears the defaults, on the push the panel's own crab is drawn from
+  const FREE = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
   onMessage({ type: 'ready' });
-  assert.deepEqual(lastPush().shop.owned, [shop.slotOf('sleep')], 'the record the owner already had is not on the push');
-  assert.equal(lastPush().shop.slots.quiet, 'sleep', 'the owner is not wearing what they bought');
-  // ...and pressing it again is "you already have it", not "it is gone", and costs nothing
-  const again = send({ type: 'shop', op: 'buy', key: 'sleep', n: 18 });
-  assert.equal(again.error, 'you already have the Sleeping Claude');
-  assert.equal(shopRec().spent, priceOf('sleep'), 'a refused purchase moved money');
-  assert.equal(shopRec().moves, 1, 'a refused purchase raised the clock');
+  assert.deepEqual(lastPush().shop.owned, receipts, 'the record the owner already had is not on the push');
+  assert.deepEqual(lastPush().shop.slots, FREE, 'the owner is still wearing a withdrawn drawing');
+  assert.deepEqual(lastPush().shop.pool, [], 'the withdrawn stocking is still in play for its owner');
+  // ...and cannot put one back on: the choice is refused by the host and nothing is stored
+  const prefBefore = JSON.stringify(gs.data.mascotSlotsV1);
+  onMessage({ type: 'mascotSlot', slot: 'quiet', key: 'sleep' });
+  onMessage({ type: 'mascotPool', key: 'stocking', on: true });
+  assert.deepEqual(lastPush().shop.slots, FREE, 'its owner chose a withdrawn drawing back on');
+  assert.deepEqual(lastPush().shop.pool, [], 'its owner switched the withdrawn stocking on');
+  assert.equal(JSON.stringify(gs.data.mascotSlotsV1), prefBefore, 'a refused choice was stored');
+  // ...and pressing buy on any of the three is told it is gone, not that they have it, and costs nothing
+  for (const s of shop.RETIRED) {
+    const again = send({ type: 'shop', op: 'buy', key: s.key, n: 18 });
+    assert.equal(again.error, 'the ' + s.name + ' is no longer sold', 'its owner was told something else');
+  }
+  assert.equal(shopRec().spent, paid, 'a refused purchase moved money');
+  assert.equal(shopRec().moves, 2, 'a refused purchase raised the clock');
+  assert.deepEqual(Object.keys(shopRec().owned).sort(), receipts.slice().sort(), 'a receipt left storage');
+  assert.equal(send({ type: 'shop', op: 'open' }).balance, balance0 - paid, 'the balance moved');
 });
 
 test('shop: a purchase is charged once, lands in the ledger, and the reply comes before the push', () => {
@@ -1388,7 +1410,7 @@ test('shop: a purchase is charged once, lands in the ledger, and the reply comes
   onMessage({ type: 'ready' });
   const before = send({ type: 'shop', op: 'open' }).balance;
   const bankBefore = { won: bankSum('won'), lost: bankSum('lost'), hands: bankSum('hands') };
-  // what this reader already had: the sleeping Claude, from the test above
+  // what this reader already had: the receipts for the two withdrawn drawings, from the test above
   const rec0 = shopRec();
   const from = posted.length;
   // THE MERRY STOCKING, 1K, the one 1K drawing still sold. The sleeping Claude stood here until
@@ -1550,15 +1572,16 @@ test('shop: what every push carries is what was bought and what is worn', () => 
   const d = lastPush();
   assert.ok(d.shop, 'nothing about the shop on the push');
   assert.deepEqual(d.shop.owned, shop.view(shopRec()).owned);
-  // the merry stocking bought above, and the sleeping Claude this reader bought before 1.58.0
-  // retired it, in the catalog's order (shop.js, CATALOG: what is sold, then what was)
-  assert.deepEqual(d.shop.owned, [shop.slotOf('merry'), shop.slotOf('sleep')], 'the purchases above are not on the push');
+  // the merry stocking bought above, and the receipts for the two drawings this reader bought
+  // before 1.58.0 retired them, in the catalog's order (shop.js, CATALOG: what is sold, then what was)
+  assert.deepEqual(d.shop.owned, [shop.slotOf('merry'), shop.slotOf('sleep'), shop.slotOf('stocking')],
+    'the purchases above are not on the push');
   assert.equal('spent' in d.shop, false, 'the push carries money it has no use for');
-  // and the scenes, worked out by shop.js out of the record and the stored choice. The one
-  // just bought is worn without a second press: a purchase that showed nothing would read as
-  // nothing having happened
+  // and the scenes, worked out by shop.js out of the record and the stored choice: every one on its
+  // free drawing, because nothing this reader holds stands in a scene (the receipts are for drawings
+  // withdrawn in 1.58.2, and the merry stocking is in the pool)
   assert.deepEqual(d.shop.slots,
-    { quiet: 'sleep', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' });
+    { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' });
   // ...and what is in play with no scene at all. EVERYTHING OWNED, which for this reader is the
   // merry stocking bought above and nothing else: the pool's default is "everything owned", and
   // ownership is the same question `owns` answers everywhere else. Bought, it is in play with no
@@ -1586,19 +1609,19 @@ test('shop: a scene takes only a drawing that goes in it and has been bought', (
   // one press wrote one key, which is the same property read off the store
   assert.deepEqual(Object.keys(gs.data.mascotSlotsV1), ['burn'],
     'one press wrote more than one scene');
-  assert.equal(worn().quiet, 'sleep', 'a press on one scene moved another');
-  // and back again, by name, which is what keeps an explicit choice of the free drawing
+  assert.equal(worn().quiet, 'float', 'a press on one scene moved another');
+  // and a choice of a scene's free drawing is stored by name like any other
   wear('quiet', 'float');
-  assert.equal(worn().quiet, 'float', 'the bought drawing could not be taken back out');
+  assert.equal(worn().quiet, 'float');
   assert.equal(gs.data.mascotSlotsV1.quiet, 'float');
-  wear('quiet', 'sleep');
-  assert.equal(worn().quiet, 'sleep');
+  // (TAKING A BOUGHT SCENE DRAWING OUT AND PUTTING IT BACK was checked here on the sleeping Claude
+  // until 1.58.2 withdrew it. No scene sells anything now, so there is no bought scene drawing in the
+  // real catalog to check it on; test/credits.test.js says so where the scenes are tested)
   // REFUSED BY THE HOST, every one of them, and nothing moves
   const before = JSON.stringify(worn());
-  // ...`work` <- `digging` among them: that cell was priced from 1.48.0 until 1.58.0 retired it, and
-  // this record never bought it, so the scene it stands in is refused like every other unbought
-  // drawing. Retiring it changed who is shown the cell and nothing about who may wear it
-  for (const [slot, key] of [['quiet', 'idle'], ['typing', 'sleep'], ['burn', 'coding'],
+  // ...the two withdrawn scene drawings among them, `quiet` <- `sleep` for a reader who HOLDS ITS
+  // RECEIPT, and `work` <- `digging`: neither stands in a scene since 1.58.2 (shop.js, RETIRED)
+  for (const [slot, key] of [['quiet', 'sleep'], ['quiet', 'idle'], ['typing', 'sleep'], ['burn', 'coding'],
     ['spent', 'sleep'], ['nope', 'idle'], ['burn', 'nothing'], ['burn', ''], ['quiet', 'mascot:idle'],
     ['work', 'digging'], ['work', 'coding'], ['typing', 'working'], ['burn', 'despair']]) {
     wear(slot, key);
@@ -1618,8 +1641,9 @@ test('shop: a drawing nobody bought cannot be worn, whatever is stored', () => {
   assert.deepEqual(shop.wornSlots([], { quiet: 'sleep' }), FREE);
   assert.deepEqual(shop.wornSlots([], { burn: 'nothing', typing: 'idle', quiet: 'sleep', bogus: 'x' }),
     FREE, 'a stored choice was believed');
-  assert.equal(shop.whyNotWear([], 'quiet', 'sleep'), 'that has not been bought');
-  assert.equal(shop.whyNotWear([shop.slotOf('sleep')], 'quiet', 'sleep'), null);
+  assert.equal(shop.whyNotWear([], 'quiet', 'sleep'), 'that does not go there');
+  // ...and a receipt does not change that: the sleeping Claude is withdrawn from its owners too
+  assert.equal(shop.whyNotWear([shop.slotOf('sleep')], 'quiet', 'sleep'), 'that does not go there');
   assert.equal(shop.whyNotWear([], 'burn', 'coding'), 'that does not go there');
   assert.equal(shop.whyNotWear([], 'nope', 'idle'), 'no such scene');
 });
@@ -1669,15 +1693,16 @@ test('shop: a drawing in that row is bought first and is a switch after', () => 
   assert.deepEqual(pool(), [only], 'it could not be switched back on');
   // REFUSED BY THE HOST, and nothing moves: a key that is not in the row, a scene's drawing, junk
   const before2 = JSON.stringify(pool());
-  // ...and the first stocking, which is in the row's list for its owners (shop.js, RETIRED) and was
-  // never bought here, so switching it is refused exactly as an unbought drawing is
+  // ...and the first stocking, which this reader HOLDS THE RECEIPT FOR and which is not in the row
+  // for anybody since 1.58.2 (shop.js, RETIRED), so switching it is refused like any key not in it
   for (const key of ['idle', 'sleep', 'nothing', '', 'mascot:blackhole', '__proto__', 'stocking']) {
     set(key, false);
     assert.equal(JSON.stringify(pool()), before2, key + ' was allowed into the row');
     set(key, true);
     assert.equal(JSON.stringify(pool()), before2, key + ' was switched into the row');
   }
-  assert.equal(shop.whyNotPool([shop.slotOf(only)], 'stocking'), 'that has not been bought');
+  assert.equal(shop.whyNotPool([shop.slotOf(only), shop.slotOf('stocking')], 'stocking'),
+    'that is not one of the random drawings');
   assert.equal(shop.whyNotPool([shop.slotOf(only)], 'idle'), 'that is not one of the random drawings');
   // a press that asks for the state it is already in writes nothing
   assert.equal(shop.poolAfter([shop.slotOf(only)], gs.data.mascotSlotsV1, only, true), null);

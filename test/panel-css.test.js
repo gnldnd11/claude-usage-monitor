@@ -149,10 +149,9 @@ const PAGE = require(path.join(ROOT, 'html.js')).renderHtml({
   csp: '*', scriptUri: 'webview.js', crabUri: 'crab-winter.png',
   mascotIdleUri: 'mascot-idle.png', mascotStunnedUri: 'mascot-stunned.png',
   mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
-  mascotSleepUri: 'mascot-sleep.png', mascotBlackholeUri: 'mascot-blackhole.png',
-  mascotDiggingUri: 'mascot-digging.png',
+  mascotBlackholeUri: 'mascot-blackhole.png',
   mascotSnowballUri: 'mascot-snowball.png', mascotDozingUri: 'mascot-dozing.png',
-  mascotStockingUri: 'mascot-stocking.png', mascotMerryUri: 'mascot-merry.png',
+  mascotMerryUri: 'mascot-merry.png',
   // the crossroads' doors, as the host hands them over (games/registry.js's `doors`), with the
   // asset names standing in for themselves
   doors: require(path.join(ROOT, 'games/registry.js')).doors((f) => f),
@@ -534,12 +533,14 @@ const INK = {};   // per state: the canvas, the frame count, and the ink's union
 // does to a scene's drawing. Nine ratios, 0.84 to 1.78, and every number is computed out of these
 // files' own headers, so a tenth fails here rather than on screen.
 // 1.57.0: the two desk drawings (`working`, `despair`) left and four came in (shop.js, ITEMS), so
-// it is eleven now: the snowball and the dozing laptop are the working and burning scenes'
-// fallbacks and the two stockings are in the pool.
+// it was eleven: the snowball and the dozing laptop are the working and burning scenes' fallbacks
+// and the two stockings went in the pool.
+// 1.58.2: EIGHT. The sleeping Claude, the digging Claude and the first stocking were withdrawn from
+// everybody (shop.js, RETIRED) and their files left the package, so a list that still named them
+// would fail on a file that is not there.
 const STATES = ['mascot-idle.png', 'mascot-stunned.png',
-  'mascot-coding.png', 'mascot-float.png', 'mascot-sleep.png', 'mascot-blackhole.png',
-  'mascot-digging.png', 'mascot-snowball.png', 'mascot-dozing.png', 'mascot-stocking.png',
-  'mascot-merry.png'];
+  'mascot-coding.png', 'mascot-float.png', 'mascot-blackhole.png',
+  'mascot-snowball.png', 'mascot-dozing.png', 'mascot-merry.png'];
 
 const wrap = declOf('.mascot-wrap') || {};
 const img = declOf('.sparkle') || {};
@@ -556,7 +557,7 @@ function renderedHeight(state) {
   return w == null ? null : w / (s.w / s.h);
 }
 const heights = STATES.map(renderedHeight);
-ok('the eleven mascot drawings lay out at one height',
+ok('the ' + STATES.length + ' mascot drawings lay out at one height',
   heights.every((v) => v != null) && new Set(heights).size === 1,
   STATES.map((s, i) => s.replace(/^mascot-|\.png$/g, '') + ' ' + heights[i]).join(', '));
 ok('and that height is the box’s, so no state can move what is under it',
@@ -632,9 +633,17 @@ ok('the ink is found inside the canvas, not assumed to fill it', padded.length >
 // handed: a state with no data-* of its own would leave the picture on whatever was there before
 const mascotEl = DOC.getElementById('mascot');
 const named = STATES.map((f) => f.replace(/^mascot-|\.png$/g, ''));
-ok('the page hands the script all eleven drawings by name, each pointing at its own file',
+ok('the page hands the script all ' + STATES.length + ' drawings by name, each pointing at its own file',
   named.every((s, i) => mascotEl.getAttribute('data-' + s) === STATES[i]),
   named.map((s) => s + '=' + mascotEl.getAttribute('data-' + s)).join(' '));
+// ...AND NOTHING BEYOND THEM. A data-* naming a drawing that is not in the list above is a picture
+// the package does not ship (1.58.2 took three out), so it is read off the markup rather than off
+// the list, which could only ever agree with itself
+const mascotTag = (PAGE.match(/<img id="mascot"[^>]*>/) || [''])[0];
+const extraArt = (mascotTag.match(/data-[a-z]+(?==)/g) || []).map((a) => a.slice(5))
+  .filter((k) => k !== 'lift' && named.indexOf(k) < 0);
+ok('and it names no drawing beyond them', mascotTag !== '' && extraArt.length === 0,
+  extraArt.length ? 'also named: ' + extraArt.join(' ') : 'none');
 
 // ---------------------------------------------------------------------------------------------
 // 2a-ii. the drawings against the floor they stand on

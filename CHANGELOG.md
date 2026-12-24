@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.58.2: Three drawings gone
+
+- **Sleeping, Digging and Stocking Claude are gone for everyone.** If you had one, the panel shows its default Claude instead.
+
 ## 1.58.1: One stocking fewer
 
 - **Stocking Claude leaves agent appearances.** An agent that wore it goes back to an astronaut Claude; Merry Claude stays.

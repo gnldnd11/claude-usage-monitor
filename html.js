@@ -71,27 +71,23 @@ const symbols = require('./games/symbols');
 // tools the repository keeps: test/apng.js measures the marks, and the share was measured off the
 // rendered page. Reverting either decision is one word in the lists below.
 //
-// 2026-11-20, two more drawings, measured the same way and landing on opposite sides of it:
+// 2026-11-20, the black hole, measured the same way and landing under it:
 //
-//   sleep      5.79:1 at its dimmest mark, 15.62:1 over the bed and the crab. It clears the floor
-//              and so it is left alone, full stop, by the rule above.
 //   blackhole  1.49:1 at its dimmest, and 5.4% of its ink is under 3:1. Declined, below.
 //
-// 2026-12-03, a ninth drawing (`digging`, the working scene's second cell on the shop's shelf),
-// measured the same way and needing no decision at all: 3.72:1 at its dimmest of 49 marks, and the
-// crab, the rock face and the swing arc read at 10.1 to 13.4:1. It clears the 3:1 floor, so by the
-// rule above it is LEFT ALONE, full stop, and it is in neither list below. Nothing in it is dim
-// enough to be dropped by silence.
 // 2026-12-23 (1.57.0), the desk pair left and four drawings came in, measured the same way:
 //
 //   snowball   4.77:1 at its dimmest of 31 marks. It clears the floor: left alone.
-//   stocking  10.69:1 at its dimmest of 18. Left alone.
 //   merry      9.79:1 at its dimmest of 17. Left alone.
 //   dozing     1.44:1, 5 of 22 marks under 3:1, and every one of the five is the LAPTOP. It is
 //              coding's construction exactly: a coral body with no black line round it and a
 //              near-black laptop under it, so the edge the filter grows lands on the laptop and the
 //              eyes' edge is covered by the body. That is coding's 57% case and not despair's 32%,
 //              so it is lifted, for coding's reason: the laptop is what the picture is OF.
+//
+// Three more were measured here and all three cleared the floor and were left alone: the sleeping
+// Claude (2026-11-20), the digging Claude (2026-12-03) and the first stocking (1.57.0). 1.58.2
+// withdrew them from everybody (the shop's RETIRED list) and their pictures left the extension.
 const INK_LIFT = ['coding', 'dozing'];
 // ...and the ones that measure under 3:1 and are deliberately left alone, with the reason, so that
 // test/panel-css.test.js can tell a decision from an oversight. A drawing under 3:1 that is in
@@ -138,8 +134,8 @@ function renderHtml(vars) {
   const {
     csp, scriptUri, crabUri,
     mascotIdleUri, mascotStunnedUri,
-    mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri, mascotDiggingUri,
-    mascotSnowballUri, mascotDozingUri, mascotStockingUri, mascotMerryUri,
+    mascotCodingUri, mascotFloatUri, mascotBlackholeUri,
+    mascotSnowballUri, mascotDozingUri, mascotMerryUri,
     doors, heroShopUri,
     roomMinecraftUri, assetsJson, gameList, gameScripts,
     // WHICH THEME THE PANEL OPENS WEARING, resolved by the host out of what was bought and what
@@ -434,7 +430,7 @@ function renderHtml(vars) {
          crab's own geometry and nothing outside it knows that -->
     <div class="th-badge" aria-hidden="true"></div>
     <div class="mwarn" id="mwarn" hidden>${IC.warn}</div>
-    <img id="mascot" class="sparkle" src="${mascotFloatUri}" data-idle="${mascotIdleUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-sleep="${mascotSleepUri}" data-blackhole="${mascotBlackholeUri}" data-digging="${mascotDiggingUri}" data-snowball="${mascotSnowballUri}" data-dozing="${mascotDozingUri}" data-stocking="${mascotStockingUri}" data-merry="${mascotMerryUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
+    <img id="mascot" class="sparkle" src="${mascotFloatUri}" data-idle="${mascotIdleUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-blackhole="${mascotBlackholeUri}" data-snowball="${mascotSnowballUri}" data-dozing="${mascotDozingUri}" data-merry="${mascotMerryUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
   </div>
   <div class="inner agents" id="panelAgents" style="display:none">
     <div class="ws-head">

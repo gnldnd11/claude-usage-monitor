@@ -319,8 +319,9 @@ human·monster 그림에는 안 나온다. 보려면 `measure-appearance-crab`.
 다섯 단계(장면)와 기본 그림: Quiet `float` · Typing `coding` · Working `snowball` · Burning `dozing` · Spent `stunned`.
 정본은 `shop.js` 의 `SLOTS` 와 `webview.js` 의 `MASCOT_ART` 이고 시험이 둘을 대조한다.
 **책상 그림 둘(`working`, `despair`)은 1.57.0(2026-12-23)에 사용자가 버렸다. 다시 넣지 않는다.**
-**`sleep`(침대) · `digging`(100K 곡괭이) · `stocking`(첫 양말)은 1.58.0(2026-12-24)에 사용자가 품질을 이유로 판매를 내렸다. 다시 팔지 않는다.**
-셋 다 값을 받은 그림이라 지우지 않고 `shop.js` 의 `RETIRED` 로 옮겼다. 산 사람만 계속 쓰고, 나머지에게는 칸이 안 그려진다.
+**`sleep`(침대) · `digging`(100K 곡괭이) · `stocking`(첫 양말)은 1.58.0(2026-12-24)에 사용자가 품질을 이유로 판매를 내렸고, 1.58.2(같은 날)에 사용자가 산 사람에게서도 빼라고 했다. 다시 넣지 않는다.**
+산 사람도 이제 그 장면의 기본 그림을 본다. 기록(`owned`·`spent`)은 `shop.js` 의 `RETIRED` 가 그대로 지키고 잔액도 안 움직인다. 환불은 없다. 그림 파일과 배선도 뺐다.
+패널 테마는 다르다. 판매를 내린 테마는 산 사람이 계속 입는다(2026-11-28). 둘을 서로 맞추지 않는다.
 **에이전트 외형의 첫 양말 `crab_stocking` 도 1.58.1(2026-12-24)에 같은 이유로 뺐다.** 공짜라 산 사람이 없어서 시트째 지웠다(`sprites.js`, `sprite-data.js`, `sprite-bbox.json`). 두 번째 양말 `merry` 는 상점과 외형 양쪽에 남는다.
 그림은 사용자가 준다. 새 그림은 GIF 를 잉크에 맞춰 자르고 투명 여백만 붙여 몸 높이를 기존 그림과 맞춘다
 (`tools/fit-mascot.mjs --pad`, 픽셀은 안 건드림). 이모지·SF Symbol을 쓰지 않는다.

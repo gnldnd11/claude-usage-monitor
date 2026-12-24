@@ -1907,20 +1907,15 @@ class UsageViewProvider {
     // right now (webview.js, MASCOT_ART)
     const mascotCodingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-coding.png'));
     const mascotFloatUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-float.png'));
-    // the quiet scene's second drawing, and the one that belongs to no scene at all (shop.js, POOL)
-    const mascotSleepUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-sleep.png'));
+    // the one that belongs to no scene at all (shop.js, POOL)
     const mascotBlackholeUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-blackhole.png'));
-    // ...and the working scene's second drawing, which replaced a cell that was borrowing the one
-    // above it (shop.js, SLOTS). It, the sleeping Claude and the first stocking left the price list in
-    // 1.58.0 (shop.js, RETIRED) and are still served here, because the readers who bought them still
-    // wear them
-    const mascotDiggingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-digging.png'));
     // 1.57.0: the two desk drawings left (the owner threw them out) and four of the owner's GIFs came
     // in. The working and burning scenes fall back to the snowball and the dozing laptop, and the
-    // two stockings are in the pool (shop.js, SLOTS and POOL)
+    // merry stocking is in the pool (shop.js, SLOTS and POOL). The sleeping and digging Claude and
+    // the first stocking were served here too, until 1.58.2 withdrew them from everybody (shop.js,
+    // RETIRED) and their pictures left the extension
     const mascotSnowballUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-snowball.png'));
     const mascotDozingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-dozing.png'));
-    const mascotStockingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-stocking.png'));
     const mascotMerryUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-merry.png'));
     // The shop's door of the crossroads (html.js, #panelCross). The other doors' pictures come
     // with the doors themselves, below: the shop is not a game, so its door is the one the register
@@ -1989,8 +1984,8 @@ class UsageViewProvider {
       csp: webview.cspSource,
       scriptUri, crabUri,
       mascotIdleUri, mascotStunnedUri,
-      mascotCodingUri, mascotFloatUri, mascotSleepUri, mascotBlackholeUri, mascotDiggingUri,
-      mascotSnowballUri, mascotDozingUri, mascotStockingUri, mascotMerryUri,
+      mascotCodingUri, mascotFloatUri, mascotBlackholeUri,
+      mascotSnowballUri, mascotDozingUri, mascotMerryUri,
       doors, heroShopUri,
       roomMinecraftUri, assetsJson, gameList, gameScripts,
       theme, themeVars, themeOwned

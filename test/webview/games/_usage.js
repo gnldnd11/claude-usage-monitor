@@ -241,12 +241,14 @@ function ladder(h, push, shown, mascot) {
   // see; one that reached two rungs is a choice that flattens them together, which is what the
   // table this replaced actually did for a release.
   //
-  // The probe is `sleep`, which is no rung's own drawing, so there is never a rung where "it showed"
+  // The probe is `idle`, which is no rung's own drawing, so there is never a rung where "it showed"
   // and "it was already there" are the same thing. It was `float` until 1.53.1 made that one the
   // quiet rung's own, after which "the quiet scene IS the quiet rung" passed with the probe never
-  // having been drawn. It is pushed into scenes the shop would not sell it into as well: the page
-  // draws what the host resolved and does not second-guess it, and that is the property being checked
-  const PROBE = 'sleep';
+  // having been drawn, and `sleep` until 1.58.2 withdrew that drawing and its picture left the page.
+  // `idle` stands in no scene but its picture still ships (html.js, data-idle), so it can be drawn.
+  // It is pushed into scenes the shop would not put it in: the page draws what the host resolved
+  // and does not second-guess it, and that is the property being checked
+  const PROBE = 'idle';
   ok('the probe is no rung’s own drawing, or the walk below cannot tell "showed" from "was there"',
     RUNGS.every((r) => FALLBACK[r] !== PROBE), PROBE + ' vs ' + RUNGS.map((r) => FALLBACK[r]).join(' '));
   const scened = [];
@@ -315,10 +317,10 @@ function withWindow(h) {
         fh: opts.sess === null ? null : { used_percentage: opts.sess == null ? 42 : opts.sess, resets_at: resets() },
         sd: opts.wk === null ? null : { used_percentage: opts.wk == null ? 40 : opts.wk, resets_at: resets() },
         last: quietFor === null ? null : { t: pageNow() - quietFor },
-        // the probe in the one scene that sells it comes with the purchase the host would have
-        // seen (the floating Claude stood here, bought for burn, until 1.53.1 made it free)
+        // nothing owned: the probe is free and no scene sells anything since 1.58.2 (the sleeping
+        // Claude's purchase rode here while it was the probe)
         shop: {
-          owned: opts.slots && opts.slots.quiet === 'sleep' ? ['mascot:sleep'] : [],
+          owned: [],
           slots: opts.noSlots ? {} : Object.assign({}, WORN, opts.slots || {})
         }
       });
@@ -329,9 +331,9 @@ function withWindow(h) {
     const mascot = () => $('mascot');
     // which drawing is on screen, by the data-* the page carries them in. These are the MARKUP'S
     // pictures and not the shop's rows: `idle` left the catalog in 1.53.1 but still ships as
-    // data-idle (html.js), so a page that drew it would be named here rather than shown as a path.
-    // `sleep` is the scene walk's probe
-    const DRAWINGS = ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float', 'sleep'];
+    // data-idle (html.js), so a page that drew it is named here rather than shown as a path, and it
+    // is the scene walk's probe
+    const DRAWINGS = ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float'];
     const shown = () => {
       const m = mascot(), src = m.getAttribute('src');
       return DRAWINGS.filter((s) => m.getAttribute('data-' + s) === src)[0] || src;
@@ -541,10 +543,10 @@ function noSession(h) {
       advance(20);
     };
     const mascot = () => $('mascot');
-    // the markup's pictures, as in withWindow: `sleep` is the scene walk's probe
+    // the markup's pictures, as in withWindow: `idle` is the scene walk's probe
     const shown = () => {
       const m = mascot(), src = m.getAttribute('src');
-      return ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float', 'sleep']
+      return ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float']
         .filter((s) => m.getAttribute('data-' + s) === src)[0] || src;
     };
 
@@ -619,7 +621,7 @@ function noSession(h) {
         firstT: pageNow() - (4 * 3600 + 12 * 60) * 1000,
         last: quietFor === null ? null : { t: pageNow() - quietFor },
         shop: {
-          owned: opts.slots && opts.slots.quiet === 'sleep' ? ['mascot:sleep'] : [],
+          owned: [],
           slots: opts.noSlots ? {} : Object.assign({}, WORN, opts.slots || {})
         }
       });
@@ -701,7 +703,7 @@ function cameo(h) {
   const { ok, advance, doc, $, toWebview, setRandom, skipAhead, pageNow } = h;
   const FLOOR = 360;
   const WORN = { quiet: 'float', typing: 'coding', work: 'snowball', burn: 'dozing', spent: 'stunned' };
-  const DRAWINGS = ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float', 'sleep', 'blackhole'];
+  const DRAWINGS = ['idle', 'snowball', 'dozing', 'stunned', 'coding', 'float', 'blackhole'];
   const mascot = () => $('mascot');
   const shown = () => {
     const m = mascot(), src = m.getAttribute('src');

@@ -687,35 +687,29 @@ module.exports = `
      what the box uses before any state has been drawn.
      test/panel-css.test.js recomputes all eight by DECODING THE FRAMES (test/apng.js) and fails if
      a rule and a drawing disagree by a pixel, so the next redraw breaks a test and not a screen.
-     Four of the eight were cropped to their own ink before they came in (tools/fit-mascot.mjs):
-     sleep and blackhole, and working and despair when they were redrawn (2026-11-24). That is why
-     sleep's offset is the base value: with no transparent border left, the drawing starts where the
-     canvas does, and the other three differ from the base only by how much shorter than the box
-     their canvas comes out. Written out anyway rather than left to the fallback, so the list is
-     eight long and a reader does not have to work out which one is missing and why. */
+     The black hole was cropped to its own ink before it came in (tools/fit-mascot.mjs), as the
+     sleeping Claude was, and the desk pair when they were redrawn (2026-11-24): with no
+     transparent border left, the drawing starts where its canvas does and differs from the base
+     only by how much shorter than the box its canvas comes out. The sleeping Claude's canvas came
+     out the box's full height, so its offset WAS the base value, until 1.58.2 withdrew it
+     (shop.js, RETIRED) and its rule left with its picture. Written out anyway rather than left to
+     the fallback, so the list is eight long and a reader does not have to work out which one is
+     missing and why. */
   .mascot-wrap[data-state="idle"] .mwarn{top:20.5px;}
   .mascot-wrap[data-state="stunned"] .mwarn{top:12.8px;}
   .mascot-wrap[data-state="coding"] .mwarn{top:25.6px;}
   .mascot-wrap[data-state="float"] .mwarn{top:7.2px;}
-  .mascot-wrap[data-state="sleep"] .mwarn{top:-15px;}
   .mascot-wrap[data-state="blackhole"] .mwarn{top:-8.4px;}
-  /* ...and the ninth drawing (shop.js, the working scene's second cell). It lands on the same
-     figure the base rule carries, and that is a measurement rather than a coincidence: its canvas
-     is 152x136, so it is the tallest of the nine against the 88x74 box, the height binds first and
-     the canvas is drawn with no slack above it at all. Its ink starts at row 0, so there is no
-     padding inside the canvas either and the bubble sits at the box's own top edge. Written out
-     anyway, as the eight above it are: a rule per state is what makes a redrawn mascot a failing
-     check instead of a bubble pointing at air (test/panel-css.test.js, section 2a) */
-  .mascot-wrap[data-state="digging"] .mwarn{top:-15px;}
   /* 1.57.0: the desk pair's two rules left with their drawings, and four came in. Each was cropped
      to its ink and then PADDED back out evenly (tools/fit-mascot.mjs --pad) so the crab's body
      comes out about 28.5px tall in this box, the height it has in the float, the laptop and the
      flat Claude on either side of it on the ladder: at their own crop the snowball's crab was 43px
      and the dozing one 47px, so the panel's crab grew by half going from Typing to Working. The
-     padding is why every figure below sits under the base value: the ink starts that far down */
+     padding is why every figure below sits under the base value: the ink starts that far down.
+     The first stocking's rule stood here too, and left with its picture in 1.58.2, as the digging
+     Claude's did (shop.js, RETIRED) */
   .mascot-wrap[data-state="snowball"] .mwarn{top:2.3px;}
   .mascot-wrap[data-state="dozing"] .mwarn{top:3.1px;}
-  .mascot-wrap[data-state="stocking"] .mwarn{top:0.7px;}
   .mascot-wrap[data-state="merry"] .mwarn{top:0.3px;}
   .mwarn.calm{animation:none;cursor:default;}
   .mwarn.mid{animation:pulse 1.9s ease-in-out infinite;}

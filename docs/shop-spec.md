@@ -7,12 +7,17 @@
 >
 > | 장면 | 언제 | 기본(공짜) | 그 밖에 |
 > |---|---|---|---|
-> | Quiet | 아무 응답 없음 | `mascot-float` (12-17, 1.53.1 부터. 전에는 `mascot-idle`) | **`mascot-sleep` 1K (11-20)** |
+> | Quiet | 아무 응답 없음 | `mascot-float` (12-17, 1.53.1 부터. 전에는 `mascot-idle`) | (없음. 1.58.2 까지 `mascot-sleep` 1K) |
 > | Typing | 가벼운 부하 | `mascot-coding` | (없음. 1.57.0 까지 `mascot-working`) |
-> | Working | 꾸준한 부하 | `mascot-snowball` (1.57.0. 전에는 `mascot-working`) | `mascot-digging` 100K |
+> | Working | 꾸준한 부하 | `mascot-snowball` (1.57.0. 전에는 `mascot-working`) | (없음. 1.58.2 까지 `mascot-digging` 100K) |
 > | Burning | 무거운 부하 | `mascot-dozing` (1.57.0. 전에는 `mascot-despair`) | `mascot-float` (공짜, 1.53.1 까지 1K) |
 > | Spent | 과부하 | `mascot-stunned` | (없음) |
-> | **(장면 아님) Random** | **조건 없음. 가끔** | (없음) | **`mascot-blackhole` 10K (11-20)**, `mascot-stocking`·`mascot-merry` 1K (1.57.0) |
+> | **(장면 아님) Random** | **조건 없음. 가끔** | (없음) | **`mascot-blackhole` 10K (11-20)**, `mascot-merry` 1K (1.57.0. `mascot-stocking` 은 1.58.2 까지) |
+>
+> **1.58.2 (2026-12-24) 정정. `sleep`·`digging`·`stocking` 셋을 산 사람에게서도 뺐다.**
+> 1.58.0 에 품질을 이유로 판매만 내렸는데, 같은 날 사용자가 산 사람에게서도 빼고 기본 그림으로 돌리라고 했다.
+> 기록(`owned`·`spent`)은 남기고 환불은 없다. 그림 파일도 뺐다. 이제 장면은 아무것도 팔지 않고 Random 만 판다.
+> 정본은 `shop.js` 의 `RETIRED` 주석이다. 이 문서의 아래쪽에 남은 세 그림의 측정값은 이력이다.
 >
 > **1.57.0 (2026-12-23) 정정. 책상 그림 둘(`working`, `despair`)을 사용자가 버렸다.**
 > 「책상에서 일하는 그 이펙트가 너무 구리게 만들어져서 버려버리고 싶음」. 파일째 뺐다.

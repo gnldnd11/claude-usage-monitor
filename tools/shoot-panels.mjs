@@ -202,9 +202,9 @@ function playShop({ purse, owned, slots, ownAll }) {
   const shop = require(path.join(ROOT, 'shop.js'));
   // `ownAll` is every priced drawing there is, read off the catalog, so a drawing added on
   // a new rung joins this shot the day it lands rather than leaving it measuring a shelf
-  // that still has something on it. THE RETIRED ONES TOO (shop.js, RETIRED): a reader who bought
-  // them before 1.58.0 has the widest shelf there is, and that is the one this shot measures
-  if (ownAll) owned = shop.ITEMS.concat(shop.RETIRED).filter((i) => i.price).map((i) => i.key);
+  // that still has something on it. ITEMS ONLY: a retired drawing is on no shelf for anybody since
+  // 1.58.2 (shop.js, RETIRED), so owning one would change the record and not the screen
+  if (ownAll) owned = shop.ITEMS.filter((i) => i.price).map((i) => i.key);
   const by = 'a1b2c3d4e5f60718';
   // cleaned by the module's own boundary, so this is a record save() could have produced
   let store = shop.clean({
@@ -587,7 +587,7 @@ export const SHOTS = {
   // written out would have quietly turned this back into "most of the shelf bought"
   'shop-own': {
     file: 'measure-shop-own', tab: 'games', door: 'shop', measure: true,
-    shop: { ownAll: true, slots: { burn: 'float', quiet: 'sleep' } }
+    shop: { ownAll: true, slots: { burn: 'float' } }
   },
   // ...and the third door. A measuring shot for the same reason: what is read off it is the band's
   // geometry (how much rock the lookahead really is, where the crab's box lands against the face,
@@ -745,7 +745,7 @@ function shopPush(owned, pref) {
   });
   return shop.push(rec, pref || {});
 }
-function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow, wall, recap }) {
+function usageData({ pct, weekly, warn, session, stale, quiet, worn, shop, hide, snow, wall, recap }) {
   const now = Date.now(), sec = Math.floor(now / 1000);
   const agents = [
     { name: 'code-reviewer', model: 'opus', description: 'Reviews a change.' },
@@ -822,12 +822,13 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     nicknames: {}, roles: {}, appearance: {}, hidden: {}, favGames: [],
     // WHAT THE SHOP HAS SOLD AND WHICH CRAB IS IN WHICH SCENE. A push carries this whether the
     // shop has ever been opened or not (extension.js), and every drawing but one is chosen by it.
-    // --bought buys the sleeping Claude and puts it in the scene it was sold for, which is the only
-    // way to reach that drawing here. It is off the price list since 1.58.0 (shop.js, RETIRED), so
-    // this is the screen of a reader who bought it before then (the floating one it bought until 1.53.1 is free now, and
-    // asking `shopPush` for 'mascot:float' threw: it buys by KEY, as the block below says). --worn reaches the rest: a scene with more than one FREE
-    // drawing in it (the quiet one, since the sleeping crab arrived) cannot be measured any other
-    // way, because the drawing it falls back to is the one that was always there.
+    // --worn reaches a scene with more than one FREE drawing in it (the burning one, which holds
+    // the floating Claude too), which cannot be measured any other way, because the drawing it
+    // falls back to is the one that was always there.
+    // --bought STOOD HERE until 1.58.2: it bought the sleeping Claude and put it in the quiet
+    // scene. 1.58.2 withdrew that drawing from everybody (shop.js, RETIRED) and no scene sells
+    // anything now, so there is no bought scene drawing left for a flag to reach. It is gone from
+    // the flag list, so typing it stops the run rather than quietly drawing the default.
     // --panel-theme buys the theme and chooses it, which is the only way to reach a repainted
     // card here: the free theme wins every other way, the same as a scene's fallback does.
     //
@@ -836,8 +837,8 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     // behind it threw, so --panel-theme threw on every theme in the register. The `owned` map it
     // builds was never wrong, because `slotOf('space')` answers `theme:space` either way, which is
     // why this only ever showed up as a crash and never as a mis-drawn card.
-    shop: shop || shopPush((bought ? ['sleep'] : []).concat(PANEL_THEME ? [PANEL_THEME] : []),
-      Object.assign(bought ? { quiet: 'sleep' } : {}, PANEL_THEME ? { theme: PANEL_THEME } : {}, worn || {})),
+    shop: shop || shopPush(PANEL_THEME ? [PANEL_THEME] : [],
+      Object.assign(PANEL_THEME ? { theme: PANEL_THEME } : {}, worn || {})),
     credits: { balance: 1240, today: 86, frac: 3, perCredit: 10000, counting: false },
     // the weather as the host sends it, and only when it is asked for: a push with no `snow` on it
     // leaves the panel exactly as a push from an older host does (webview.js, applySnow)
@@ -892,7 +893,7 @@ function fixtureBars(now) {
 // weekly sheet, which is drawn over a panel and reads that panel's last push for the one thing on
 // it the sheet's own message does not carry (the letter count; see `recap` above).
 function usagePush(shot, f) {
-  // --worn quiet=sleep,burn=float: which drawing is in which scene, as the reader's own
+  // --worn burn=float: which drawing is in which scene, as the reader's own
   // stored choice. Unknown scenes and drawings are dropped by shop.js, not here
   const worn = String(f.worn || '').split(',').filter(Boolean).reduce((o, pair) => {
     const [k, v] = pair.split('=');
@@ -907,14 +908,13 @@ function usagePush(shot, f) {
   // --snow: DECEMBER FORCED ON. The host only ever sends the weather in December, so eleven
   // months of the year the falling snow is unreachable here and cannot be shot at all.
   const hide = String(f.hide || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow, wall: f.wall != null ? f.wall : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
+  const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, worn, hide, snow: !!f.snow, wall: f.wall != null ? f.wall : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
   const r = want.recap || {};
   return {
     data: usageData(want),
     note: (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
       + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
       + (want.stale ? ', usage 18m old' : '') + (want.quiet ? ', last reply 10m ago' : '')
-      + (want.bought ? ', the sleeping Claude bought and worn' : '')
       + (hide.length ? ', hidden: ' + hide.join('+') : '')
       + (want.snow ? ', December, snow falling' : '')
       + (want.wall != null ? ', the forecast line at ' + String(want.wall).split(',')[0] + 'h' : '')
@@ -1246,10 +1246,9 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
     // the activity axis's two drawings and the crossroads' two doors: the page names them all, so
     // leaving one out here measures a box with a broken image in it
     mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
-    mascotSleepUri: 'mascot-sleep.png', mascotBlackholeUri: 'mascot-blackhole.png',
-    mascotDiggingUri: 'mascot-digging.png',
+    mascotBlackholeUri: 'mascot-blackhole.png',
     mascotSnowballUri: 'mascot-snowball.png', mascotDozingUri: 'mascot-dozing.png',
-    mascotStockingUri: 'mascot-stocking.png', mascotMerryUri: 'mascot-merry.png',
+    mascotMerryUri: 'mascot-merry.png',
     // the crossroads' doors, the register's own list of them: leaving one out measures a box with
     // a broken image in it, and the register is where a door's picture is named
     doors: registry.doors(uri), heroShopUri: 'hero-shop.png',
@@ -1813,7 +1812,7 @@ function shoot(pagePath, outPath, { width, dpr, profile, probe }) {
 // ---------------------------------------------------------------------------------------------
 // A flag that takes no value has to be LISTED here, or it swallows the next argument as its value
 // and whatever that was is lost. Every switch belongs in the first line.
-const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'help', 'plain', 'still', 'snow'];
+const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'help', 'plain', 'still', 'snow'];
 function flags(argv) {
   const f = {};
   for (let i = 0; i < argv.length; i++) {
@@ -1839,7 +1838,7 @@ export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out',
 // ignoring the flag -- a flag that is silently dropped is a flag somebody will keep typing.
 // `--purse` is in the list because the credit balance is one of the readings; `--state-db` is NOT,
 // because it says which editor's storage to read and invents nothing.
-export const INVENTION_FLAGS = ['pct', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'worn',
+export const INVENTION_FLAGS = ['pct', 'warn', 'no-session', 'stale', 'quiet', 'worn',
   'hide', 'purse', 'snow', 'plain', 'panel-theme', 'wall'];
 export function inventionsAskedFor(f) {
   return INVENTION_FLAGS.filter((k) => f[k] != null && f[k] !== false);
@@ -1914,13 +1913,12 @@ const USAGE = [
   '                   where the window would reopen first, which the product draws no line for',
   '  --stale          push a usage reading 18 minutes old, which shows the freshness row',
   '  --quiet          push the last reply as ten minutes old, which is the mascot\'s quiet drawing',
-  '  --bought         the sleeping Claude was bought before 1.58.0 and is in its scene',
   '  --plain          the scene with every reading taken off it, which is how a theme\u2019s',
   '                   contrast is measured: what a figure sits on is a stack of gradients and',
   '                   has to be read off the render rather than computed from tokens',
   '  --panel-theme <id>  a PANEL THEME is bought and worn (themes/<id>). Not --theme, which is',
   '                   light or dark. The card itself is repainted; nothing it says moves',
-  '  --worn <s=k,..>  which drawing is in which scene, as a stored choice (quiet=sleep). The only',
+  '  --worn <s=k,..>  which drawing is in which scene, as a stored choice (burn=float). The only',
   '                   way to reach the second FREE drawing in a scene, since the fallback wins',
   '  --hide <keys>    the reader\'s own hidden list (weekly,fable,context,session,tiles,mascot,',
   '                   credits). A box switched off is a screen no other flag can draw',
