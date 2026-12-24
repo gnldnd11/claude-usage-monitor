@@ -778,7 +778,8 @@ test('a theme off the price list loses the sale and nothing else', () => {
     assert.equal(bought.spent, t.price, t.id + ' was bought at the wrong price');
     assert.equal(bought.owned['theme:' + t.key], 1);
   }
-  // ...and so is every drawing on the first shelf, whose rows carry no such field at all
+  // ...and so is every drawing still on the first shelf's price list, whose rows carry no such field
+  // at all. The three it retired in 1.58.0 carry it in RETIRED and are pinned in credits.test.js
   for (const i of shop.ITEMS.filter((x) => x.price)) {
     assert.ok(!i.retired, i.key + ' carries a retirement flag the first shelf does not use');
     assert.equal(shop.whyNot(rich, { op: 'buy', key: i.key }, 1e9), null, i.key + ' stopped selling');

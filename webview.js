@@ -2087,7 +2087,9 @@
   // Everything still for sale, in the shelf's own order, which is the order a reader is reading
   // ...and the last row is walked after them, in the order the shelf is read. A drawing in the
   // pool can carry a price like any other (shop.js, PRICES), and leaving it out here would draw a
-  // price on a cell the one button could never be pointed at
+  // price on a cell the one button could never be pointed at.
+  // A RETIRED DRAWING NEEDS NO TEST HERE, unlike a retired theme below: the host never sends one to
+  // a reader who did not buy it (shop.js, view), and one that was bought is owned and so not for sale
   function shopForSale(slots) {
     var out = [], i, j;
     for (i = 0; i < slots.length; i++) {
@@ -2259,9 +2261,12 @@
   // costs, or what it is) and its name is in the label, which is what a reader on a screen reader
   // is told. This product does not grow text for a decoration.
   //
-  // AND ONE KIND OF ROW THE FIRST SHELF HAS NO USE FOR: a theme that is NO LONGER SOLD and was
-  // never bought (shop.js, RETIRED's second paragraph). IT GETS NO CELL. Nothing is drawn, nothing
-  // holds its place, and the shelf is as long as the list of things a reader can do something with.
+  // AND A ROW THAT IS NO LONGER SOLD and was never bought (shop.js, RETIRED's second paragraph).
+  // IT GETS NO CELL. Nothing is drawn, nothing holds its place, and the shelf is as long as the list
+  // of things a reader can do something with. The first shelf has such rows too since 1.58.0, and
+  // there the HOST leaves them out of its reply, because a scene's row has a width, `Soon` cells and
+  // a `pick` that are all counted off the list it is sent (shop.js, view). This row has none of
+  // those, so the cell can arrive and be skipped here, which is how it was built first.
   //
   // THAT IS A REVERSAL AND IT IS WORTH THE LINES (2026-11-28). This drew a greyed-out plate with
   // the word `Gone` on it, for the reason above it: the shelf is the whole list of themes, so a gap

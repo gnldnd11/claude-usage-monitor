@@ -1911,7 +1911,9 @@ class UsageViewProvider {
     const mascotSleepUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-sleep.png'));
     const mascotBlackholeUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-blackhole.png'));
     // ...and the working scene's second drawing, which replaced a cell that was borrowing the one
-    // above it (shop.js, SLOTS)
+    // above it (shop.js, SLOTS). It, the sleeping Claude and the first stocking left the price list in
+    // 1.58.0 (shop.js, RETIRED) and are still served here, because the readers who bought them still
+    // wear them
     const mascotDiggingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-digging.png'));
     // 1.57.0: the two desk drawings left (the owner threw them out) and four of the owner's GIFs came
     // in. The working and burning scenes fall back to the snowball and the dozing laptop, and the

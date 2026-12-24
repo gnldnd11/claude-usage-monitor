@@ -23,6 +23,9 @@
 //      or a table is holding them.
 //   7. CHOOSING IS NOT BUYING. The host refuses a drawing nobody bought and one that does not
 //      belong to the scene, and the money record does not move for a choice at all.
+//   8. A DRAWING OFF THE PRICE LIST (1.58.0, shop.js RETIRED) has no cell for a reader who never
+//      bought it and is refused on the message, while a reader who bought it keeps the cell, wears
+//      it and can still choose it (`shop-gone`).
 'use strict';
 
 // WHAT THE WHOLE SHELF COSTS, read off the catalog rather than written down. The `shop` mode has to
@@ -36,6 +39,16 @@ const SHOP_JS = require('../../../shop.js');
 const SHELF = SHOP_JS.CATALOG.filter((i) => SHOP_JS.kindOf(i.key) !== SHOP_JS.NPC_SLOT)
   .reduce((n, i) => n + i.price, 0);
 
+// THE READER `shop-gone` IS: somebody who bought all three of the drawings 1.58.0 took off the price
+// list (shop.js, RETIRED), while they were still sold. Seeded through storage, which is how a
+// purchase made on an earlier build reaches this one, and named out here because the record has to
+// be in storage before the host renders the page. `moves` is one per purchase, as save() writes it
+const GONE_REC = {
+  by: 'abcdef0123456789', moves: SHOP_JS.RETIRED.length,
+  owned: SHOP_JS.RETIRED.reduce((o, i) => Object.assign(o, { [SHOP_JS.slotOf(i.key)]: 1 }), {}),
+  spent: SHOP_JS.RETIRED.reduce((n, i) => n + i.price, 0)
+};
+
 module.exports = {
   id: 'shop',
   // `cross-beta` is the crossroads again and only about the stamp on a door. Its own mode rather
@@ -48,7 +61,10 @@ module.exports = {
   // before this release -- which names the game and knows nothing about a door -- comes back to the
   // market and not to the crossroads. Its own mode, because it needs that stored view to exist
   // before the first script runs
-  modes: ['cross', 'cross-beta', 'cross-market', 'shop', 'shop-poor', 'shop-held'],
+  // `shop-gone` is the shop of a reader who OWNS the three drawings 1.58.0 retired. Its own mode,
+  // because that needs a record holding purchases nobody can make any more, which is a stored ledger
+  // and not a press (the theme register's `theme-gone` is the same thing for the second shelf)
+  modes: ['cross', 'cross-beta', 'cross-market', 'shop', 'shop-poor', 'shop-held', 'shop-gone'],
   // 3,000 buys the one thing on the shelf and leaves something over. 5 is a purse that cannot
   // reach it, and 1,500 is a purse that can until a table is holding 1,000 of it, which is what
   // the two different short-purse sentences need
@@ -57,11 +73,13 @@ module.exports = {
   // here rather than written, so a new drawing on a higher rung does not quietly turn that last
   // part of the run into a purse that ran out. `shop-poor` is the opposite case on purpose: five
   // credits reaches nothing at all
-  start: { shop: SHELF + 5000, 'shop-poor': 5, 'shop-held': 1500 },
+  start: { shop: SHELF + 5000, 'shop-poor': 5, 'shop-held': 1500, 'shop-gone': SHELF + 5000 },
+  shop: { 'shop-gone': GONE_REC },
   // the two shop modes RESUME INTO THE SHOP, which also says that the stored door comes back
   state: {
     shop: { tab: 'games', door: 'shop', lastTab: 'usage' },
     'shop-poor': { tab: 'games', door: 'shop', lastTab: 'usage' },
+    'shop-gone': { tab: 'games', door: 'shop', lastTab: 'usage' },
     // A VIEW STORED BY 1.41.0: it names the market and no door, because on that build the market
     // was a row behind the Games door and `door` was only ever 'games', 'mine' or 'shop'. The
     // reader shut the panel inside the market and the upgrade landed while it was shut
@@ -103,6 +121,13 @@ module.exports = {
     // (shop.js, whyNot): it has no price written on its cell and the one button cannot be aimed at
     // it, so a count of what is for sale may not include it (2026-11-26, five themes retired)
     const SELLS = shop.CATALOG.filter((i) => i.price && !i.retired && shop.kindOf(i.key) !== shop.NPC_SLOT);
+    // ...AND WHAT A READER WHO BOUGHT NOTHING IS SHOWN. A drawing off the price list (shop.js,
+    // RETIRED) keeps its key in its scene or in the pool for its owners and is not sent to anybody
+    // else, so every count of cells below that is about such a reader is read off these and not off
+    // the raw lists. GONE is the three keys 1.58.0 retired
+    const GONE = shop.RETIRED.map((i) => i.key);
+    const shown = (keys) => keys.filter((k) => GONE.indexOf(k) < 0);
+    const anyKeyOf = (c) => c.getAttribute('data-key') || c.getAttribute('data-pool') || c.getAttribute('data-theme');
     const worn = () => cells().filter((c) => c.classList.contains('on'));
     const wornKeys = () => worn().map((c) => c.getAttribute('data-key') || (c.querySelector('.sh-pic') || {}).src || '?');
     const btn = () => $('shAct');
@@ -336,7 +361,14 @@ module.exports = {
       // either. The reader aims at something first, exactly as they would with a full purse
       ok('the shop opens with no button and so with nothing refused yet',
         $('shCtl').hidden && note().hidden, ($('shCtl').hidden ? 'no button' : 'button'));
-      h.mouseClick(doc.querySelectorAll('#panelShop .sh-cell.buy')[0]); advance(40);
+      // THE PRICE PRESSED IS ONE THE PURSE COVERS AND THE FREE CREDITS DO NOT, read off the catalog.
+      // It was the first price on the shelf until 1.58.0 retired the sleeping Claude that stood
+      // there; the first price is the 10K black hole now, which no 1,500 purse reaches
+      const held = SELLS.filter((i) => i.price > 1500 - 1000 && i.price <= 1500)[0];
+      ok('there is something for sale between what is free and what is held, or this mode proves nothing',
+        !!held && !!anyCell(held.key) && anyCell(held.key).classList.contains('buy'),
+        held ? held.key : '(none)');
+      h.mouseClick(anyCell(held.key)); advance(40);
       ok('the purchase the balance covers is still refused', btn().disabled && !$('shCtl').hidden,
         btn().textContent + (btn().disabled ? ' (off)' : ' (on)'));
       ok('and the reason given is the table holding them, not an empty purse',
@@ -373,7 +405,9 @@ module.exports = {
       // falls on the first thing still for sale, and what stands first moved when a second
       // priced drawing went into an earlier scene (2026-11-20)
       {
-        const forSale = cells().filter((c) => c.classList.contains('buy'));
+        // THE WHOLE SCREEN AND NOT ONLY THE SCENES: the first price is on the row that has no scene
+        // since 1.58.0 retired the one priced drawing a scene still sold
+        const forSale = doc.querySelectorAll('#panelShop .sh-cell').filter((c) => c.classList.contains('buy'));
         const first = forSale[0];
         ok('and the price is still a cell that can be pressed, and still the one aimed at',
           !!first && first.localName === 'button' && first.classList.contains('aim')
@@ -381,6 +415,113 @@ module.exports = {
           (first ? first.localName + ' ' + (first.getAttribute('class') || '') : 'nothing for sale')
           + ' | for sale ' + forSale.length);
       }
+      ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e && e.message).join(' | '));
+      return;
+    }
+
+    // ---------- the shop of a reader who owns what left the price list (1.58.0) ----------
+    // The owner took three drawings off the price list on quality, and whoever paid for one keeps
+    // it: the cell, the ring, the choice and the pool are all theirs exactly as before. What they
+    // lose is nothing; what changes is that NOBODY ELSE is shown one, which the `shop` mode pins.
+    // This reader bought all three while they were sold (GONE_REC, seeded through storage)
+    if (MODE === 'shop-gone') {
+      const ledgerG = JSON.stringify(h.gs.data.creditLedgerV1);
+      const sentG = h.sent('shop').length;
+      const aimedG = () => doc.querySelectorAll('#panelShop .sh-cell.aim');
+      const forSaleG = () => doc.querySelectorAll('#panelShop .sh-cell.buy');
+      const keysIn = (id) => {
+        const sc = shop.SLOTS.filter((x) => x.id === id)[0];
+        return sc ? sc.opts.filter((k) => !!inScene(id, k)) : [];
+      };
+      ok('the stored door comes back as the shop, and the record is the one bought before 1.58.0',
+        showing('panelShop') && !!stored() && GONE.every((k) => stored().owned[shop.slotOf(k)] === 1)
+        && stored().spent === GONE_REC.spent,
+        bodyTabs() + ' / ' + JSON.stringify(stored()));
+      // EVERY SCENE AND THE POOL DRAW EVERY KEY THEY HOLD for this reader, so the rectangle is the
+      // one the raw lists make: nothing of theirs is left out, and nothing is drawn twice
+      const widestG = Math.max.apply(null, shop.SLOTS.map((sc) => sc.opts.length));
+      ok('each scene draws every drawing it holds, the retired ones included, and the rectangle holds',
+        shop.SLOTS.every((sc) => keysIn(sc.id).join() === sc.opts.join())
+        && scenes().every((sc) => sc.querySelectorAll('.sh-cell').length === widestG),
+        shop.SLOTS.map((sc) => sc.id + ':' + keysIn(sc.id).join('/')).join(' '));
+      ok('and each of the three is drawn once, as the picture the panel would draw',
+        GONE.every((k) => doc.querySelectorAll('#panelShop .sh-cell').filter((c) => anyKeyOf(c) === k).length === 1
+          && picOf(anyCell(k)) === artOf(k)),
+        GONE.map((k) => k + ':' + doc.querySelectorAll('#panelShop .sh-cell').filter((c) => anyKeyOf(c) === k).length
+          + (picOf(anyCell(k)) === artOf(k) ? ' ok' : ' MISMATCH')).join(' '));
+      // BOUGHT IS WORN, for these as for any priced drawing: the purchase put each in its scene, and
+      // retiring the row did not take it back out (shop.js, wornSlots)
+      ok('the sleeping and the digging Claude are in use in their scenes, and say so in words',
+        inScene('quiet', 'sleep').classList.contains('on') && inScene('work', 'digging').classList.contains('on')
+        && inScene('quiet', 'sleep').getAttribute('aria-label') === 'Sleeping Claude, in use'
+        && inScene('work', 'digging').getAttribute('aria-label') === 'Digging Claude, in use'
+        && inScene('quiet', 'float').getAttribute('aria-label') === 'Floating Claude, yours'
+        && inScene('work', 'snowball').getAttribute('aria-label') === 'Snowball Claude, yours',
+        ['quiet', 'work'].map((id) => keysIn(id).map((k) => JSON.stringify(inScene(id, k).getAttribute('aria-label'))).join('/')).join(' '));
+      ok('and they read as owned, not as a price, so both scenes can be pressed on both cells',
+        ['quiet', 'work'].every((id) => keysIn(id).every((k) => inScene(id, k).localName === 'button'
+          && !inScene(id, k).classList.contains('buy')))
+        && inScene('quiet', 'sleep').textContent.trim() === 'own' && inScene('work', 'digging').textContent.trim() === 'own',
+        ['quiet', 'work'].map((id) => keysIn(id).map((k) => k + '=' + inScene(id, k).localName + ':'
+          + JSON.stringify(inScene(id, k).textContent.trim())).join('/')).join(' '));
+      ok('the stocking is in play on the row that has no scene, and is a switch rather than a price',
+        !!poolCell('stocking') && poolCell('stocking').classList.contains('on')
+        && !poolCell('stocking').classList.contains('buy')
+        && poolCell('stocking').getAttribute('aria-label') === 'Stocking Claude, in play'
+        && poolCell('stocking').textContent.trim() === 'on'
+        && randSoon().length === 4 - shop.POOL.length,
+        (poolCell('stocking') ? poolCell('stocking').getAttribute('aria-label') : '(no cell)') + ', ' + randSoon().length + ' empty');
+      // THE AIM BAR NEVER OFFERS ONE. What is for sale here is the same list a reader who bought
+      // none of the three is offered: owning a retired drawing does not put it back on sale
+      ok('nothing is aimed, and what is for sale is the price list and none of the three',
+        aimedG().length === 0 && $('shCtl').hidden
+        && forSaleG().length === SELLS.length && forSaleG().every((c) => GONE.indexOf(anyKeyOf(c)) < 0),
+        forSaleG().map(anyKeyOf).join() + ', ' + aimedG().length + ' aimed');
+      // CHOOSING STILL WORKS, both ways, and is not buying: no button, no aim, no money
+      for (const [id, key, free] of [['quiet', 'sleep', 'float'], ['work', 'digging', 'snowball']]) {
+        h.mouseClick(inScene(id, free)); advance(40);
+        ok('the ' + key + ' drawing can be taken out of ' + id + ', which is a choice and brings no button',
+          inScene(id, free).classList.contains('on') && !inScene(id, key).classList.contains('on')
+          && h.gs.data.mascotSlotsV1 && h.gs.data.mascotSlotsV1[id] === free
+          && $('shCtl').hidden && aimedG().length === 0,
+          id + ': ' + keysIn(id).map((k) => k + (inScene(id, k).classList.contains('on') ? '*' : '')).join('/')
+          + ' / ' + JSON.stringify(h.gs.data.mascotSlotsV1));
+        h.mouseClick(inScene(id, key)); advance(40);
+        ok('and put back, because it is still theirs to wear',
+          inScene(id, key).classList.contains('on') && h.gs.data.mascotSlotsV1[id] === key
+          && $('shCtl').hidden && aimedG().length === 0,
+          id + ': ' + JSON.stringify(h.gs.data.mascotSlotsV1));
+      }
+      poolCell('stocking').focus();
+      h.mouseClick(poolCell('stocking')); advance(40);
+      ok('the stocking switches out of play with one press',
+        !poolCell('stocking').classList.contains('on') && poolCell('stocking').textContent.trim() === 'off'
+        && (h.gs.data.mascotSlotsV1[shop.POOL_ID] || []).indexOf('stocking') < 0,
+        poolCell('stocking').getAttribute('aria-label') + ' / ' + JSON.stringify(h.gs.data.mascotSlotsV1));
+      h.mouseClick(poolCell('stocking')); advance(40);
+      ok('and back in with another, because it is still theirs to put in play',
+        poolCell('stocking').classList.contains('on')
+        && (h.gs.data.mascotSlotsV1[shop.POOL_ID] || []).indexOf('stocking') >= 0,
+        poolCell('stocking').getAttribute('aria-label') + ' / ' + JSON.stringify(h.gs.data.mascotSlotsV1));
+      ok('and none of it spent, refunded or sent a shop message',
+        JSON.stringify(h.gs.data.creditLedgerV1) === ledgerG && h.sent('shop').length === sentG,
+        JSON.stringify(stored()));
+      // A BUY FOR ONE OF THEM IS ANSWERED AS A SECOND PURCHASE, which is what it is for this
+      // reader: the owner's answer comes before the retirement's (shop.js, whyNot)
+      for (const it of shop.RETIRED) {
+        h.hostSend({ type: 'shop', op: 'buy', key: it.key, n: 9300 }); advance(20);
+        ok('a buy for "' + it.key + '" tells its owner they already have it, and charges nothing',
+          !$('shErr').hidden && $('shErr').textContent === 'you already have the ' + it.name
+          && JSON.stringify(h.gs.data.creditLedgerV1) === ledgerG,
+          JSON.stringify($('shErr').textContent) + ' / ' + JSON.stringify(stored()));
+      }
+      // ...and what they wear survives leaving the screen, as any choice does
+      const wornG = wornKeys().join(' ');
+      openList(); advance(20); openDoor('shop'); advance(20);
+      ok('coming back shows the same drawings in the same scenes, and the stocking still in play',
+        wornKeys().join(' ') === wornG && inScene('quiet', 'sleep').classList.contains('on')
+        && inScene('work', 'digging').classList.contains('on') && poolCell('stocking').classList.contains('on'),
+        wornKeys().join(' ') + ' / was ' + wornG);
       ok('no handler threw', h.errors.length === 0, h.errors.map((e) => e && e.message).join(' | '));
       return;
     }
@@ -412,14 +553,35 @@ module.exports = {
       && scenes().map((s) => s.querySelector('.sh-sw').textContent).join() === shop.SLOTS.map((s) => s.when).join(),
       scenes().map((s) => s.querySelector('.sh-sn').textContent + '/' + s.querySelector('.sh-sw').textContent).join(' '));
     // A RECTANGLE: every scene shows as many cells as the widest one has, so a scene with one
-    // drawing is not a short row that reads as broken
-    const widest = Math.max.apply(null, shop.SLOTS.map((s) => s.opts.length));
+    // drawing is not a short row that reads as broken. Counted off what this reader is SHOWN: a
+    // retired drawing they never bought leaves its scene one cell shorter, and the cell it would have
+    // stood in is a spare one like any other (1.58.0)
+    const widest = Math.max.apply(null, shop.SLOTS.map((s) => shown(s.opts).length));
     ok('every scene shows the same number of cells, which is the widest scene’s',
       scenes().every((s) => s.querySelectorAll('.sh-cell').length === widest),
       scenes().map((s) => s.querySelectorAll('.sh-cell').length).join(','));
     ok('and the spare ones are empty slots, which is where the next drawing goes',
-      soon().length === shop.SLOTS.reduce((n, s) => n + (widest - s.opts.length), 0) && soon().length > 0,
+      soon().length === shop.SLOTS.reduce((n, s) => n + (widest - shown(s.opts).length), 0) && soon().length > 0,
       soon().length + ' empty');
+    // ---------- 3a. WHAT IS OFF THE PRICE LIST IS NOT ON THE SCREEN ----------
+    // The three drawings 1.58.0 retired (shop.js, RETIRED) were never bought by this reader, so there
+    // is no cell for them anywhere: not in a scene, not on the row that has no scene, and no label
+    // naming one. A cell would be a price the host refuses, or a picture of something nobody here can
+    // put on. Their owners' side of this is the `shop-gone` mode
+    ok('no cell anywhere on the shop is a drawing that has left the price list',
+      GONE.length === 3 && doc.querySelectorAll('#panelShop .sh-cell').every((c) => GONE.indexOf(anyKeyOf(c)) < 0)
+      && shop.RETIRED.every((i) => doc.querySelectorAll('#panelShop [aria-label]')
+        .every((e) => e.getAttribute('aria-label').indexOf(i.name) < 0)),
+      doc.querySelectorAll('#panelShop .sh-cell').map(anyKeyOf).filter((k) => GONE.indexOf(k) >= 0).join() || GONE.join());
+    ok('and the two scenes that held one show their free drawing beside an empty slot',
+      ['quiet', 'work'].every((id) => {
+        const sc = scenes().filter((s) => s.querySelector('.sh-opts').getAttribute('aria-label')
+          === shop.SLOTS.filter((x) => x.id === id)[0].name)[0];
+        const cs = sc ? sc.querySelectorAll('.sh-cell') : [];
+        return cs.length === 2 && cs[0].getAttribute('data-key') === shop.SLOTS.filter((x) => x.id === id)[0].free
+          && cs[1].classList.contains('soon');
+      }),
+      scenes().map((s) => s.querySelectorAll('.sh-cell').map((c) => anyKeyOf(c) || 'soon').join('/')).join(' '));
 
     // ---------- 4. three kinds of cell ----------
     // a drawing with a picture: its own, out of the ones the panel itself points at
@@ -428,19 +590,22 @@ module.exports = {
     // show something the crab box never draws.
     // WALKED CELL BY CELL AND NOT KEY BY KEY. A key may stand in two scenes (shop.js, SLOTS), so a
     // lookup by key alone reads one of its two cells twice and the other one never
-    const shelfCells = shop.SLOTS.reduce((a, sc) => a.concat(sc.opts.map((k) => [sc.id, k])), []);
+    const shelfCells = shop.SLOTS.reduce((a, sc) => a.concat(shown(sc.opts).map((k) => [sc.id, k])), []);
     const picOk = ([id, k]) => picOf(inScene(id, k)) === artOf(k);
+    const poolShown = shown(shop.POOL);
     ok('every drawing on the shelf is the picture the panel would draw',
-      shelfCells.every(picOk) && shop.POOL.every((k) => picOf(poolCell(k)) === artOf(k)),
+      shelfCells.every(picOk) && poolShown.every((k) => picOf(poolCell(k)) === artOf(k)),
       shelfCells.map(([id, k]) => id + '/' + k + (picOk([id, k]) ? ' ok' : ' MISMATCH'))
-        .concat(shop.POOL.map((k) => k + (picOf(poolCell(k)) === artOf(k) ? ' ok' : ' MISMATCH'))).join(' '));
+        .concat(poolShown.map((k) => k + (picOf(poolCell(k)) === artOf(k) ? ' ok' : ' MISMATCH'))).join(' '));
     // ...and nothing in the catalog is MISSING from it, which walking the cells no longer says by
     // itself: every drawing is in a scene or in the pool, and a row in neither would be bought and
-    // then be nowhere (shop.js states that as the condition the fifth scene arrived under)
+    // then be nowhere (shop.js states that as the condition the fifth scene arrived under, and
+    // asserts it at load). THE RETIRED ONES TOO: their owners wear them there
+    const DRAWN = shop.ITEMS.concat(shop.RETIRED);
     ok('and every drawing in the catalog stands somewhere on the shelf',
-      shop.ITEMS.every((i) => shop.POOL.indexOf(i.key) >= 0
+      DRAWN.every((i) => shop.POOL.indexOf(i.key) >= 0
         || shop.SLOTS.some((sc) => sc.opts.indexOf(i.key) >= 0)),
-      shop.ITEMS.map((i) => i.key + ':' + (shop.SLOTS.filter((sc) => sc.opts.indexOf(i.key) >= 0)
+      DRAWN.map((i) => i.key + ':' + (shop.SLOTS.filter((sc) => sc.opts.indexOf(i.key) >= 0)
         .map((sc) => sc.id).join('+') || (shop.POOL.indexOf(i.key) >= 0 ? 'pool' : 'NOWHERE'))).join(' '));
     // AN EMPTY SLOT HAS NO PICTURE. That is the separator that matters: it and the laptop crab are
     // both unpressable, so what tells them apart is that one of them has a crab in it
@@ -457,10 +622,14 @@ module.exports = {
       soon().every((c) => c.localName !== 'button' && !c.hasAttribute('tabindex')),
       soon().map((c) => c.localName).join(' '));
     // ...but A PRICE IS. The reported fault was a cell with a figure on it that did nothing when it
-    // was pressed, and the answer is that pressing it aims the one control at that drawing
-    ok('the unbought drawing is a button, because pressing a price points Buy at it',
-      cell('sleep').localName === 'button' && !cell('sleep').hasAttribute('disabled'),
-      cell('sleep').localName);
+    // was pressed, and the answer is that pressing it aims the one control at that drawing.
+    // EVERY PRICE ON THE SCREEN, both rows under the scenes included: since 1.58.0 retired the one
+    // priced drawing a scene still sold (the sleeping Claude, which this named), a reader who bought
+    // nothing finds every price on the row that has no scene and on the panel's shelf
+    const prices = () => doc.querySelectorAll('#panelShop .sh-cell.buy');
+    ok('every unbought price is a button, because pressing a price points Buy at it',
+      prices().length > 0 && prices().every((c) => c.localName === 'button' && !c.hasAttribute('disabled')),
+      prices().map((c) => anyKeyOf(c) + ':' + c.localName).join(' '));
     ok('and an empty slot has no drawing to name, so there is nothing to send for it',
       soon().every((c) => !c.hasAttribute('data-key') && !c.hasAttribute('data-slot')),
       soon().map((c) => c.getAttribute('data-key') + '/' + c.getAttribute('data-slot')).join(' '));
@@ -472,19 +641,20 @@ module.exports = {
     // BY SCENE AND KEY, NOT BY KEY: `choosable` is two scenes now and they SHARE both their
     // drawings, so a lookup by key alone would read the typing row twice and never look at the work
     // row at all (shop.js, SLOTS)
+    // WALKED OVER WHAT IS SHOWN: a retired drawing this reader never bought has no cell to read
     const settled = shop.SLOTS.filter((sc) => sc.opts.filter((k) => !shop.itemOf(k).price).length < 2);
     const choosable = shop.SLOTS.filter((sc) => sc.opts.filter((k) => !shop.itemOf(k).price).length > 1);
     ok('and nor is a drawing in a scene with nothing to choose between YET',
       settled.length > 0
-      && settled.every((sc) => sc.opts.every((k) => inScene(sc.id, k).localName !== 'button'
+      && settled.every((sc) => shown(sc.opts).every((k) => inScene(sc.id, k).localName !== 'button'
         || inScene(sc.id, k).classList.contains('buy'))),
-      settled.map((sc) => sc.id + ':' + sc.opts.map((k) => k + '=' + inScene(sc.id, k).localName
+      settled.map((sc) => sc.id + ':' + shown(sc.opts).map((k) => k + '=' + inScene(sc.id, k).localName
         + (inScene(sc.id, k).classList.contains('buy') ? '(buy)' : '')).join('/')).join(' '));
     // ...while a scene that HAS two free ones is pressable on both of them
     ok('a scene with two drawings of their own is pressable on both',
       choosable.length > 0
-      && choosable.every((sc) => sc.opts.every((k) => inScene(sc.id, k).localName === 'button')),
-      choosable.map((sc) => sc.id + ':' + sc.opts.map((k) => k + '=' + inScene(sc.id, k).localName).join('/')).join(' '));
+      && choosable.every((sc) => shown(sc.opts).every((k) => inScene(sc.id, k).localName === 'button')),
+      choosable.map((sc) => sc.id + ':' + shown(sc.opts).map((k) => k + '=' + inScene(sc.id, k).localName).join('/')).join(' '));
     // EVERY PRICE ON THE SHELF IS A RUNG OF THE LADDER and is written the way the stake chips
     // write a figure. Walked over the catalog so a new drawing on a higher rung is covered here
     // the day it lands, rather than the one priced drawing this used to name
@@ -497,11 +667,14 @@ module.exports = {
     ok('and every one of those prices is a rung of the ladder, not a number of its own',
       forSaleKeys.every((k) => shop.PRICES.indexOf(shop.itemOf(k).price) >= 0),
       forSaleKeys.map((k) => k + '@' + shop.itemOf(k).price).join(' ') + ' vs ' + shop.PRICES.join('/'));
+    // ...and a price says the figure in full out loud, wherever it is on the screen (this read the
+    // sleeping Claude's cell until 1.58.0 retired it; the row that has no scene pins its own below)
     ok('and every cell says what it is for a reader who cannot see it',
       cells().every((c) => c.getAttribute('role') === 'img' || c.hasAttribute('aria-pressed'))
       && cells().every((c) => !!c.getAttribute('aria-label'))
-      && cell('sleep').getAttribute('aria-label') === 'Sleeping Claude, 1,000 credits',
-      cells().map((c) => JSON.stringify(c.getAttribute('aria-label'))).join(' '));
+      && prices().every((c) => c.getAttribute('aria-label')
+        === shop.itemOf(anyKeyOf(c)).name + ', ' + shop.itemOf(anyKeyOf(c)).price.toLocaleString('en-US') + ' credits'),
+      cells().concat(prices()).map((c) => JSON.stringify(c.getAttribute('aria-label'))).join(' '));
 
     // ---------- 4a. the row that has no scene ----------
     // THE LAST ROW IS NOT A SCENE, and the two reasons it is drawn apart are both checked here.
@@ -521,8 +694,9 @@ module.exports = {
       rand().querySelector('.sh-sn').textContent === 'Random'
       && rand().querySelector('.sh-sw').textContent === 'Now and then',
       rand().querySelector('.sh-sn').textContent + '/' + rand().querySelector('.sh-sw').textContent);
+    // ...counted off what is shown, so the retired stocking's place is a spare cell like the rest
     ok('the last row holds four cells, the spare ones empty, as the scenes’ spare ones are',
-      randCells().length === 4 && randSoon().length === 4 - shop.POOL.length,
+      randCells().length === 4 && randSoon().length === 4 - poolShown.length,
       randCells().length + ' cells, ' + randSoon().length + ' empty');
     // A CELL ON THIS ROW HAS TWO LIVES AND BOTH ARE PINNED. Unbought it is a price like every
     // other price on the shelf; bought it is the switch that is the whole of the off button.
@@ -532,7 +706,7 @@ module.exports = {
     // THE FIRST LIFE IS NOT A SPECIAL CASE. Same class, same word, same mark, same press: a
     // reader who learned the scenes' priced cells has nothing new to learn here, and a cell that
     // behaved differently would be a second vocabulary for one question
-    const priced = shop.POOL.filter((k) => shop.itemOf(k).price);
+    const priced = poolShown.filter((k) => shop.itemOf(k).price);
     ok('the row has something priced on it, which is what the rest of this block is about',
       priced.length > 0, shop.POOL.map((k) => k + '@' + shop.itemOf(k).price).join(' '));
     ok('an unbought drawing in it wears its price, off the same ladder as the rest',
@@ -753,7 +927,7 @@ module.exports = {
     // THE LAST ROW'S PRICE IS PRESSED THE WAY EVERY PRICE IS, because that is what it is until it
     // is bought: the press points the one button at it and sends nothing. The switch that cell
     // becomes afterwards is checked after the purchase, which is where it exists
-    const poolBuy = shop.POOL.filter((k) => shop.itemOf(k).price)[0];
+    const poolBuy = poolShown.filter((k) => shop.itemOf(k).price)[0];
     h.mouseClick(poolCell(poolBuy)); advance(40);
     ok('a price on the last row aims the one button at itself, like every other price',
       poolCell(poolBuy).classList.contains('aim')
@@ -767,8 +941,10 @@ module.exports = {
       JSON.stringify(h.sent('mascotPool')));
     ok('and aiming at it spent nothing and sent the host nothing',
       stored() === null && h.sent('shop').length === sent0, JSON.stringify(stored()));
-    // ...and the aim goes back where it was, so the rest of this run reads the shelf as it found it
-    h.mouseClick(cells().filter((c) => c.classList.contains('buy'))[0]); advance(40);
+    // ...and the aim goes back where it was, so the rest of this run reads the shelf as it found it.
+    // THE FIRST PRICE ON THE WHOLE SCREEN and not in the scenes: no scene sells anything to a reader
+    // who bought nothing since 1.58.0, so a lookup inside #shSlots finds no price at all
+    h.mouseClick(forSale()[0]); advance(40);
     // NAMED BY SCENE, for the reason block 5a gives: the drawing pressed here stands in the burning
     // scene AND in the quiet scene, so this says which of the two rows is being pressed
     h.mouseClick(inScene('burn', 'float')); advance(20);   // a real press focuses what it presses
@@ -812,8 +988,11 @@ module.exports = {
     // nobody bought, and a scene that does not exist.
     // THE PAIRS MOVED WITH 1.53.1, when the floating Claude went free and into quiet beside burn.
     // `burn <- float` and `quiet <- float` stood here as "priced and unbought" and "not in that
-    // scene"; both are allowed now, so the same two reasons are asked with the one priced drawing a
-    // scene still sells: the sleeping Claude in its own scene, and in a scene it does not stand in.
+    // scene"; both are allowed now, so the same two reasons are asked with the sleeping Claude: in
+    // its own scene, and in a scene it does not stand in. 1.58.0 took it off the price list and the
+    // pairs did not have to move: it is still a key quiet holds, and this reader still never bought
+    // it, so the first is refused as unbought and not as unknown (its owner wearing it is `shop-gone`).
+    // THE OTHER TWO IT RETIRED are asked the same way, in their own scene and in the pool.
     // `quiet <- idle` is the small Claude that left the catalog, which is what a stored choice of
     // it now is. `typing <- float` is a free drawing standing in TWO scenes, which still does not
     // make it a key every scene takes. The unknown scene is asked with a real key, so the scene is
@@ -823,7 +1002,7 @@ module.exports = {
     // leave the rings exactly where they were and pass a check that read the rings alone
     const wornBefore = wornKeys().join(' ');
     const slotsBefore = JSON.stringify(h.gs.data.mascotSlotsV1);
-    for (const [slot, key] of [['quiet', 'sleep'], ['burn', 'sleep'], ['quiet', 'idle'],
+    for (const [slot, key] of [['quiet', 'sleep'], ['burn', 'sleep'], ['work', 'digging'], ['quiet', 'idle'],
       ['typing', 'float'], ['burn', 'coding'], ['spent', 'working'], ['nope', 'float'],
       ['typing', 'working'], ['burn', 'despair'],
       ['typing', 'nothing'], ['typing', '']]) {
@@ -833,6 +1012,15 @@ module.exports = {
         && JSON.stringify(h.gs.data.mascotSlotsV1) === slotsBefore,
         wornKeys().join(' ') + ' / ' + JSON.stringify(h.gs.data.mascotSlotsV1));
     }
+    // ...and a drawing off the price list cannot be switched into play by a reader who never bought
+    // it, which is the pool's half of the same rule (shop.js, whyNotPool)
+    for (const key of GONE.filter((k) => shop.POOL.indexOf(k) >= 0)) {
+      h.hostSend({ type: 'mascotPool', key, on: true }); advance(20);
+      ok('the host refuses to put "' + key + '" in play for a reader who never bought it',
+        !poolCell(key) && JSON.stringify(h.gs.data.mascotSlotsV1) === slotsBefore
+        && JSON.stringify(h.gs.data.creditLedgerV1) === ledger0,
+        JSON.stringify(h.gs.data.mascotSlotsV1));
+    }
 
     // ---------- 7b. pressing a price, which is not buying either ----------
     // A PRESS IS ANSWERED EVEN WHEN THE SHELF HAS NOTHING TO MOVE: the cell pressed here is the
@@ -840,24 +1028,31 @@ module.exports = {
     // was reported, a figure on a cell and nothing happening
     const ledger1 = JSON.stringify(h.gs.data.creditLedgerV1);
     const sent1a = h.sent('shop').length;
-    // THE SLEEPING CLAUDE, in quiet, since 1.53.1: it is the one priced drawing a scene still
-    // sells, and the first price on the shelf, so it is the cell block 6 left aimed. Until then this
-    // pressed the floating Claude, 1K on the burning scene's shelf
+    const pool1a = h.sent('mascotPool').length;
+    // THE CELL BLOCK 6 LEFT AIMED, read off the screen: the first price on it. That was the sleeping
+    // Claude in quiet from 1.53.1 and the floating Claude on the burning scene's shelf before that;
+    // since 1.58.0 retired the sleeping one it is the first priced drawing on the row with no scene
+    const press7b = doc.querySelector('#panelShop .sh-cell.aim');
+    const key7b = press7b && anyKeyOf(press7b);
+    ok('there is a price aimed at from block 6, which is what this block presses again',
+      !!key7b && press7b.classList.contains('buy'), key7b);
     $('shTry').classList.remove('ping');
-    h.mouseClick(cell('sleep')); advance(20);
+    h.mouseClick(anyCell(key7b)); advance(20);
     ok('pressing the price answers in the block the price is in',
-      $('shTry').classList.contains('ping') && srcOf($('shArt')) === artOf('sleep'),
+      $('shTry').classList.contains('ping') && srcOf($('shArt')) === artOf(key7b),
       $('shTry').getAttribute('class') || '(no class)');
     ok('and the aim stays where it was, because there is nothing else to aim at',
-      cell('sleep').classList.contains('aim')
+      anyCell(key7b).classList.contains('aim')
       && doc.querySelectorAll('#panelShop .sh-cell.aim').length === 1, wornKeys().join(' '));
-    // ...and its own scene stored nothing: a press on a price is not a choice of that drawing
+    // ...and nothing it could belong to stored anything: a press on a price is not a choice of that
+    // drawing, in a scene or in play
     ok('nothing was spent, nothing was sent and nothing was worn by it',
       JSON.stringify(h.gs.data.creditLedgerV1) === ledger1 && stored() === null
-      && h.sent('shop').length === sent1a && !h.gs.data.mascotSlotsV1.quiet,
+      && h.sent('shop').length === sent1a && h.sent('mascotPool').length === pool1a
+      && !h.gs.data.mascotSlotsV1.quiet && !h.gs.data.mascotSlotsV1[shop.POOL_ID],
       JSON.stringify(stored()) + ' / ' + JSON.stringify(h.gs.data.mascotSlotsV1));
     ok('and the keyboard is still on the cell that was pressed',
-      active() === cell('sleep') && $('shSlots').contains(active()), activeName());
+      active() === anyCell(key7b) && $('panelShop').contains(active()), activeName());
     // the one piece of motion on this screen, and it is off where a reader asked for no motion
     ok('the answer is a step of attention, and it is off under reduced motion',
       /\.sh-try\.ping\{animation:shPing/.test(css())
@@ -888,9 +1083,9 @@ module.exports = {
     ok('and aiming at it spent nothing and changed nothing on any agent',
       stored() === null && h.sent('setAppearance').length === 0, JSON.stringify(stored()));
     // the aim goes back to where block 7b left it, so block 8 reads the shelf as it was written for
-    h.mouseClick(cell('sleep')); advance(40);
+    h.mouseClick(anyCell(key7b)); advance(40);
     ok('and the aim goes back to the drawing it was on',
-      cell('sleep').classList.contains('aim')
+      anyCell(key7b).classList.contains('aim')
       && doc.querySelectorAll('#panelShop .sh-cell.aim').length === 1
       && !$('shArt').hidden && $('shChip').hidden,
       srcOf($('shArt')));
@@ -899,16 +1094,25 @@ module.exports = {
     // EVERY PURCHASE IS TWO PRESSES: the cell, then the button. There is no aim until the first
     // of them, so this is the whole shape of buying anything now.
     // WHICH ITEM IS READ OFF THE SHELF, not written here. What stands first for sale moves
-    // whenever a priced drawing joins an earlier scene (2026-11-20: the sleeping crab in quiet)
+    // whenever a priced drawing joins an earlier scene (2026-11-20: the sleeping crab in quiet) or
+    // leaves one (1.58.0: the same crab, off the price list)
     const bal0 = h.ledgerBalance();
     // THE AIM IS A CURSOR AND IT SURVIVES until something is bought: a press put it here a few
     // blocks up and nothing since has taken it away, so the button is still on the screen
-    const aimCell = doc.querySelector('#shSlots .sh-cell.aim');
-    const aimKey = aimCell && aimCell.getAttribute('data-key');
-    const aimSlot = aimCell && aimCell.getAttribute('data-slot');
+    const aimCell = doc.querySelector('#panelShop .sh-cell.aim');
+    const aimKey = aimCell && anyKeyOf(aimCell);
     const price = aimKey ? shop.itemOf(aimKey).price : 0;
     ok('the press from a few blocks up is still aimed, and the button is still there for it',
       !!aimKey && price > 0 && !$('shCtl').hidden && !$('shTry').hidden, aimKey + ' at ' + price);
+    // NO SCENE SELLS ANYTHING TO THIS READER (1.58.0). The two priced drawings scenes held, the
+    // sleeping and the digging Claude, left the price list, so the first price is on the row that has
+    // no scene. What a bought drawing does in its scene (worn at once, the scene pressable, taken out
+    // and put back) is checked where such a drawing exists now: its owner's shop, `shop-gone`.
+    // A drawing for sale in a scene again would fail this, and those checks belong back here then
+    ok('the first price is on the row that has no scene, because no scene sells anything now',
+      !!aimCell && !aimCell.hasAttribute('data-slot') && shop.POOL.indexOf(aimKey) >= 0
+      && doc.querySelectorAll('#shSlots .sh-cell.buy').length === 0,
+      aimKey + ' | scene prices: ' + doc.querySelectorAll('#shSlots .sh-cell.buy').map(anyKeyOf).join());
     ok('it can be afforded, which is what the next few checks need', !btn().disabled, btn().textContent);
     btn().click(); advance(20);
     ok('buying charges the price exactly once',
@@ -926,18 +1130,11 @@ module.exports = {
       !$('ccBal').classList.contains('roll')
       && !doc.querySelector('#hdCredits .cc-coin').classList.contains('flip'),
       $('ccBal').getAttribute('class') || '(no class)');
-    // IT IS WORN AT ONCE. A purchase that showed nothing until a second press would read as
-    // nothing having happened
-    const aimFree = shop.SLOTS.filter((s) => s.id === aimSlot).map((s) => s.free)[0];
-    ok('what was bought is in its scene without a second press',
-      inScene(aimSlot, aimKey).classList.contains('on')
-      && !inScene(aimSlot, aimFree).classList.contains('on'),
-      wornKeys().join(' '));
-    ok('and the scene it went into can now be pressed, because there are two of their own in it',
-      inScene(aimSlot, aimKey).localName === 'button' && inScene(aimSlot, aimFree).localName === 'button'
-      && inScene(aimSlot, aimKey).textContent.trim() === 'own',
-      inScene(aimSlot, aimKey).localName + '/' + inScene(aimSlot, aimFree).localName
-      + ' ' + inScene(aimSlot, aimKey).textContent);
+    // IT IS IN PLAY AT ONCE. A purchase that showed nothing until a second press would read as
+    // nothing having happened (block 8a reads the switch the cell became)
+    ok('what was bought is in play without a second press',
+      !!poolCell(aimKey) && poolCell(aimKey).classList.contains('on'),
+      (poolCell(aimKey) && poolCell(aimKey).getAttribute('aria-label')) || '(no cell)');
     ok('it said so out loud, once',
       new RegExp(shop.itemOf(aimKey).name + ' bought').test($('shLive').textContent), $('shLive').textContent);
     // AND THE BUTTON LEAVES AGAIN, with priced cells still on the shelf. That is the half of the
@@ -1029,18 +1226,8 @@ module.exports = {
       stored().spent === spentBefore && h.ledgerBalance() === bal0 - spentAll
       && stored().owned[shop.slotOf(poolBuy)] === 1, JSON.stringify(stored()));
 
-    // ...and a bought drawing can be taken back out of its scene, by name, which is what keeps an
-    // explicit choice of the free drawing from being overruled by the purchase. Which scene that
-    // is comes off the aim the run started with rather than a name written here
-    inScene(aimSlot, aimFree).click(); advance(20);
-    ok('the bought drawing can be taken back out of its scene',
-      inScene(aimSlot, aimFree).classList.contains('on')
-      && !inScene(aimSlot, aimKey).classList.contains('on')
-      && h.gs.data.mascotSlotsV1[aimSlot] === aimFree, wornKeys().join(' '));
-    ok('and that did not refund anything',
-      stored().spent === spentAll && h.ledgerBalance() === bal0 - spentAll, JSON.stringify(stored()));
-    inScene(aimSlot, aimKey).click(); advance(20);
-    ok('and put back in', inScene(aimSlot, aimKey).classList.contains('on'), wornKeys().join(' '));
+    // A BOUGHT DRAWING TAKEN BACK OUT OF ITS SCENE AND PUT BACK was checked here until 1.58.0 left
+    // this reader with no scene drawing to buy; it is `shop-gone` now, on the owner's own drawings.
     // the same press again is refused BY THE HOST, and the shelf does not move
     const ownedSig = Object.keys(stored().owned).sort().join();
     h.hostSend({ type: 'shop', op: 'buy', key: aimKey, n: 9001 }); advance(20);
@@ -1058,15 +1245,28 @@ module.exports = {
         stored().spent === spentAll && Object.keys(stored().owned).sort().join() === ownedSig
         && !$('shErr').hidden, JSON.stringify(stored()) + ' / ' + $('shErr').textContent);
     }
+    // A DRAWING OFF THE PRICE LIST IS REFUSED, and in its own words. This reader has bought every
+    // thing this screen sells and none of the three 1.58.0 retired, so what the host says is the
+    // retirement and not the purse; and no cell for one appeared on the shelf the refusal repainted
+    for (const it of shop.RETIRED) {
+      h.hostSend({ type: 'shop', op: 'buy', key: it.key, n: 9200 }); advance(20);
+      ok('the host refuses "' + it.key + '", which left the price list, and says that is why',
+        stored().spent === spentAll && Object.keys(stored().owned).sort().join() === ownedSig
+        && !$('shErr').hidden && $('shErr').textContent === 'the ' + it.name + ' is no longer sold'
+        && !anyCell(it.key),
+        JSON.stringify($('shErr').textContent) + ' / ' + JSON.stringify(stored().owned));
+    }
 
     // ---------- the choice survives leaving the screen ----------
+    const wornLeft = wornKeys().join(' ');
     openList(); advance(20); openDoor('shop'); advance(20);
-    // the bought drawing is read off the aim the purchase started from, not named: it was the
-    // floating Claude in burn until 1.53.1 made that one free, and `cell('float')` would now find
-    // quiet's free cell, which the purchase put out of use
+    // what is worn is compared with what was worn on the way out, not named: it held the drawing
+    // the first purchase put in a scene until 1.58.0 left this reader with none to buy, and the
+    // drawing that purchase put in play is read off its own row
     ok('coming back to the shop shows the same drawings in the same scenes',
-      inScene(aimSlot, aimKey).classList.contains('on') && inScene('typing', 'coding').classList.contains('on')
-      && worn().length === shop.SLOTS.length, wornKeys().join(' '));
+      wornKeys().join(' ') === wornLeft && inScene('typing', 'coding').classList.contains('on')
+      && worn().length === shop.SLOTS.length && poolCell(aimKey).classList.contains('on'),
+      wornKeys().join(' ') + ' / was ' + wornLeft);
 
     // ---------- the keyboard: this screen repaints on other windows' purchases ----------
     // The market's reported bug in this screen's shape. It re-asks the host whenever a push says

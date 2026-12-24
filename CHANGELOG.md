@@ -4,6 +4,7 @@
 
 - **A claw machine in the casino.** Each week it is stocked with astronaut Claudes; pick one and grab for 1,000 credits, and the Rainbow Claude sells for 50,000.
 - **What you catch goes in a bag.** Sell it for credits whenever you like. Every grab returns 96.5% on average, whichever Claude you aim at.
+- **Three Claudes leave the shop.** Sleeping, Digging and Stocking Claude are no longer sold, and if you bought one it stays yours.
 
 ## 1.57.0: New Claude drawings, and the desk is gone
 

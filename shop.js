@@ -1,7 +1,8 @@
 // The crab's shop. Credits go OUT here and nothing comes back, which makes it the only place in
 // this extension where money moves in one direction, and that is what every rule below is about.
 //
-// THREE THINGS ARE ON SALE. The floating crab and the sleeping crab are each an ALTERNATIVE
+// THREE THINGS WERE ON SALE when this was written (what is sold now is ITEMS, and what has left the
+// price list is RETIRED). The floating crab and the sleeping crab were each an ALTERNATIVE
 // inside a scene the panel already draws something for, so before either is bought that moment
 // looks exactly as it did before this screen existed. The black hole is not an alternative to
 // anything: it belongs to no scene and turns up on its own. It costs ten times as much because it
@@ -161,11 +162,17 @@ const REPLICA_RE = /^[0-9a-f]{16}$/;
 // not an opinion: it is how much was drawn. Four frames is a rung, eight is the next one up. That
 // also means the ladder cannot drift, because nobody has to argue about how good a drawing is.
 //
-//     1K      4 frames    sleeping Claude (the floating one stood here until 1.53.1 made it free)
-//             6 frames    the two stockings (1.57.0), on the rung their frames reach
+//     1K      4 frames    the rainbow and cosmic crabs (CREW); on the first shelf nothing since 1.58.0
+//                         retired the sleeping Claude (the floating one stood here until 1.53.1)
+//             6 frames    the merry stocking (1.57.0), on the rung its frames reach
 //     10K     8 frames    black hole crab, snowboarding crab
-//     100K   16 frames    digging crab, machete crab
+//     100K   16 frames    machete crab
 //     1000K  32 frames    unclaimed
+//
+// 1.58.0 TOOK THREE DRAWINGS OFF THE PRICE LIST on the owner's call (quality): the sleeping Claude
+// (4 frames, 1K), the first stocking (6, 1K) and the digging Claude (16, 100K). They keep the rung
+// they were sold on, because their owners' `spent` was paid at it and the check under the catalog
+// still holds every row to the ladder, and they are not to come back on sale (RETIRED).
 //
 // A COUNT BETWEEN TWO RUNGS STANDS ON THE LOWER ONE (1.57.0). The owner's GIFs stopped coming in
 // powers of two: the stockings have six frames and the snowball twelve. Refusing them would make
@@ -227,7 +234,7 @@ const ITEMS = Object.freeze([
   // SELECT IT NOW, SO THAT BADGE IS NO LONGER SEEN (styles.js, .th-badge). It is a hat placed on
   // the small Claude's head, and on the floating one's helmet it would sit beside the head, which
   // the badge's own rule calls worse than no hat. Accepted 2026-12-17, and in the 1.53.1 changelog.
-  { key: 'sleep', name: 'Sleeping Claude', price: 1000 },
+  // `sleep` (the sleeping Claude, 1K) STOOD HERE until 1.58.0 and is in RETIRED now (see there)
   { key: 'coding', name: 'Laptop Claude', price: 0 },
   // `working` (Busy Claude) and `despair` (Sinking Claude) STOOD HERE until 1.57.0: the two desk
   // drawings, the working and burning scenes' fallbacks. The owner threw both out (12-23). They were
@@ -239,7 +246,8 @@ const ITEMS = Object.freeze([
   // laptop that is typed at until the crab falls asleep on it is burning out (Burning). The two
   // stockings are seasonal and so they are in the POOL rather than in a scene, where a reader who
   // wants one has bought it and one who has not sees nothing change. Six frames each, which reaches
-  // the bottom rung (PRICES)
+  // the bottom rung (PRICES). The first of the two (`stocking`) left the price list a release
+  // later and is in RETIRED; the merry one is the one still sold
   { key: 'snowball', name: 'Snowball Claude', price: 0 },
   { key: 'dozing', name: 'Dozing Claude', price: 0 },
   { key: 'stunned', name: 'Flat Claude', price: 0 },
@@ -251,14 +259,8 @@ const ITEMS = Object.freeze([
   // carryFreed (by wornSlots) are for
   { key: 'float', name: 'Floating Claude', price: 0 },
   { key: 'blackhole', name: 'Black hole Claude', price: 10000 },
-  // 2026-12-03. Sixteen frames, so 100K by the ladder above, and it is the first thing on the
-  // first shelf to stand on that rung. It goes into the WORK scene's second cell, over the laptop
-  // crab that was standing there (see SLOTS): that cell was a stopgap and said so.
-  // IT CARRIES NO PICKAXE OF ITS OWN and must not be given one. The swing arc and the sparks are
-  // in the drawing, so the crab is not swinging at air; and the mine's pickaxe is a ten-rung
-  // ladder of its own (mine.js), so a mascot holding one would be holding tier 1 for ever
-  { key: 'digging', name: 'Digging Claude', price: 100000 },
-  { key: 'stocking', name: 'Stocking Claude', price: 1000 },
+  // `digging` (100K, the working scene's second cell) and `stocking` (1K, the pool) STOOD HERE
+  // until 1.58.0 and are in RETIRED now (see there)
   { key: 'merry', name: 'Merry Claude', price: 1000 }
 ].map((s) => Object.freeze(s)));
 
@@ -360,16 +362,45 @@ const CREW = Object.freeze([
 // screen until 1.55.0; the block left that screen (see THE THIRD PREFIX above), and the sheet it is
 // sold in now already says whose appearance is being chosen in its own title.
 
-// SOLD ONCE AND NO LONGER OFFERED. Empty today, and it is here rather than waiting to be invented:
-// `clean` below believes only keys it knows, so an item simply deleted from ITEMS would be cleaned
-// out of the records of everyone who paid for it. An item leaving the shop MOVES HERE. It then keeps
-// its place in every record and is not drawn on the shelf, because the shelf is built from ITEMS.
+// SOLD ONCE AND NO LONGER OFFERED. It was here, empty, before anything was in it, so that nobody
+// would have to invent it on the day: `clean` below believes only keys it knows, so an item simply
+// deleted from ITEMS would be cleaned out of the records of everyone who paid for it. An item
+// leaving the shop MOVES HERE, and every row here carries `retired: true` because this list puts it
+// there (below), so a row cannot be moved in and forget the flag `whyNot` refuses on.
+//
+// WHAT A DRAWING HERE STILL IS, for the reader who bought it: everything. Its key stays in its scene
+// (SLOTS) or in the pool (POOL), so wornSlots still puts it on, whyNotWear and whyNotPool still let
+// it be chosen, randomPool still plays it, and the shelf still draws it as theirs, because an owner
+// has to be able to find what they are wearing. FOR EVERYBODY ELSE THE CELL IS NOT DRAWN AT ALL and
+// the purchase is refused on the message (`whyNot`). Leaving its key in SLOTS or POOL is required,
+// not tolerated: the check under the catalog refuses a drawing that stands nowhere, since its owners
+// would then have nowhere to wear it.
+//
+// 1.58.0 (2026-12-24) RETIRED THREE, ON THE OWNER'S CALL: the owner judged the drawings not good
+// enough to sell. They are not to come back on sale. The pictures and their wiring stay (html.js,
+// extension.js, webview.js MASCOT_ART, styles.js), because their owners still draw them.
+//
+//   sleep      the sleeping Claude, the bed one. The quiet scene's second cell, 1K
+//   digging    the digging Claude. The working scene's second cell, 100K, the only first-shelf
+//              drawing on that rung. IT CARRIES NO PICKAXE OF ITS OWN and must not be given one:
+//              the swing arc and the sparks are in the drawing, and the mine's pickaxe is a
+//              ten-rung ladder of its own (mine.js), so a mascot holding one would hold tier 1
+//   stocking   the first of the two stockings, in the pool, 1K. The merry one stays on sale: the
+//              owner judged it the better of the two
+//
+// WHO DROPS THE CELL IS THE HOST, which is where this differs from a retired theme and is worth the
+// sentence. A theme's cell carries `retired` and the screen skips it (webview.js,
+// shopThemeCellHtml), which costs nothing there because the theme row has no shape of its own. A
+// SCENE'S ROW DOES: every scene is drawn as wide as the widest, its spare cells are `Soon`, and
+// whether it is pressable (`pick`) is counted off what is in it. A cell the screen skipped would
+// still be counted by all three, so `view` below leaves an unowned retired drawing out of the reply
+// instead, and the screen draws what it was sent with the code it already has.
 //
 // AND THE SECOND SHELF RETIRES THE OTHER WAY ROUND, which is not an inconsistency but the same rule
 // read against a shelf that is DISCOVERED (2026-11-26, five themes taken off the price list).
 //
 //   a drawing   is written down here, so leaving the shop means moving between two lists in this
-//               file and the shelf stops drawing it. Nothing else holds its row
+//               file, and this list is what sets its flag. Its row stays in the catalog either way
 //   a theme      is a directory, and nothing in this file names one. There is no list to move it
 //               to, and taking the directory away would take its CATALOG row with it -- which is
 //               the row `owns` answers off, so the reader who bought it could no longer wear it
@@ -396,7 +427,11 @@ const CREW = Object.freeze([
 // So there is no refund path in this module and there is not to be one. If something is ever taken
 // away from a reader for real -- a DIRECTORY deleted rather than retired -- that is the heavier
 // decision themes/README.md section 7 names, and it would have to be answered then and not here.
-const RETIRED = Object.freeze([]);
+const RETIRED = Object.freeze([
+  { key: 'sleep', name: 'Sleeping Claude', price: 1000 },
+  { key: 'digging', name: 'Digging Claude', price: 100000 },
+  { key: 'stocking', name: 'Stocking Claude', price: 1000 }
+].map((s) => Object.freeze(Object.assign({}, s, { retired: true }))));
 
 // --- THE FIVE SCENES ----------------------------------------------------------------------------
 //
@@ -466,7 +501,9 @@ const RETIRED = Object.freeze([]);
 // choice between the two: a third cell makes every row three wide (64px cells become 41.5, and the
 // empty `Soon` cells go from four to nine). A reader who had chosen the small one is moved to the
 // floating one at activation (carryFreed, SUCCEEDED: it was a choice of the scene's free drawing),
-// and its row left ITEMS (see there). The sleeping Claude (2026-11-20) is still the second cell.
+// and its row left ITEMS (see there). The sleeping Claude (2026-11-20) is still the second cell,
+// but only for the readers who bought it: 1.58.0 retired it (RETIRED), so everybody else sees the
+// quiet scene with the floating Claude alone and a `Soon` beside it.
 // The floating Claude ALSO stays in the burning scene, where it was sold until now: it is free, and
 // a free key may stand in two scenes (see below), so whoever put it there keeps it there.
 //
@@ -474,6 +511,9 @@ const RETIRED = Object.freeze([]);
 // scene also holds. That was a STOPGAP and was written down as one when the scene arrived: there
 // was no new drawing for it, so it borrowed the one next door, and the note said reversing it
 // would be one word (docs/shop-spec.md, 3-1b). The word is `digging`.
+// AND IT SELLS NOTHING AGAIN FROM 1.58.0, when the owner retired `digging` (RETIRED). The key stays
+// in the cell, so whoever bought it keeps wearing it here; for everybody else the cell is not drawn
+// and the working scene is the snowball alone. A new drawing for that cell is the owner's to give.
 //
 // REPLACED AND NOT ADDED, which is the measurement rather than the taste. A third cell would make
 // the shelf three wide, and the shelf is a rectangle as wide as its widest scene: ten cells at
@@ -483,8 +523,9 @@ const RETIRED = Object.freeze([]);
 // WHAT THE RULES ABOVE STILL REQUIRE, now that this cell is priced: a scene's `free` must be free,
 // and a PRICED key may stand in only one scene (`shopForSale` in webview.js walks the shelf without
 // de-duplicating, and one priced key in two scenes would put the single aiming bar on two cells).
-// `digging` stands only here, so both hold. `coding` is free and may still be shared, and it is
-// not: it stands in typing alone now.
+// `digging` stands only here, so both hold. Retired, it is still held to them: the check below
+// the catalog asks them of every key a scene holds, sold or not.
+// `coding` is free and may still be shared, and it is not: it stands in typing alone now.
 // The id is `work` and not `working`, because `working` is already a step's name and a drawing's
 // key and a third meaning would make a typo in the rung table invisible (webview.js, MASCOT_ART).
 // 1.57.0 TOOK THE DESK OUT OF THREE CELLS (the owner: the two desk drawings were badly made and
@@ -506,7 +547,8 @@ const SLOTS = Object.freeze([
 // The pool is the absence of one. What is in it turns up now and then, for a few seconds, and then
 // is not there any more, and the whole of it is that there is no rule to find. It holds four and
 // there are three drawings in it since 1.57.0; the fourth cell is empty on the shelf for the same
-// reason the scenes' spare cells are, and nothing can be bought or stored under it.
+// reason the scenes' spare cells are, and nothing can be bought or stored under it. A reader who
+// did not buy the first stocking before 1.58.0 retired it sees two drawings and two empty cells.
 //
 // IT IS NOT A SCENE AND IT IS NOT A FIFTH SLOT, which is a shape decision and not a label. A slot
 // holds exactly ONE drawing and always has one, because a moment the panel can be in must always
@@ -526,7 +568,8 @@ const POOL_NAME = 'Random';
 // itself, and this product does not do that on screen (docs/game-panels.md)
 const POOL_WHEN = 'Now and then';
 const POOL_CELLS = 4;                   // how many fit on the shelf's last row
-// The two stockings joined the black hole in 1.57.0 (see ITEMS)
+// The two stockings joined the black hole in 1.57.0 (see ITEMS). The first of them, `stocking`, is
+// retired since 1.58.0 and STAYS IN THIS LIST so that whoever bought it keeps it in play (RETIRED)
 const POOL = Object.freeze(['blackhole', 'stocking', 'merry']);
 
 const OPS = Object.freeze(['buy']);
@@ -546,8 +589,9 @@ function itemOf(key) { return (typeof key === 'string' && BY_KEY.get(key)) || nu
 // was more than one and a field added to them would be a field in every record that ever quoted
 // one; the other two shelves' rows carry `slot`. A key the catalog has no row for falls back to the
 // first prefix, so a stored `mascot:something` from a build that sold it still reads.
-// `retired` is on the second shelf's rows for the same reason and reads as false off the others: a
-// drawing that leaves the shop moves to RETIRED above and has no row left to carry a flag
+// `retired` is on the second shelf's rows for the same reason, and on the first shelf's rows ONLY
+// IN RETIRED, where that list sets it (1.58.0). A drawing still on sale carries no such field, so it
+// reads as false there and off the third shelf
 function slotOf(key) {
   const it = itemOf(key);
   return (it && it.slot) || (SLOT + ':' + key);
@@ -593,6 +637,13 @@ function isTheme(key) { return kindOf(key) === themes.PREFIX; }
 // or has a frame count no rung matches, fails here rather than being drawn for nothing
 for (const s of CATALOG) {
   if (s.price !== 0 && PRICES.indexOf(s.price) < 0) throw new Error('shop: ' + s.key + ' is priced outside the table');
+}
+// ...and a retired drawing has to have been SOLD. A free drawing is owned by every reader, so
+// retiring one would hide it from nobody, and `clean` keeps only priced keys, so the promise this
+// list makes (what was bought stays bought) would have nothing to keep. A free drawing that is to go
+// leaves ITEMS and its scene altogether, as the small Claude and the desk pair did
+for (const s of RETIRED) {
+  if (!s.price) throw new Error('shop: ' + s.key + ' is retired and was free, so nobody could have bought it');
 }
 // ...and the third shelf's rows have to be drawings that EXIST, which is the one thing its list
 // above cannot check for itself: a typo in a key would otherwise be a cell with no sprite in it and
@@ -679,6 +730,15 @@ for (const c of CREW) {
     // who has bought nothing has an empty pool and sees nothing rather than a teaser.
     for (const s of SLOTS) {
       if (s.opts.indexOf(k) >= 0) throw new Error('shop: ' + k + ' is both a ' + s.id + ' drawing and a random one');
+    }
+  }
+  // ...and the other way round: EVERY DRAWING STANDS IN A SCENE OR IN THE POOL, the ones still sold
+  // and the retired ones alike. A drawing in neither is a row nobody can reach: bought, it would be
+  // worn nowhere. For a retired one that is the whole of what retiring it promised its owners, who
+  // keep wearing it only because its key is still in its scene or in the pool (RETIRED)
+  for (const s of ITEMS.concat(RETIRED)) {
+    if (POOL.indexOf(s.key) < 0 && !SLOTS.some((sc) => sc.opts.indexOf(s.key) >= 0)) {
+      throw new Error('shop: ' + s.key + ' stands in no scene and not in the pool, so nobody can wear it');
     }
   }
 })();
@@ -1103,11 +1163,11 @@ function whyNot(rec, op, budget) {
   const it = itemOf(op.key);
   if (!it) return 'nothing is sold under that name';
   if (owns(rec, it.key)) return 'you already have the ' + it.name;
-  // ...AND NOTHING THAT HAS BEEN TAKEN OFF THE PRICE LIST, which is the second shelf's form of
-  // retirement (see RETIRED above). It is asked HERE and not on the screen, because the screen only
-  // ever draws what it was sent: a message naming a retired theme is refused whatever the page looks
-  // like, and `act` goes through this function too. Checked after `owns` on purpose, so an owner
-  // pressing one is told they already have it rather than that it is gone
+  // ...AND NOTHING THAT HAS BEEN TAKEN OFF THE PRICE LIST, on either shelf: a retired theme, or a
+  // drawing in RETIRED (both carry the flag, see there). It is asked HERE and not on the screen,
+  // because the screen only ever draws what it was sent: a message naming a retired row is refused
+  // whatever the page looks like, and `act` goes through this function too. Checked after `owns` on
+  // purpose, so an owner pressing one is told they already have it rather than that it is gone
   if (it.retired) return 'the ' + it.name + ' is no longer sold';
   const room = budget == null ? Infinity : budget;
   if (!(it.price <= room)) return 'not enough credits';
@@ -1178,6 +1238,20 @@ function grant(rec, keys) {
 // this reply could disagree with that one between two messages.
 // The HOST is still the only thing that can accept a purchase: whyNot() is asked again on the
 // message, and its sentence is what the screen's warning bar shows.
+//
+// A RETIRED DRAWING THE READER NEVER BOUGHT IS NOT IN HERE AT ALL (1.58.0, RETIRED). Its owner gets
+// the ordinary owned cell; everybody else gets no cell, so the scene's row is one shorter, its spare
+// cells are `Soon`, `pick` is counted without it and the one aiming bar has nothing to land on. The
+// cell carries no flag, because the screen has nothing to decide about a row it is never sent
+function cellsFor(st, keys) {
+  const out = [];
+  for (const k of keys) {
+    const it = itemOf(k);
+    if (it.retired && !owns(st, k)) continue;
+    out.push({ key: k, name: it.name, price: it.price, owned: owns(st, k) });
+  }
+  return out;
+}
 function view(rec) {
   const st = rec || fresh('');
   const owned = ownedList(st);
@@ -1186,10 +1260,7 @@ function view(rec) {
     spent: st.spent,
     prices: PRICES.slice(),
     slots: SLOTS.map((s) => {
-      const opts = s.opts.map((k) => {
-        const it = itemOf(k);
-        return { key: k, name: it.name, price: it.price, owned: owns(st, k) };
-      });
+      const opts = cellsFor(st, s.opts);
       return {
         id: s.id, name: s.name, when: s.when, free: s.free, opts: opts,
         // CAN A PRESS CHANGE ANYTHING. One owned drawing means the scene is settled, and a cell
@@ -1204,10 +1275,7 @@ function view(rec) {
     // cell is a shape and not a state
     pool: {
       id: POOL_ID, name: POOL_NAME, when: POOL_WHEN, cells: POOL_CELLS,
-      opts: POOL.map((k) => {
-        const it = itemOf(k);
-        return { key: k, name: it.name, price: it.price, owned: owns(st, k) };
-      })
+      opts: cellsFor(st, POOL)
     },
     // THE SECOND SHELF, in exactly the shape the first one's cells have, so the screen draws it
     // with the code it already has: what it is, what it costs, is it mine. There is no `pick` on

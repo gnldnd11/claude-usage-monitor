@@ -197,13 +197,14 @@ function playMarket({ purse, ticker, amount, agoMs }) {
 // section 4-5), so it has a driver of its own here, the way the market does. Like the market's, the
 // record is seeded through the STORAGE boundary rather than bought on the spot, so that both states
 // of the screen are reachable: `owned: []` is the one with something to buy and a button, and
-// `owned: ['sleep']` is the one with neither.
+// `ownAll` is the one with neither.
 function playShop({ purse, owned, slots, ownAll }) {
   const shop = require(path.join(ROOT, 'shop.js'));
   // `ownAll` is every priced drawing there is, read off the catalog, so a drawing added on
   // a new rung joins this shot the day it lands rather than leaving it measuring a shelf
-  // that still has something on it
-  if (ownAll) owned = shop.ITEMS.filter((i) => i.price).map((i) => i.key);
+  // that still has something on it. THE RETIRED ONES TOO (shop.js, RETIRED): a reader who bought
+  // them before 1.58.0 has the widest shelf there is, and that is the one this shot measures
+  if (ownAll) owned = shop.ITEMS.concat(shop.RETIRED).filter((i) => i.price).map((i) => i.key);
   const by = 'a1b2c3d4e5f60718';
   // cleaned by the module's own boundary, so this is a record save() could have produced
   let store = shop.clean({
@@ -821,8 +822,9 @@ function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, sho
     nicknames: {}, roles: {}, appearance: {}, hidden: {}, favGames: [],
     // WHAT THE SHOP HAS SOLD AND WHICH CRAB IS IN WHICH SCENE. A push carries this whether the
     // shop has ever been opened or not (extension.js), and every drawing but one is chosen by it.
-    // --bought buys the sleeping Claude and puts it in the scene it is sold for, which is the only
-    // way to reach that drawing here (the floating one it bought until 1.53.1 is free now, and
+    // --bought buys the sleeping Claude and puts it in the scene it was sold for, which is the only
+    // way to reach that drawing here. It is off the price list since 1.58.0 (shop.js, RETIRED), so
+    // this is the screen of a reader who bought it before then (the floating one it bought until 1.53.1 is free now, and
     // asking `shopPush` for 'mascot:float' threw: it buys by KEY, as the block below says). --worn reaches the rest: a scene with more than one FREE
     // drawing in it (the quiet one, since the sleeping crab arrived) cannot be measured any other
     // way, because the drawing it falls back to is the one that was always there.
@@ -912,7 +914,7 @@ function usagePush(shot, f) {
     note: (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
       + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
       + (want.stale ? ', usage 18m old' : '') + (want.quiet ? ', last reply 10m ago' : '')
-      + (want.bought ? ', the floating crab bought and worn' : '')
+      + (want.bought ? ', the sleeping Claude bought and worn' : '')
       + (hide.length ? ', hidden: ' + hide.join('+') : '')
       + (want.snow ? ', December, snow falling' : '')
       + (want.wall != null ? ', the forecast line at ' + String(want.wall).split(',')[0] + 'h' : '')
@@ -1912,7 +1914,7 @@ const USAGE = [
   '                   where the window would reopen first, which the product draws no line for',
   '  --stale          push a usage reading 18 minutes old, which shows the freshness row',
   '  --quiet          push the last reply as ten minutes old, which is the mascot\'s quiet drawing',
-  '  --bought         the sleeping Claude has been bought and is in the scene it is sold for',
+  '  --bought         the sleeping Claude was bought before 1.58.0 and is in its scene',
   '  --plain          the scene with every reading taken off it, which is how a theme\u2019s',
   '                   contrast is measured: what a figure sits on is a stack of gradients and',
   '                   has to be read off the render rather than computed from tokens',

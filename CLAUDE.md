@@ -319,6 +319,8 @@ human·monster 그림에는 안 나온다. 보려면 `measure-appearance-crab`.
 다섯 단계(장면)와 기본 그림: Quiet `float` · Typing `coding` · Working `snowball` · Burning `dozing` · Spent `stunned`.
 정본은 `shop.js` 의 `SLOTS` 와 `webview.js` 의 `MASCOT_ART` 이고 시험이 둘을 대조한다.
 **책상 그림 둘(`working`, `despair`)은 1.57.0(2026-12-23)에 사용자가 버렸다. 다시 넣지 않는다.**
+**`sleep`(침대) · `digging`(100K 곡괭이) · `stocking`(첫 양말)은 1.58.0(2026-12-24)에 사용자가 품질을 이유로 판매를 내렸다. 다시 팔지 않는다.**
+셋 다 값을 받은 그림이라 지우지 않고 `shop.js` 의 `RETIRED` 로 옮겼다. 산 사람만 계속 쓰고, 나머지에게는 칸이 안 그려진다.
 그림은 사용자가 준다. 새 그림은 GIF 를 잉크에 맞춰 자르고 투명 여백만 붙여 몸 높이를 기존 그림과 맞춘다
 (`tools/fit-mascot.mjs --pad`, 픽셀은 안 건드림). 이모지·SF Symbol을 쓰지 않는다.
 
