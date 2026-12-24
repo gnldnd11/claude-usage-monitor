@@ -1796,19 +1796,20 @@ module.exports = `
   .gx-mail{font:inherit;font-weight:600;color:var(--text);text-decoration:underline;text-underline-offset:2px;
     cursor:pointer;background:transparent;border:0;padding:0;margin:0;-webkit-appearance:none;appearance:none;}
   .gx-mail:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px;}
-  .gx-ground{position:relative;height:64px;margin-top:6px;}
+  .gx-ground{position:relative;height:calc(5px + 59px * var(--gx-k, 1));margin-top:6px;}
   .gx-slot{position:absolute;inset:0;}
   .gx-snow{position:absolute;left:-4px;bottom:0;height:10px;display:block;}
-  /* THE TWO CLAUDES, 36px of body each. The two APNGs have different canvases, so each is scaled by
+  /* THE TWO CLAUDES, 36px of body each at --gx-k 1. The two APNGs have different canvases, so each is scaled by
      its own measured body box (spec 3): the box here is the body, and the img is placed so the body
      fills it. The snowball one is MIRRORED to face the box, on the img, because the entrance moves
      the outer box and two transforms on one element would overwrite each other */
   .gx-cl{position:absolute;bottom:0;}
   .gx-cl img{position:absolute;display:block;image-rendering:pixelated;pointer-events:none;}
-  .gx-merry{width:47.1px;height:36px;}
-  .gx-merry img{width:102.7px;left:-23.1px;bottom:-25.7px;}
-  .gx-snowc{width:47.9px;height:36px;}
-  .gx-snowc img{width:112.2px;left:-41.8px;bottom:-21.4px;transform:scaleX(-1);}
+  /* --gx-k is giftscene.js's castK(): 1 at the narrowest panel, up to 2 where there is room */
+  .gx-merry{width:calc(47.1px * var(--gx-k, 1));height:calc(36px * var(--gx-k, 1));}
+  .gx-merry img{width:calc(102.7px * var(--gx-k, 1));left:calc(-23.1px * var(--gx-k, 1));bottom:calc(-25.7px * var(--gx-k, 1));}
+  .gx-snowc{width:calc(47.9px * var(--gx-k, 1));height:calc(36px * var(--gx-k, 1));}
+  .gx-snowc img{width:calc(112.2px * var(--gx-k, 1));left:calc(-41.8px * var(--gx-k, 1));bottom:calc(-21.4px * var(--gx-k, 1));transform:scaleX(-1);}
   /* the box: flight > squash and wobble > parts, 12 columns at 4px */
   .gx-box{position:absolute;width:48px;height:56px;left:0;top:0;transform-origin:0 0;z-index:3;}
   .gx-bi{position:absolute;inset:0;transform-origin:50% 100%;}

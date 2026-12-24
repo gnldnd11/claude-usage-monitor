@@ -97,10 +97,21 @@
   var CAST_IN = 170;                       // how far outside their places the two Claudes start
   // where everything ends up: the stocking Claude | the box | the snowball Claude, centred on the slot.
   // The snowball one is mirrored to face the box, so its lead is the snowball, LEFT of its body
+  // The ink widths are at 36px of body (k = 1); the box and the gaps do not scale
   var GROUP = { merryInk: 59.1, gap: 8, box: 48, snowLead: 22.8, snowInk: 51.4 };
-  var GROUP_W = GROUP.merryInk + GROUP.gap + GROUP.box + GROUP.gap + GROUP.snowLead + GROUP.snowInk;
+  var CAST_INK = GROUP.merryInk + GROUP.snowLead + GROUP.snowInk;
+  // THE TWO CLAUDES GROW WITH THE ROOM THEY HAVE (1.59.1). At the mockup's 36px they stood shorter
+  // than the 56px box and read as specks in a real sidebar (the owner, 2026-12-24). So the cast is
+  // as large as the slot allows, from 1x (the narrowest panel, where 36px was already the fit) to
+  // 2x, the ink reaching the slot's edges at most (the card's padding is outside it). The scale is --gx-k on
+  // the ground, and styles.js sizes the cast by it
+  var CAST_K_MAX = 2, CAST_EDGE = 0;
+  function castK(w) {
+    var k = (w - 2 * CAST_EDGE - GROUP.box - 2 * GROUP.gap) / CAST_INK;
+    return Math.max(1, Math.min(CAST_K_MAX, k));
+  }
   // A measures nothing in a page that is not laid out; the mockup's own slot is what it falls back to
-  var SLOT_FALLBACK = { w: 254, h: 64 };
+  var SLOT_FALLBACK = { w: 254 };
 
   var LAND = [{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: 0.35 }, { transform: 'scale(.96,1.05)', offset: 0.7 }, { transform: 'none' }];
   var WOBBLE_KF = [
@@ -177,16 +188,21 @@
     // The slot sits under the letter, which is why the letter is in the card before this runs
     function place() {
       var slot = q('.gx-slot'), sr = rel(slot, stage);
-      var w = sr.w > 0 ? sr.w : SLOT_FALLBACK.w, h = sr.h > 0 ? sr.h : SLOT_FALLBACK.h;
+      var w = sr.w > 0 ? sr.w : SLOT_FALLBACK.w;
+      // the scale first: it sets the ground's height, which is read back as the slot's
+      var k = castK(w);
+      q('.gx-ground').style.setProperty('--gx-k', k.toFixed(3));
+      sr = rel(slot, stage);
+      var h = sr.h > 0 ? sr.h : 5 + 59 * k;
       var snow = q('.gx-snow'), fresh = document.createElement('div');
       fresh.innerHTML = snowSvg(w + 8);
       snow.parentNode.insertBefore(fresh.firstElementChild, snow);
       drop(snow);
-      var x0 = (w - GROUP_W) / 2, ground = h - 5;   // standing in the snow, 5px above the band's foot
-      var boxX = x0 + GROUP.merryInk + GROUP.gap;
+      var x0 = (w - (CAST_INK * k + GROUP.box + 2 * GROUP.gap)) / 2, ground = h - 5;   // standing in the snow, 5px above the band's foot
+      var boxX = x0 + GROUP.merryInk * k + GROUP.gap;
       var m = q('.gx-merry'), s = q('.gx-snowc');
       m.style.left = x0 + 'px'; m.style.bottom = (h - ground) + 'px';
-      s.style.left = (boxX + GROUP.box + GROUP.gap + GROUP.snowLead) + 'px'; s.style.bottom = (h - ground) + 'px';
+      s.style.left = (boxX + GROUP.box + GROUP.gap + GROUP.snowLead * k) + 'px'; s.style.bottom = (h - ground) + 'px';
       run.boxAt = { x: sr.x + boxX, y: sr.y + ground - 56 + 1 };
       var box = q('.gx-box');
       box.style.left = run.boxAt.x + 'px'; box.style.top = run.boxAt.y + 'px';

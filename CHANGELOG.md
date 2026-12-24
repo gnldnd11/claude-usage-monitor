@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.59.1: Bigger Claudes by the gift
+
+- **The two Claudes by the gift are bigger.** They now grow with the panel, up to twice their old size.
+
 ## 1.59.0: A Christmas gift
 
 - **A Christmas gift.** Open the box beside Claude for 122,500 credits and a note from us, until January 1.
