@@ -144,7 +144,8 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   // in too: the laptop typed at until the Claude falls asleep on it (8 frames), the snowball pushed
   // until it is bigger than the Claude (12), and the Christmas stocking shaken (6).
   // A fifth GIF came in the same mail and is crab_coding above, pixel for pixel.
-  // Free, like 46 of the others, and NOT in the deal (webview.js, NPC_ORDER): they are picked.
+  // Free, like all but four of the others, and NOT in the deal (webview.js, NPC_ORDER): they are
+  // picked.
   //
   // THERE WERE FOUR until 1.58.1: `crab_stocking`, the stocking HELD UP, was taken out by the owner
   // on quality (2026-12-24), the same call that took its mascot off sale (shop.js, RETIRED). Do not
@@ -164,7 +165,13 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   //   magick r_* -background none -gravity south -extent 64x64 +append -colors 128 npc-crab-<k>.png
   // The GIFs are kept in docs/sprite-sources/. No walk cycle of their own, so the walk row IS the
   // idle row, as for every crab here.
-  [['dozing', 8], ['snowball', 12], ['merry', 6]].forEach(([k, n]) => {
+  //
+  // ...AND ONE MORE OF THE SAME BODY, the owner's GIF of 2026-12-24 (1.60.0): the Claude in a scarf
+  // eating a fish-shaped bun (8 frames), the drawing the mascot shop's quiet scene took in too.
+  // Free and not in the deal, like the three above. Same recipe: union alpha box 353x345+78+74,
+  // body 258 source pixels tall, Box-resized to 40x39 so the body is 29 sheet pixels, box
+  // [12,16,40,48].
+  [['dozing', 8], ['snowball', 12], ['merry', 6], ['fishbun', 8]].forEach(([k, n]) => {
     npcs['crab_' + k] = D({ u: su('npc-crab-' + k + '.png'), w: 64 * n, h: 64, cell: 64, cols: n, idleFrames: n, walkRow: 0, walkFrames: n, cat: 'crab' });
   });
 

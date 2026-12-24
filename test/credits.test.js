@@ -814,11 +814,27 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   const priced = shopMod.SLOTS.reduce((a, s) => a.concat(s.opts.filter((k) => shopMod.itemOf(k).price)), []);
   assert.deepEqual(priced.filter((k, i) => priced.indexOf(k) !== i), [],
     'a priced drawing stands in two scenes');
-  // NO SCENE SELLS ANYTHING since 1.58.2, which is said here rather than left to be noticed: the
-  // rules a BOUGHT scene drawing keeps (worn without a second press, an explicit choice of the free
-  // one still holds, the scene becomes pressable) have no row in the real catalog to be checked
-  // against now. The day a scene sells a drawing again this fails, and those checks go back in
-  assert.deepEqual(priced, [], 'a scene sells a drawing again: put back the checks for a bought scene drawing');
+  // A SCENE SELLS A DRAWING AGAIN since 1.60.0: the fish-bun Claude in quiet's second cell, after the
+  // one release (1.58.2) when no scene sold anything and these checks had no row to be run against.
+  // Pinned by name, so the next scene drawing put on sale is a line here and not a silent pass
+  assert.deepEqual(priced, ['fishbun'], 'which scene drawings are sold moved: read the bought-scene checks below');
+  // UNBOUGHT, nothing stored can reach it, which is the rule every priced drawing keeps
+  assert.deepEqual(shopMod.wornSlots([], { quiet: 'fishbun' }), FREE_SET, 'a drawing nobody bought is worn');
+  assert.equal(shopMod.whyNotWear([], 'quiet', 'fishbun'), 'that has not been bought');
+  // BOUGHT, it is worn without a second press, because a purchase that showed nothing would read as
+  // nothing having happened. An explicit choice of the free one still holds, and it goes in its own
+  // scene and in no other
+  const bun = [shopMod.slotOf('fishbun')];
+  assert.deepEqual(shopMod.wornSlots(bun, null), Object.assign({}, FREE_SET, { quiet: 'fishbun' }));
+  assert.deepEqual(shopMod.wornSlots(bun, { quiet: 'float' }), FREE_SET, 'a choice of the free one was overruled');
+  assert.deepEqual(shopMod.wornSlots(bun, { quiet: 'fishbun' }), Object.assign({}, FREE_SET, { quiet: 'fishbun' }));
+  assert.equal(shopMod.whyNotWear(bun, 'quiet', 'fishbun'), null);
+  assert.equal(shopMod.whyNotWear(bun, 'burn', 'fishbun'), 'that does not go there');
+  // ...and the cell it stands in is the one the withdrawn sleeping Claude left. Its receipt buys
+  // nothing here, and its owner's stale choice of it is "nothing chosen", which puts on what they
+  // bought now if they bought it
+  assert.equal(shopMod.whyNotWear([shopMod.slotOf('sleep')], 'quiet', 'fishbun'), 'that has not been bought');
+  assert.equal(shopMod.wornSlots(bun.concat([shopMod.slotOf('sleep')]), { quiet: 'sleep' }).quiet, 'fishbun');
   // ...and THE SLEEPING CLAUDE IS THE SAME as the digging one: withdrawn from its owners too, so the
   // receipt puts nothing on and a stored choice of it is a stale choice like any other
   const paid = [shopMod.slotOf('sleep')];
@@ -884,10 +900,9 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   assert.deepEqual(pref, { typing: 'working', quiet: 'idle' });
 
   // A PICK OF THE SMALL CLAUDE IS A PICK OF THE QUIET SCENE'S FREE DRAWING, and is moved to the one
-  // that is free there now. Until 1.58.2 a stale pick fell back to what was BOUGHT first, so a
-  // reader with the sleeping Claude who had pressed the small one back was put to sleep; nothing is
-  // sold in quiet or work now (shop.js, SUCCEEDED), so the entries are kept for the names they turn
-  // into the drawing meant, and the checks that leaned on a bought drawing are gone with it
+  // that is free there now. Left alone a stale pick falls back to what was BOUGHT first: a reader
+  // with the fish-bun Claude (1.60.0, and the sleeping one before 1.58.2) who had pressed the small
+  // one back would be handed the bought drawing (shop.js, SUCCEEDED)
   assert.deepEqual(shopMod.SUCCEEDED, {
     idle: { at: 'quiet', by: 'float' },
     working: { at: 'work', by: 'snowball' },
@@ -901,9 +916,12 @@ test('shop: the scenes are what the choice and the record mean together', () => 
   // ...and a pick of the desk in TYPING needs no move: typing sells nothing, so it lands on the laptop
   assert.equal(shopMod.carryFreed(null, { typing: 'working' }), null);
   assert.equal(shopMod.wornSlots(dug, { typing: 'working' }).typing, 'coding');
+  assert.equal(shopMod.wornSlots(bun, { quiet: 'idle' }).quiet, 'fishbun',
+    'without the move a stale pick falls back to the bought drawing (so this test no longer says anything)');
   const moved = shopMod.carryFreed(null, { quiet: 'idle', typing: 'working' });
   assert.deepEqual(moved, { quiet: 'float', typing: 'working' });
   assert.equal(shopMod.wornSlots(['mascot:sleep'], moved).quiet, 'float', 'the reader who pressed the free one got another');
+  assert.equal(shopMod.wornSlots(bun, moved).quiet, 'float', 'the reader who pressed the free one got the bought one');
   // ...for a reader who bought nothing as well, and alongside a freed purchase
   assert.deepEqual(shopMod.carryFreed(undefined, { quiet: 'idle' }), { quiet: 'float' });
   assert.deepEqual(shopMod.carryFreed(boughtFloat, { quiet: 'idle' }), { quiet: 'float', burn: 'float' });
@@ -964,15 +982,21 @@ test('shop: nothing dearer than the budget can be bought, and a broken budget re
   assert.equal(shopMod.view(bought).pool.opts.filter((o) => o.key === 'merry')[0].owned, true);
   const quiet = v.slots.filter((s) => s.id === 'quiet')[0];
   for (const o of quiet.opts) assert.deepEqual(Object.keys(o).sort(), ['key', 'name', 'owned', 'price']);
+  // the scenes' one priced cell (1.60.0) carries the same four facts
+  assert.deepEqual(quiet.opts.map((o) => o.key + (o.owned ? '' : '?') + ':' + o.price), ['float:0', 'fishbun?:10000']);
   assert.equal(quiet.pick, false, 'a scene with one drawing of their own is one a press can change');
-  // ...and a scene becomes pressable when the reader has two of their own in it. Since 1.58.2 the
-  // one scene that holds two is the burning one, two FREE drawings, so it is pressable for everybody
-  // and for nothing bought; a receipt for the sleeping Claude does not make quiet pressable
+  // ...and a scene becomes pressable when the reader has two of their own in it: quiet once the
+  // fish-bun Claude is bought, and the burning scene for everybody, since it holds two FREE drawings
+  const boughtQuiet = shopMod.view(SH(RA, 1, 10000, ['fishbun'])).slots.filter((s) => s.id === 'quiet')[0];
+  assert.equal(boughtQuiet.opts.filter((o) => o.key === 'fishbun')[0].owned, true);
+  assert.equal(boughtQuiet.pick, true, 'a scene with two of their own is settled');
   const burn = v.slots.filter((s) => s.id === 'burn')[0];
   assert.deepEqual(burn.opts.map((o) => o.key + (o.owned ? '' : '?')), ['dozing', 'float']);
   assert.equal(burn.pick, true, 'a scene with two of their own is settled');
+  // a receipt for the withdrawn sleeping Claude does not make quiet pressable, and draws nothing of it
   const receiptQuiet = shopMod.view(SH(RA, 1, FLOAT, ['sleep'])).slots.filter((s) => s.id === 'quiet')[0];
-  assert.deepEqual(receiptQuiet.opts.map((o) => o.key), ['float'], 'a withdrawn drawing is drawn for its owner');
+  assert.deepEqual(receiptQuiet.opts.map((o) => o.key + (o.owned ? '' : '?')), ['float', 'fishbun?'],
+    'a withdrawn drawing is drawn for its owner');
   assert.equal(receiptQuiet.pick, false, 'a receipt made a scene pressable');
   assert.deepEqual(Object.keys(quiet).sort(), ['free', 'id', 'name', 'opts', 'pick', 'when']);
   // and the view cannot be asked to price anything: it takes no budget at all
@@ -1086,9 +1110,10 @@ test('shop: a withdrawn drawing is drawn, worn and played for nobody, its owners
     for (const k of GONE) {
       assert.equal(where(v).filter((w) => w.split(':')[1] === k).length, 0, k + ' was drawn for ' + who);
     }
-    // the quiet and working scenes are their free drawing alone and settled; the row that has no
-    // scene is the black hole and the merry stocking, with its four cells kept for the empty ones
-    assert.deepEqual(scene(v, 'quiet').opts.map((o) => o.key), ['float'], who);
+    // the working scene is its free drawing alone and settled, and quiet is the floating Claude
+    // beside the fish-bun one (1.60.0), which neither of them bought, so it is settled too; the row
+    // that has no scene is the black hole and the merry stocking, with its four cells kept
+    assert.deepEqual(scene(v, 'quiet').opts.map((o) => o.key + (o.owned ? '' : '?')), ['float', 'fishbun?'], who);
     assert.deepEqual(scene(v, 'work').opts.map((o) => o.key), ['snowball'], who);
     assert.equal(scene(v, 'quiet').pick, false, who);
     assert.equal(scene(v, 'work').pick, false, who);
@@ -1134,10 +1159,11 @@ test('shop: a withdrawn drawing is drawn, worn and played for nobody, its owners
     assert.deepEqual(Object.keys(m.owned).sort(), Object.keys(rec.owned).sort(), 'a merge dropped a receipt');
     assert.equal(m.spent, rec.spent, 'a merge moved what was paid');
   }
-  // and its owner is offered nothing of it to buy, and the host sells it to nobody
+  // and its owner is offered nothing of it to buy, and the host sells it to nobody. What they are
+  // offered is what anybody is (the fish-bun Claude, 1.60.0, and the black hole)
   const ownersSale = mineV.slots.reduce((a, s) => a.concat(s.opts), []).concat(mineV.pool.opts)
     .filter((o) => o.price && !o.owned).map((o) => o.key);
-  assert.deepEqual(ownersSale, ['blackhole']);
+  assert.deepEqual(ownersSale, ['fishbun', 'blackhole']);
   for (const k of GONE) assert.equal(shopMod.act(rec, { op: 'buy', key: k }), rec, k + ' was sold to its owner');
 });
 

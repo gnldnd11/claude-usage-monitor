@@ -144,7 +144,10 @@ function still(file, minAlpha) {
     h: ihdr.h,
     ink,
     inkW: ink.right - ink.left + 1,
-    inkH: ink.bottom - ink.top + 1
+    inkH: ink.bottom - ink.top + 1,
+    // the decoded pixels, RGBA row by row, for a caller whose question is not about alpha (an
+    // opaque picture's margin is a colour, not a transparency: test/panel-css.test.js, 2c)
+    px
   };
 }
 

@@ -745,7 +745,7 @@ function shopPush(owned, pref) {
   });
   return shop.push(rec, pref || {});
 }
-function usageData({ pct, weekly, warn, session, stale, quiet, worn, shop, hide, snow, wall, recap }) {
+function usageData({ pct, weekly, warn, session, stale, quiet, bought, worn, shop, hide, snow, wall, recap }) {
   const now = Date.now(), sec = Math.floor(now / 1000);
   const agents = [
     { name: 'code-reviewer', model: 'opus', description: 'Reviews a change.' },
@@ -825,10 +825,10 @@ function usageData({ pct, weekly, warn, session, stale, quiet, worn, shop, hide,
     // --worn reaches a scene with more than one FREE drawing in it (the burning one, which holds
     // the floating Claude too), which cannot be measured any other way, because the drawing it
     // falls back to is the one that was always there.
-    // --bought STOOD HERE until 1.58.2: it bought the sleeping Claude and put it in the quiet
-    // scene. 1.58.2 withdrew that drawing from everybody (shop.js, RETIRED) and no scene sells
-    // anything now, so there is no bought scene drawing left for a flag to reach. It is gone from
-    // the flag list, so typing it stops the run rather than quietly drawing the default.
+    // --bought buys the fish-bun Claude (1.60.0), the one drawing a scene sells, which is the only
+    // way to reach it here: a bought drawing is worn when nothing is chosen (shop.js, wornSlots),
+    // so buying is all it takes and no choice is stored. Add --quiet to see it in the mascot box.
+    // The flag bought the sleeping Claude until 1.58.2 withdrew that one from everybody.
     // --panel-theme buys the theme and chooses it, which is the only way to reach a repainted
     // card here: the free theme wins every other way, the same as a scene's fallback does.
     //
@@ -837,7 +837,7 @@ function usageData({ pct, weekly, warn, session, stale, quiet, worn, shop, hide,
     // behind it threw, so --panel-theme threw on every theme in the register. The `owned` map it
     // builds was never wrong, because `slotOf('space')` answers `theme:space` either way, which is
     // why this only ever showed up as a crash and never as a mis-drawn card.
-    shop: shop || shopPush(PANEL_THEME ? [PANEL_THEME] : [],
+    shop: shop || shopPush((bought ? ['fishbun'] : []).concat(PANEL_THEME ? [PANEL_THEME] : []),
       Object.assign(PANEL_THEME ? { theme: PANEL_THEME } : {}, worn || {})),
     credits: { balance: 1240, today: 86, frac: 3, perCredit: 10000, counting: false },
     // the weather as the host sends it, and only when it is asked for: a push with no `snow` on it
@@ -908,13 +908,14 @@ function usagePush(shot, f) {
   // --snow: DECEMBER FORCED ON. The host only ever sends the weather in December, so eleven
   // months of the year the falling snow is unreachable here and cannot be shot at all.
   const hide = String(f.hide || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, worn, hide, snow: !!f.snow, wall: f.wall != null ? f.wall : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
+  const want = Object.assign({ warn: !!f.warn, session: !f['no-session'], stale: !!f.stale, quiet: !!f.quiet, bought: !!f.bought, worn, hide, snow: !!f.snow, wall: f.wall != null ? f.wall : null }, shot.usage, f.pct != null ? { pct: Number(f.pct) } : null);
   const r = want.recap || {};
   return {
     data: usageData(want),
     note: (want.session === false ? 'no 5h limit on this account' : 'session ' + want.pct + '%')
       + ', weekly ' + want.weekly + '%' + (want.warn ? ', burn-rate warning' : '')
       + (want.stale ? ', usage 18m old' : '') + (want.quiet ? ', last reply 10m ago' : '')
+      + (want.bought ? ', the fish-bun Claude bought' : '')
       + (hide.length ? ', hidden: ' + hide.join('+') : '')
       + (want.snow ? ', December, snow falling' : '')
       + (want.wall != null ? ', the forecast line at ' + String(want.wall).split(',')[0] + 'h' : '')
@@ -1248,10 +1249,11 @@ function renderPage({ messages, tab, game, door, theme, width, bg, openWeekly, c
     mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
     mascotBlackholeUri: 'mascot-blackhole.png',
     mascotSnowballUri: 'mascot-snowball.png', mascotDozingUri: 'mascot-dozing.png',
-    mascotMerryUri: 'mascot-merry.png',
+    mascotMerryUri: 'mascot-merry.png', mascotFishbunUri: 'mascot-fishbun.png',
     // the crossroads' doors, the register's own list of them: leaving one out measures a box with
-    // a broken image in it, and the register is where a door's picture is named
-    doors: registry.doors(uri), heroShopUri: 'hero-shop.png',
+    // a broken image in it, and the register is where a door's picture is named. The shop's door
+    // moves since 1.60.0 and this harness asks for reduced motion, so its still is the one painted
+    doors: registry.doors(uri), heroShopUri: 'hero-stall.png', heroShopStillUri: 'hero-stall-still.png',
     roomMinecraftUri: 'room-minecraft.png',
     assetsJson, gameList, gameScripts: registry.panels(),
     // THE PANEL THEME ON THE FIRST PAINT, which is what the host sends (extension.js). It is
@@ -1812,7 +1814,7 @@ function shoot(pagePath, outPath, { width, dpr, profile, probe }) {
 // ---------------------------------------------------------------------------------------------
 // A flag that takes no value has to be LISTED here, or it swallows the next argument as its value
 // and whatever that was is lost. Every switch belongs in the first line.
-const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'help', 'plain', 'still', 'snow'];
+const BOOLS = ['keep', 'list', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'help', 'plain', 'still', 'snow'];
 function flags(argv) {
   const f = {};
   for (let i = 0; i < argv.length; i++) {
@@ -1838,7 +1840,7 @@ export const KNOWN = BOOLS.concat(['only', 'theme', 'width', 'dpr', 'bg', 'out',
 // ignoring the flag -- a flag that is silently dropped is a flag somebody will keep typing.
 // `--purse` is in the list because the credit balance is one of the readings; `--state-db` is NOT,
 // because it says which editor's storage to read and invents nothing.
-export const INVENTION_FLAGS = ['pct', 'warn', 'no-session', 'stale', 'quiet', 'worn',
+export const INVENTION_FLAGS = ['pct', 'warn', 'no-session', 'stale', 'quiet', 'bought', 'worn',
   'hide', 'purse', 'snow', 'plain', 'panel-theme', 'wall'];
 export function inventionsAskedFor(f) {
   return INVENTION_FLAGS.filter((k) => f[k] != null && f[k] !== false);
@@ -1913,6 +1915,7 @@ const USAGE = [
   '                   where the window would reopen first, which the product draws no line for',
   '  --stale          push a usage reading 18 minutes old, which shows the freshness row',
   '  --quiet          push the last reply as ten minutes old, which is the mascot\'s quiet drawing',
+  '  --bought         the fish-bun Claude is bought, so the quiet scene wears it (with --quiet)',
   '  --plain          the scene with every reading taken off it, which is how a theme\u2019s',
   '                   contrast is measured: what a figure sits on is a stack of gradients and',
   '                   has to be read off the render rather than computed from tokens',

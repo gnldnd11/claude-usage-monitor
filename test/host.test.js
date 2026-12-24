@@ -1371,9 +1371,10 @@ test('shop: a withdrawn drawing is sold, shown and worn to nobody, and its owner
   gs.data[LEDGER].shop = { by: 'eeeeeeeeeeeeeeee', owned: { [receipts[0]]: 1, [receipts[1]]: 1 }, moves: 2, spent: paid };
   const r = send({ type: 'shop', op: 'open', n: 17 });
   const scene = (id) => r.state.slots.filter((s) => s.id === id)[0];
-  // ...is shown neither of them: the quiet scene is the floating Claude alone and settled, the same
-  // shelf a reader who bought nothing is shown, and the stocking is not in the row with no scene
-  assert.deepEqual(scene('quiet').opts.map((o) => o.key + (o.owned ? '' : '?')), ['float']);
+  // ...is shown neither of them: the quiet scene is the floating Claude beside the fish-bun one they
+  // have not bought (1.60.0) and settled, the same shelf a reader who bought nothing is shown, and
+  // the stocking is not in the row with no scene
+  assert.deepEqual(scene('quiet').opts.map((o) => o.key + (o.owned ? '' : '?')), ['float', 'fishbun?']);
   assert.equal(scene('quiet').pick, false, 'a receipt made a scene pressable');
   assert.deepEqual(scene('work').opts.map((o) => o.key), ['snowball']);
   assert.deepEqual(r.state.pool.opts.map((o) => o.key), shop.POOL, 'a withdrawn drawing was offered to its owner');
@@ -1599,11 +1600,32 @@ test('shop: what every push carries is what was bought and what is worn', () => 
 });
 
 test('shop: a scene takes only a drawing that goes in it and has been bought', () => {
-  const spent = shopRec().spent, owned = JSON.stringify(shopRec().owned), moves = shopRec().moves;
   const worn = () => lastPush().shop.slots;
   // no reply to a choice, by design: the data push is what says which drawing is in which scene,
   // here as for the panel's own crab, so there is nothing for `send` to wait for
   const wear = (slot, key) => onMessage({ type: 'mascotSlot', slot, key });
+  // A SCENE SELLS A DRAWING AGAIN (1.60.0): the fish-bun Claude, quiet's second cell. UNBOUGHT, a
+  // press of it is refused and nothing is stored...
+  assert.equal(shop.whyNot(shopRec(), { op: 'buy', key: 'fishbun' }, 1e9), null, 'the test needs it on sale and unbought');
+  assert.equal((gs.data.mascotSlotsV1 || {}).quiet, undefined, 'the test needs nothing chosen in quiet');
+  wear('quiet', 'fishbun');
+  assert.equal(worn().quiet, 'float', 'a drawing nobody bought was put on');
+  assert.equal((gs.data.mascotSlotsV1 || {}).quiet, undefined, 'a refused choice was stored');
+  // ...and BOUGHT through the host it is on with no second press, because a purchase that showed
+  // nothing would read as nothing having happened. The purchase stores no choice: wornSlots puts a
+  // bought drawing on when nothing is chosen, and that is the whole of how it got there
+  const paidBefore = shopRec().spent;
+  const bun = send({ type: 'shop', op: 'buy', key: 'fishbun', n: 41 });
+  assert.equal(bun.error, undefined, 'it could not be bought: ' + bun.error);
+  assert.equal(shopRec().spent, paidBefore + priceOf('fishbun'));
+  assert.equal(worn().quiet, 'fishbun', 'the purchase was not worn without a second press');
+  assert.equal((gs.data.mascotSlotsV1 || {}).quiet, undefined, 'buying a drawing stored a choice');
+  // ...and the scene it stands in is one a press can change now, with two of the reader's own in it
+  const quietRow = bun.state.slots.filter((x) => x.id === 'quiet')[0];
+  assert.deepEqual(quietRow.opts.map((o) => o.key + (o.owned ? '' : '?')), ['float', 'fishbun']);
+  assert.equal(quietRow.pick, true, 'a scene with two of their own is settled');
+  // EVERY CHOICE BELOW IS A PREFERENCE AND NOT MONEY, read from here
+  const spent = shopRec().spent, owned = JSON.stringify(shopRec().owned), moves = shopRec().moves;
   // the free alternative in the burning scene, which needs no purchase (the floating Claude; the
   // typing scene's free alternative was the desk, which 1.57.0 took out)
   wear('burn', 'float');
@@ -1615,21 +1637,28 @@ test('shop: a scene takes only a drawing that goes in it and has been bought', (
   // one press wrote one key, which is the same property read off the store
   assert.deepEqual(Object.keys(gs.data.mascotSlotsV1), ['burn'],
     'one press wrote more than one scene');
-  assert.equal(worn().quiet, 'float', 'a press on one scene moved another');
-  // and a choice of a scene's free drawing is stored by name like any other
+  assert.equal(worn().quiet, 'fishbun', 'a press on one scene moved another');
+  // TAKING A BOUGHT SCENE DRAWING OUT AND PUTTING IT BACK (on the sleeping Claude until 1.58.2
+  // withdrew it, on the fish-bun one since 1.60.0). A choice of the scene's free drawing is stored by
+  // name like any other, and it holds over the purchase on every push after it
+  wear('quiet', 'float');
+  assert.equal(worn().quiet, 'float', 'the bought drawing could not be taken back out');
+  assert.equal(gs.data.mascotSlotsV1.quiet, 'float');
+  onMessage({ type: 'ready' });
+  assert.equal(worn().quiet, 'float', 'the next push put the bought drawing back over a choice');
+  wear('quiet', 'fishbun');
+  assert.equal(worn().quiet, 'fishbun');
+  // back on the free one, which is where the rest of this file reads this reader's quiet scene
   wear('quiet', 'float');
   assert.equal(worn().quiet, 'float');
-  assert.equal(gs.data.mascotSlotsV1.quiet, 'float');
-  // (TAKING A BOUGHT SCENE DRAWING OUT AND PUTTING IT BACK was checked here on the sleeping Claude
-  // until 1.58.2 withdrew it. No scene sells anything now, so there is no bought scene drawing in the
-  // real catalog to check it on; test/credits.test.js says so where the scenes are tested)
   // REFUSED BY THE HOST, every one of them, and nothing moves
   const before = JSON.stringify(worn());
   // ...the two withdrawn scene drawings among them, `quiet` <- `sleep` for a reader who HOLDS ITS
   // RECEIPT, and `work` <- `digging`: neither stands in a scene since 1.58.2 (shop.js, RETIRED)
+  // ...and the bought fish-bun Claude in a scene it does not stand in
   for (const [slot, key] of [['quiet', 'sleep'], ['quiet', 'idle'], ['typing', 'sleep'], ['burn', 'coding'],
     ['spent', 'sleep'], ['nope', 'idle'], ['burn', 'nothing'], ['burn', ''], ['quiet', 'mascot:idle'],
-    ['work', 'digging'], ['work', 'coding'], ['typing', 'working'], ['burn', 'despair']]) {
+    ['work', 'digging'], ['work', 'coding'], ['typing', 'working'], ['burn', 'despair'], ['burn', 'fishbun']]) {
     wear(slot, key);
     assert.equal(JSON.stringify(worn()), before, slot + ' <- ' + key + ' was allowed');
   }

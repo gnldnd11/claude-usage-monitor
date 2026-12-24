@@ -1,7 +1,10 @@
 # Changelog
 
-## 1.59.1: Bigger Claudes by the gift
+## 1.60.0: New Claudes
 
+- **A new miner.** The Mine has a new pickaxe Claude, and each pick upgrade makes it swing faster.
+- **Fish-bun Claude.** A new Quiet-scene drawing in the mascot shop for 10K, and a free agent appearance.
+- **A market-stall shop door.** The Shop door is now an animated market-stall Claude.
 - **The two Claudes by the gift are bigger.** They now grow with the panel, up to twice their old size.
 
 ## 1.59.0: A Christmas gift

@@ -8,10 +8,11 @@
 // anything: it belongs to no scene and turns up on its own. It costs ten times as much because it
 // is twice the drawing, eight frames against four, and the ladder is read off frames (PRICES).
 //
-// Nothing that was free has a price put on it, and that rule has held through every addition: 46 of
-// the agents' 50 appearances stay free, the rooms stay free, every scene keeps the free drawing it
-// opened with, and the drawing shown WHILE the account is being used (mascot-coding.png) is free
-// and is a scene's fallback rather than a catalog row anybody has to buy.
+// Nothing that was free has a price put on it, and that rule has held through every addition: all
+// but four of the agents' appearances stay free, the rooms stay free, every scene keeps the free
+// drawing it opened with, and the drawing shown WHILE the account is being used
+// (mascot-coding.png) is free and is a scene's fallback rather than a catalog row anybody has to
+// buy.
 //
 // THE COUNT WAS WRONG IN THIS HEADER FOR A YEAR (it said 34) and then again by a release (it said
 // 42), so HOW TO COUNT IT is written down here rather than the habit of retyping a number:
@@ -20,11 +21,12 @@
 //            const b={};Object.keys(c).forEach(k=>b[c[k].cat]=(b[c[k].cat]||0)+1);
 //            console.log(Object.keys(c).length,b)"
 //
-// 54 today, 23 human, 15 monster and 16 crab (1.48.0 added eight recoloured spacewalk crabs and
-// 1.57.0 four drawings from the owner's GIFs; sprites.js). Four of the crabs are the THIRD SHELF below and are the only appearances
-// with a price on them; each of them was
-// free for at least one release and the readers who are already wearing one keep it for
-// nothing, which is the same promise the first sentence of this paragraph makes (see `grant`).
+// 54 today, 23 human, 15 monster and 16 crab (1.48.0 added eight recoloured spacewalk crabs,
+// 1.57.0 four drawings from the owner's GIFs, 1.58.1 took one of those four out again and 1.60.0
+// added the fish-bun Claude; sprites.js). Four of the crabs are the THIRD SHELF below and are the
+// only appearances with a price on them; each of them was free for at least one release and the
+// readers who are already wearing one keep it for nothing, which is the same promise the first
+// sentence of this paragraph makes (see `grant`).
 //
 // The shelf has room for more and the rest of it is empty on purpose. What goes there has not been
 // decided, so the screen draws the empty slots as slots and this file does not invent names for
@@ -165,7 +167,7 @@ const REPLICA_RE = /^[0-9a-f]{16}$/;
 //     1K      4 frames    the rainbow and cosmic crabs (CREW); on the first shelf nothing since 1.58.0
 //                         retired the sleeping Claude (the floating one stood here until 1.53.1)
 //             6 frames    the merry stocking (1.57.0), on the rung its frames reach
-//     10K     8 frames    black hole crab, snowboarding crab
+//     10K     8 frames    black hole crab, snowboarding crab, fish-bun Claude (1.60.0)
 //     100K   16 frames    machete crab
 //     1000K  32 frames    unclaimed
 //
@@ -263,7 +265,12 @@ const ITEMS = Object.freeze([
   { key: 'blackhole', name: 'Black hole Claude', price: 10000 },
   // `digging` (100K, the working scene's second cell) and `stocking` (1K, the pool) STOOD HERE
   // until 1.58.0 and are in RETIRED now (see there)
-  { key: 'merry', name: 'Merry Claude', price: 1000 }
+  { key: 'merry', name: 'Merry Claude', price: 1000 },
+  // THE QUIET SCENE'S SECOND DRAWING AGAIN (1.60.0), from the owner's GIF of 2026-12-24: the
+  // Claude in a scarf eating a fish-shaped bun. It takes the cell the sleeping Claude left empty
+  // in 1.58.0, so it is an alternative to the floating one, and the mascot of a reader who does
+  // not buy it does not change. Eight frames, which is the 10K rung (PRICES), the black hole's
+  { key: 'fishbun', name: 'Fish-bun Claude', price: 10000 }
 ].map((s) => Object.freeze(s)));
 
 // --- THE SECOND SHELF: the panel themes ---------------------------------------------------------
@@ -328,11 +335,12 @@ const THEME_WHEN = 'Behind everything';
 // sprites.js's. The name is what the appearance picker reads out on a priced cell ("Machete
 // Claude, 100,000 credits"), and it rides the push for that (npcPrices, below).
 //
-// ONLY THE FOUR. There are 50 appearances and 46 of them are free and stay free, which is the rule
-// the header states: nothing that was free has a price put on it. These four are the exception and
-// the exception is paid for in `grant` rather than taken from anybody -- the first two shipped free
-// in 1.45.0 and were unreachable in the picker until 1.47.0, the other two shipped free in 1.48.0,
-// and every reader already wearing one of the four is handed it for nothing.
+// ONLY THE FOUR. Every other appearance is free and stays free (the header counts them), which is
+// the rule the header states: nothing that was free has a price put on it. These four are the
+// exception and the exception is paid for in `grant` rather than taken from anybody -- the first
+// two shipped free in 1.45.0 and were unreachable in the picker until 1.47.0, the other two
+// shipped free in 1.48.0, and every reader already wearing one of the four is handed it for
+// nothing.
 //
 // WHY THE SPACEWALKERS SPLIT TWO OFF FROM SIX. The eight recolours arrived together and the first
 // six are what a fresh roster is dealt from (webview.js, NPC_ORDER): six bodies in six plain
@@ -344,7 +352,7 @@ const THEME_WHEN = 'Behind everything';
 // much was drawn and nothing else. Rarity is not a price here. It is "you have to go and get it".
 //
 // WHY A LIST HERE AND NOT A DISCOVERY like the themes'. A theme is a directory that exists in
-// order to be sold; an appearance is one of 50 drawings that exist in order to be worn, and which
+// order to be sold; an appearance is one of the drawings that exist in order to be worn, and which
 // of them is on the price list is a DECISION. There is nothing in a sprite sheet to read it off,
 // and a `price: true` in sprites.js would put the shop inside the roster's own catalog.
 //
@@ -498,7 +506,7 @@ const RETIRED = Object.freeze([
 // ellipsizes explains nothing (measured 2026-11-24, docs/shop-spec.md section 3-1b; the earlier
 // "about 90px" here predated the two-line heading)
 //
-// QUIET HOLDS ONE, AND IT IS THE FLOATING CLAUDE SINCE 1.53.1. `free` is what a reader
+// QUIET FALLS BACK TO THE FLOATING CLAUDE SINCE 1.53.1. `free` is what a reader
 // who has pressed nothing sees, and the quiet scene is the one the panel is in most of the time, so
 // that drawing is the most looked-at thing in this product: changing it redraws every installed
 // copy without anybody pressing anything. That is why it only ever moves on the owner's word, and
@@ -509,10 +517,12 @@ const RETIRED = Object.freeze([
 // empty `Soon` cells go from four to nine). A reader who had chosen the small one is moved to the
 // floating one at activation (carryFreed, SUCCEEDED: it was a choice of the scene's free drawing),
 // and its row left ITEMS (see there). The sleeping Claude (2026-11-20) was the second cell until
-// the owner withdrew it (1.58.0 from the shop, 1.58.2 from its buyers too; RETIRED), so the quiet
-// scene is the floating Claude alone with a `Soon` beside it, for everybody. A stored `quiet:
-// 'sleep'` needs no carrying: wornSlots reads it against `opts` on every push, finds it missing and
-// puts `free` on, and writes nothing (an entry in SUCCEEDED would be a write for the same answer).
+// the owner withdrew it (1.58.0 from the shop, 1.58.2 from its buyers too; RETIRED), and a stored
+// `quiet: 'sleep'` needs no carrying: wornSlots reads it against `opts` on every push, finds it
+// missing and puts `free` on, and writes nothing (an entry in SUCCEEDED would be a write for the
+// same answer). THE SECOND CELL WAS EMPTY FOR ONE RELEASE and holds the fish-bun Claude since
+// 1.60.0, the owner's new drawing for it (ITEMS). A new key and not the old one: a receipt for the
+// sleeping Claude buys nothing in this cell.
 // The floating Claude ALSO stays in the burning scene, where it was sold until now: it is free, and
 // a free key may stand in two scenes (see below), so whoever put it there keeps it there.
 //
@@ -533,8 +543,8 @@ const RETIRED = Object.freeze([
 // WHAT THE RULES ABOVE STILL REQUIRE of a scene that sells something: a scene's `free` must be
 // free, and a PRICED key may stand in only one scene (`shopForSale` in webview.js walks the shelf
 // without de-duplicating, and one priced key in two scenes would put the single aiming bar on two
-// cells). No scene sells anything since 1.58.2, and the check below the catalog still asks both of
-// every key a scene holds, so the next drawing put in a scene is held to them on the day it lands.
+// cells). No scene sold anything from 1.58.2 until the fish-bun Claude went into quiet (1.60.0),
+// and the check below the catalog asks both of every key a scene holds.
 // `coding` is free and may still be shared, and it is not: it stands in typing alone now.
 // The id is `work` and not `working`, because `working` is already a step's name and a drawing's
 // key and a third meaning would make a typo in the rung table invisible (webview.js, MASCOT_ART).
@@ -544,7 +554,7 @@ const RETIRED = Object.freeze([
 // cell was LEFT EMPTY rather than given a drawing that is already on the shelf: every drawing now
 // stands in one scene except the floating Claude, whose second place is the one readers bought.
 const SLOTS = Object.freeze([
-  { id: 'quiet', name: 'Quiet', when: 'Nothing answered', free: 'float', opts: ['float'] },
+  { id: 'quiet', name: 'Quiet', when: 'Nothing answered', free: 'float', opts: ['float', 'fishbun'] },
   { id: 'typing', name: 'Typing', when: 'Light load', free: 'coding', opts: ['coding'] },
   { id: 'work', name: 'Working', when: 'Steady load', free: 'snowball', opts: ['snowball'] },
   { id: 'burn', name: 'Burning', when: 'Heavy load', free: 'dozing', opts: ['dozing', 'float'] },
@@ -1035,11 +1045,13 @@ const FREED = Object.freeze({ float: 'burn' });
 // and a choice of it there needs no entry: typing sells nothing, so wornSlots already lands it on
 // the laptop, which is the free drawing a reader who pressed nothing there has always had.
 // THE THREE WITHDRAWN IN 1.58.2 NEED NO ENTRY, here or in FREED (RETIRED). A stored choice of one
-// names a drawing its scene no longer holds, and nothing in quiet, work or the pool is sold any
-// more, so wornSlots and randomPool already land on the default; an entry would only write that
-// same answer into the preference. For the same reason "what was bought first" above can no longer
-// happen in quiet or work. The idle and working entries stay anyway: each still turns a name no
-// row answers to into the drawing it meant, and it is a write that has already happened for most.
+// names a drawing its scene no longer holds, so wornSlots reads it as nothing chosen and randomPool
+// skips it: the default, or in quiet the fish-bun Claude once that is bought (1.60.0), which is
+// what nothing chosen means in every scene. An entry would only write that same answer into the
+// preference. THE IDLE ENTRY CARRIES WEIGHT AGAIN since 1.60.0: quiet sells a drawing once more,
+// so "what was bought first" above can happen there, and a reader who pressed the small Claude
+// back is moved to the floating one rather than handed the fish-bun Claude they turned down. The
+// working entry stays for the reason it always had: a write that has already happened for most.
 const SUCCEEDED = Object.freeze({
   idle: Object.freeze({ at: 'quiet', by: 'float' }),
   working: Object.freeze({ at: 'work', by: 'snowball' }),
@@ -1131,16 +1143,16 @@ function whyNotTheme(ownedSlots, id) {
 }
 // --- AND WHETHER AN AGENT MAY WEAR AN APPEARANCE ------------------------------------------------
 //
-// The same discipline, and the shape of the answer is the one difference worth stating: there are
-// 50 appearances and only the four on the third shelf have a price, so the DEFAULT IS YES. A key
-// this file has no row for is one of the 46 free ones (or a key the roster does not have either,
-// which the host refuses on its own grounds), and the only thing this function stands in the way of
-// is an unbought row of the shelf above.
+// The same discipline, and the shape of the answer is the one difference worth stating: only the
+// four appearances on the third shelf have a price, so the DEFAULT IS YES. A key this file has no
+// row for is one of the free ones (or a key the roster does not have either, which the host
+// refuses on its own grounds), and the only thing this function stands in the way of is an
+// unbought row of the shelf above.
 //
 // WHAT IS WORN IS NOT STORED HERE. This is asked by the host on the message that sets an agent's
 // appearance and again when the push is composed (`npcLocked`), so the screen is not what stops it
 function whyNotNpc(ownedSlots, key) {
-  if (kindOf(key) !== NPC_SLOT) return null;          // not on the price list: free, like 46 of them
+  if (kindOf(key) !== NPC_SLOT) return null;          // not on the price list: free, as most are
   if (!heldIn(ownedSlots, key)) return 'that has not been bought';
   return null;
 }
@@ -1230,7 +1242,7 @@ function act(rec, op) {
 //                         together and dropped together, as every other move here does
 //   IT GRANTS ONLY ROWS   a key with no catalog row is ignored rather than stored, the same rule
 //                         `clean` keeps. The caller hands it whatever the reader happens to be
-//                         wearing, which is mostly the 46 free appearances
+//                         wearing, which is mostly the free appearances
 //
 // It returns the SAME OBJECT when there is nothing to grant, so the caller tests identity and does
 // not write (act()'s convention, and the forge's before it).
@@ -1340,8 +1352,8 @@ function view(rec) {
 // ...and `npcLocked`, which is the third shelf's one answer: the appearances the reader may NOT put
 // on an agent. It rides the push and not the shop's reply for the reason `slots` does -- the screen
 // that draws a lock is the Crew roster, on the Agents tab, and most readers never open the shop at
-// all. It is a list of what is REFUSED rather than of what is held, because the default is yes: 46
-// of the 50 are free and a picker that had to be told about each of those would be a push carrying
+// all. It is a list of what is REFUSED rather than of what is held, because the default is yes: all
+// but four are free and a picker that had to be told about each of those would be a push carrying
 // the whole roster
 // ...and `npcPrices`, which is what the picker writes on a locked cell and reads out for it: what it
 // costs and what it is called. The picker is where they are bought since 1.55.0, and the shop's

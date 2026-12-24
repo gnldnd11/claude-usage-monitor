@@ -332,9 +332,9 @@ test('the layers are boxes, and the order they are in is a number', () => {
     const page = html.renderHtml({
       csp: 'x', scriptUri: 's', crabUri: 'c',
       mascotIdleUri: 'i', mascotStunnedUri: 'st', mascotSnowballUri: 'sb', mascotDozingUri: 'dz',
-      mascotMerryUri: 'mr',
+      mascotMerryUri: 'mr', mascotFishbunUri: 'fb',
       mascotCodingUri: 'co', mascotFloatUri: 'fl', mascotBlackholeUri: 'bh',
-      doors: [], heroShopUri: 'hs', roomMinecraftUri: 'rm', assetsJson: '{}',
+      doors: [], heroShopUri: 'hs', heroShopStillUri: 'hss', roomMinecraftUri: 'rm', assetsJson: '{}',
       gameList: [], gameScripts: [], theme: '', themeVars: ''
     }).replace(/<!--[\s\S]*?-->/g, '');          // a comment may say "<div" and is not markup
     const at = page.indexOf('<div class="card">');
@@ -609,9 +609,9 @@ test('an id that could write markup never reaches the page', () => {
   const page = (theme) => html.renderHtml({
     csp: 'x', scriptUri: 's', crabUri: 'c',
     mascotIdleUri: 'i', mascotStunnedUri: 'st', mascotSnowballUri: 'sb', mascotDozingUri: 'dz',
-    mascotMerryUri: 'mr',
+    mascotMerryUri: 'mr', mascotFishbunUri: 'fb',
     mascotCodingUri: 'co', mascotFloatUri: 'fl', mascotBlackholeUri: 'bh',
-    doors: [], heroShopUri: 'hs', roomMinecraftUri: 'rm', assetsJson: '{}',
+    doors: [], heroShopUri: 'hs', heroShopStillUri: 'hss', roomMinecraftUri: 'rm', assetsJson: '{}',
     gameList: [], gameScripts: [], theme: theme, themeVars: ''
   });
   assert.ok(page(themes.FREE).indexOf('<body data-theme="' + themes.FREE + '">') >= 0);

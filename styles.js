@@ -711,6 +711,8 @@ module.exports = `
   .mascot-wrap[data-state="snowball"] .mwarn{top:2.3px;}
   .mascot-wrap[data-state="dozing"] .mwarn{top:3.1px;}
   .mascot-wrap[data-state="merry"] .mwarn{top:0.3px;}
+  /* 1.60.0: the fish-bun Claude, padded the same way to the same 28.4px of body (pad 164) */
+  .mascot-wrap[data-state="fishbun"] .mwarn{top:3px;}
   .mwarn.calm{animation:none;cursor:default;}
   .mwarn.mid{animation:pulse 1.9s ease-in-out infinite;}
   .mwarn.high{animation:pulse 1.2s ease-in-out infinite;}
@@ -1326,7 +1328,8 @@ module.exports = `
      62.25px a column at 351 and 37px at 250, and both figures fail twice over. Every number below
      was taken off the rendered page with that layout in place
      (tools/shoot-panels.mjs --only cross --probe, and its ink: form for the painted drawings):
-       the drawing  at 62.25px wide the box is 36.61px tall, so hero-shop paints 44.96x36.61 and
+       the drawing  at 62.25px wide the box is 36.61px tall, so the shop's door of the time (its
+                    646x526 drawing, replaced in 1.60.0) paints 44.96x36.61 and
                     renders at 0.070x, which is BELOW the 0.081x this very row rejected in 1.39.0
                     (section 2-7 and below). At 250 the box is 37x21.75 and the shop is 0.041x,
                     where next to nothing of a 1px outline survives.
@@ -1347,7 +1350,7 @@ module.exports = `
      right failure for the same reason.
      THE BOX IS THE COLUMN'S AND 1.7 TIMES AS WIDE AS IT IS TALL, with max-height as a ceiling. The
      ratio is the whole rule: every hero is narrower than 1.7:1 (hero-games 592x386 = 1.534,
-     hero-shop 646x526 = 1.228, hero-mine 458x286 = 1.601, hero-market 679x447 = 1.519), so inside
+     hero-stall 599x501 = 1.196, hero-mine 458x286 = 1.601, hero-market 679x447 = 1.519), so inside
      the box HEIGHT ALWAYS BINDS and the four come out the same height on the same floor (measured:
      all four paint 72.00 tall at 351 and 48.23 at 250), each one only as wide as its own
      drawing needs. That is what makes them read as a set; before this they filled the column edge
@@ -1388,6 +1391,15 @@ module.exports = `
   .cr-door:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}
   .cr-art{display:block;width:100%;aspect-ratio:1.7/1;max-height:72px;}
   .cr-art img{width:100%;height:100%;object-fit:contain;object-position:bottom;display:block;}
+  /* THE SHOP'S DOOR MOVES (1.60.0) and its picture is wrapped in the element that swaps in the
+     first frame for a reader without motion (html.js, doorArt). The wrapper takes no box of its
+     own, so the image is laid out against the art box exactly as the other three are.
+     ITS GROUND IS BLACK AND THAT IS PART OF THE DRAWING: the file is opaque, unlike the other
+     three. Only the black margin round the stall was cut away, and nothing was made transparent,
+     which was the owner's call (2026-12-24), so on a light card it is a dark picture and on a dark
+     card its edge all but disappears. Not rounded: the image box
+     is wider than the painted picture, so a radius here would round corners nobody can see */
+  .cr-art picture{display:contents;}
   .cr-cap{display:block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--text);}
   /* HOW FINISHED THE ROOM BEHIND A DOOR IS, said before it is opened. Which doors wear it is the
      register's (games/registry.js's \`beta\`) and never this file's: a stylesheet that knew would

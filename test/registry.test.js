@@ -228,6 +228,25 @@ test('an appearance the owner removed is not drawn and not shipped', () => {
   assert.ok(npcs.crab_merry && shipped['npc-crab-merry.png'], 'the merry stocking was taken out with the other one');
 });
 
+// THE FISH-BUN CLAUDE IS AN APPEARANCE ANYBODY CAN WEAR (1.60.0, the owner's drawing of 2026-12-24).
+// Free like the four 1.57.0 added, so it is not a CREW row. Read off sprite-data.js as well as the
+// catalog, because npc-*.png is not in git and the .vsix carries the strip as data: a sheet that
+// is drawn on this machine and missing there is a blank cell for everybody who installs it. Its
+// box is the trimmed 40x39 body standing on the cell's floor, as sprites.js says it was baked
+test('the fish-bun Claude is drawn, shipped and free', () => {
+  const npcs = require(path.join(ROOT, 'sprites.js')).buildNpcCatalog((n) => n, null);
+  const shipped = require(path.join(ROOT, 'sprite-data.js'));
+  const shop = require(path.join(ROOT, 'shop.js'));
+  const bbox = JSON.parse(fs.readFileSync(path.join(ROOT, 'sprite-bbox.json'), 'utf8'));
+  const f = npcs.crab_fishbun;
+  assert.ok(f && f.cat === 'crab', 'crab_fishbun is not in the picker');
+  assert.equal(f.idleFrames, 8, 'the fish-bun strip is not the eight frames of its drawing');
+  assert.equal(f.w, 8 * f.cell, 'the strip is not one row of eight cells');
+  assert.ok(/^data:image\/png;base64,/.test(shipped['npc-crab-fishbun.png'] || ''), 'not in sprite-data.js');
+  assert.deepEqual(bbox['npc-crab-fishbun.png'], [12, 16, 40, 48], 'its box is not the one it was baked to');
+  assert.ok(shop.CREW.every((c) => c.key !== 'crab_fishbun'), 'the fish-bun Claude is sold: it is meant to be free');
+});
+
 test('every panel the register names is a file that is published', () => {
   const ignore = fs.readFileSync(path.join(ROOT, '.vscodeignore'), 'utf8').split('\n').map((s) => s.trim());
   assert.ok(ignore.indexOf('games/**') < 0, 'games/** is excluded from the .vsix: the panels would 404');

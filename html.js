@@ -85,6 +85,10 @@ const symbols = require('./games/symbols');
 //              eyes' edge is covered by the body. That is coding's 57% case and not despair's 32%,
 //              so it is lifted, for coding's reason: the laptop is what the picture is OF.
 //
+// 2026-12-24 (1.60.0), the fish-bun Claude, measured the same way:
+//
+//   fishbun    4.74:1 at its dimmest of 17 marks. It clears the floor: left alone.
+//
 // Three more were measured here and all three cleared the floor and were left alone: the sleeping
 // Claude (2026-11-20), the digging Claude (2026-12-03) and the first stocking (1.57.0). 1.58.2
 // withdrew them from everybody (the shop's RETIRED list) and their pictures left the extension.
@@ -135,12 +139,14 @@ function renderHtml(vars) {
     csp, scriptUri, crabUri,
     mascotIdleUri, mascotStunnedUri,
     mascotCodingUri, mascotFloatUri, mascotBlackholeUri,
-    mascotSnowballUri, mascotDozingUri, mascotMerryUri,
+    mascotSnowballUri, mascotDozingUri, mascotMerryUri, mascotFishbunUri,
     // THE CHRISTMAS GIFT OF 2026 (gift.js): its stage's script and the two Claudes' first frames, for
     // a reader who asked for reduced motion. Left out, the page has no stage and no gift to open,
     // which is what a caller that renders this page for a picture gets (tools/shoot-panels.mjs)
     giftSceneUri, mascotMerryStillUri, mascotSnowballStillUri,
-    doors, heroShopUri,
+    // THE SHOP'S DOOR (1.60.0): an APNG, and its first frame for a reader who asked for reduced
+    // motion. A caller that hands no still gets the moving picture alone (see doorArt)
+    doors, heroShopUri, heroShopStillUri,
     roomMinecraftUri, assetsJson, gameList, gameScripts,
     // WHICH THEME THE PANEL OPENS WEARING, resolved by the host out of what was bought and what
     // was chosen (the shop's own wornTheme). It is on the first paint rather than only on the data
@@ -162,15 +168,22 @@ function renderHtml(vars) {
   // areas that were here first keep the order they were in.
   // Nothing in this list is a game's name: a door's id is a door's id, which is the whole reason
   // the register hands these over as data (shop-spec 2-7).
-  const crossDoors = [...(doors || []), { id: 'shop', name: 'Shop', art: heroShopUri }];
+  const crossDoors = [...(doors || []), { id: 'shop', name: 'Shop', art: heroShopUri, still: heroShopStillUri }];
   // A DOOR SAYS HOW FINISHED IT IS BEFORE IT IS OPENED, which is the only place saying so is
   // worth anything: inside the screen the reader is already there. `beta` is a property of a
   // DOOR and arrives on the data (games/registry.js), so this loop never learns which game it is
   // marking -- an `if` on an id here would be the one thing games/README.md section 1 forbids.
   // The badge is a word and not an icon, in the corner the drawings leave empty (every hero is
   // bottom-aligned art on a transparent canvas), so it covers none of them
+  // A DOOR WHOSE PICTURE MOVES CARRIES ITS FIRST FRAME TOO (1.60.0, the shop's market stall), and
+  // the browser picks between the two on the reader's own motion setting: <picture> asks the media
+  // query itself, so no script decides it and a setting changed while the panel is open is followed
+  // at once. The <img> is the same element either way, so every rule on `.cr-art img` still holds
+  const doorArt = (d) => (d.still
+    ? `<picture><source media="(prefers-reduced-motion: reduce)" srcset="${d.still}"/><img src="${d.art}" alt=""/></picture>`
+    : `<img src="${d.art}" alt=""/>`);
   const crossDoor = (d) => `      <button type="button" class="cr-door" id="crDoor-${d.id}" data-door="${d.id}">
-        <span class="cr-art"><img src="${d.art}" alt=""/></span>
+        <span class="cr-art">${doorArt(d)}</span>
         <span class="cr-cap">${d.name}</span>${d.beta ? `
         <span class="cr-beta">BETA</span>` : ''}
       </button>`;
@@ -434,7 +447,7 @@ function renderHtml(vars) {
          crab's own geometry and nothing outside it knows that -->
     <div class="th-badge" aria-hidden="true"></div>
     <div class="mwarn" id="mwarn" hidden>${IC.warn}</div>
-    <img id="mascot" class="sparkle" src="${mascotFloatUri}" data-idle="${mascotIdleUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-blackhole="${mascotBlackholeUri}" data-snowball="${mascotSnowballUri}" data-dozing="${mascotDozingUri}" data-merry="${mascotMerryUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
+    <img id="mascot" class="sparkle" src="${mascotFloatUri}" data-idle="${mascotIdleUri}" data-stunned="${mascotStunnedUri}" data-coding="${mascotCodingUri}" data-float="${mascotFloatUri}" data-blackhole="${mascotBlackholeUri}" data-snowball="${mascotSnowballUri}" data-dozing="${mascotDozingUri}" data-merry="${mascotMerryUri}" data-fishbun="${mascotFishbunUri}" data-lift="${INK_LIFT.join(' ')}" alt=""/>
   </div>
   <div class="inner agents" id="panelAgents" style="display:none">
     <div class="ws-head">
@@ -477,9 +490,12 @@ function renderHtml(vars) {
        is what stands them at one height with air around them instead of wall to wall
        (styles.js, .cr-art; docs/shop-spec.md, section 2-2).
        No picture is given image-rendering:pixelated, and that is measured rather than chosen:
-       417 of hero-shop's 645 column boundaries are a single pixel apart, so nearest-neighbour at
-       0.096x drops nineteen out of twenty of them and the black outline goes with them
-       (docs/shop-spec.md, section 2-4). -->
+       417 of the old shop drawing's 645 column boundaries were a single pixel apart, so
+       nearest-neighbour at 0.096x dropped nineteen out of twenty of them and the black outline
+       went with them (docs/shop-spec.md, section 2-4). Its replacement (1.60.0, the market-stall
+       Claude, hero-stall.png) was measured again rather than assumed to be blocky because it
+       looks it: 224 of its 313 column boundaries are a single pixel apart, since the drawing's
+       blocks are soft-edged, and it paints at 0.144x at most, so the same reason holds. -->
   <div class="inner cr" id="panelCross" style="display:none">
     <div class="cr-pair">
 ${crossDoors.map(crossDoor).join('\n')}

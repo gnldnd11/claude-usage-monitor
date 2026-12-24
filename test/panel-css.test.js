@@ -151,11 +151,11 @@ const PAGE = require(path.join(ROOT, 'html.js')).renderHtml({
   mascotCodingUri: 'mascot-coding.png', mascotFloatUri: 'mascot-float.png',
   mascotBlackholeUri: 'mascot-blackhole.png',
   mascotSnowballUri: 'mascot-snowball.png', mascotDozingUri: 'mascot-dozing.png',
-  mascotMerryUri: 'mascot-merry.png',
+  mascotMerryUri: 'mascot-merry.png', mascotFishbunUri: 'mascot-fishbun.png',
   // the crossroads' doors, as the host hands them over (games/registry.js's `doors`), with the
   // asset names standing in for themselves
   doors: require(path.join(ROOT, 'games/registry.js')).doors((f) => f),
-  heroShopUri: 'hero-shop.png',
+  heroShopUri: 'hero-stall.png', heroShopStillUri: 'hero-stall-still.png',
   roomMinecraftUri: 'room-minecraft.png',
   assetsJson: '{}', gameList: [], gameScripts: []
 });
@@ -538,9 +538,10 @@ const INK = {};   // per state: the canvas, the frame count, and the ink's union
 // 1.58.2: EIGHT. The sleeping Claude, the digging Claude and the first stocking were withdrawn from
 // everybody (shop.js, RETIRED) and their files left the package, so a list that still named them
 // would fail on a file that is not there.
+// 1.60.0: NINE. The fish-bun Claude went into the quiet scene's second cell (shop.js, SLOTS).
 const STATES = ['mascot-idle.png', 'mascot-stunned.png',
   'mascot-coding.png', 'mascot-float.png', 'mascot-blackhole.png',
-  'mascot-snowball.png', 'mascot-dozing.png', 'mascot-merry.png'];
+  'mascot-snowball.png', 'mascot-dozing.png', 'mascot-merry.png', 'mascot-fishbun.png'];
 
 const wrap = declOf('.mascot-wrap') || {};
 const img = declOf('.sparkle') || {};
@@ -837,14 +838,21 @@ ok('and they are the shop’s own scenes, in the same order, with the same free 
 //
 // THE LIST OF THEM IS THE PAGE'S OWN, so a fourth door is covered the day it is drawn rather than
 // the day somebody remembers this file.
+//
+// AND A DOOR THAT MOVES CARRIES ITS FIRST FRAME (1.60.0, the shop's market stall), in a <picture>
+// whose source is chosen on prefers-reduced-motion. Both files are read off the page and both are
+// held to everything above, so the door a reader without motion sees is the same size as the others.
 const crArt = declOf('.cr-art') || {};
 const crImg = declOf('.cr-art img') || {};
 const boxRatio = (() => {
   const m = /^\s*(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+(?:\.\d+)?))?\s*$/.exec(crArt['aspect-ratio'] || '');
   return m ? parseFloat(m[1]) / (m[2] ? parseFloat(m[2]) : 1) : null;
 })();
-// Read off the page rather than listed: every door's drawing, in the order they stand in
-const HEROES = [...PAGE.matchAll(/<span class="cr-art"><img src="([^"]+)"/g)].map((m) => m[1]);
+// Read off the page rather than listed: every door's drawing, in the order they stand in, and the
+// still beside the one that moves
+const DOOR_ART = [...PAGE.matchAll(/<span class="cr-art">(?:<picture><source media="([^"]*)" srcset="([^"]+)"\/>)?<img src="([^"]+)"/g)]
+  .map((m) => ({ media: m[1] || null, still: m[2] || null, art: m[3] }));
+const HEROES = DOOR_ART.map((d) => d.art).concat(DOOR_ART.filter((d) => d.still).map((d) => d.still));
 const heroRatios = HEROES.map((f) => { const s = pngSize(f); return s.w / s.h; });
 ok('the crossroads art sits in a box of its own with a fixed ratio',
   boxRatio > 0 && crArt.width === '100%', 'aspect-ratio ' + crArt['aspect-ratio'] + ', width ' + crArt.width);
@@ -855,7 +863,24 @@ ok('the drawings fill that box rather than their column, fitted whole and stood 
   && /bottom/.test(crImg['object-position'] || ''),
   [crImg.width, crImg.height, crImg['object-fit'], crImg['object-position']].join(' / '));
 ok('there is a drawing on every door the page draws',
-  HEROES.length >= 3, HEROES.join(', '));
+  DOOR_ART.length === (PAGE.match(/<span class="cr-art">/g) || []).length && DOOR_ART.length >= 4,
+  HEROES.join(', '));
+// THE MOVING DOOR. Its picture is an animation that loops, its still is one frame of the same
+// canvas, and the browser is told to swap them on the reader's own motion setting and nothing else
+const moving = DOOR_ART.filter((d) => d.still);
+ok('the shop\'s door moves, and keeps a still frame for a reader who asked for less motion',
+  moving.length === 1 && moving[0].media === '(prefers-reduced-motion: reduce)'
+  && /hero-stall\.png$/.test(moving[0].art) && /hero-stall-still\.png$/.test(moving[0].still),
+  JSON.stringify(moving));
+ok('and the moving one loops for ever while the still is one frame of the same canvas',
+  moving.every((d) => {
+    const r = apng.read(path.join(ROOT, d.art));
+    const st = fs.readFileSync(path.join(ROOT, d.still));
+    const a = pngSize(d.art), b = pngSize(d.still);
+    return r.frames >= 2 && r.drawn === r.frames && r.plays === 0
+      && st.indexOf('acTL') < 0 && a.w === b.w && a.h === b.h;
+  }),
+  moving.map((d) => d.art + ' ' + JSON.stringify(pngSize(d.art)) + ' / ' + d.still + ' ' + JSON.stringify(pngSize(d.still))).join(', '));
 ok('every hero is narrower than the box, which is what makes them come out the same height',
   boxRatio > 0 && heroRatios.every((r) => r < boxRatio),
   HEROES.map((f, i) => f + ' ' + heroRatios[i].toFixed(3)).join(', ') + ' vs box ' + boxRatio);
@@ -868,6 +893,27 @@ const heroFill = HEROES.map((f) => {
 ok('and every hero fills its own canvas, so the box fits the drawing and not a margin round it',
   heroFill.every((p) => p.w > 0.99 && p.h > 0.99),
   heroFill.map((p) => p.say + ' (' + (p.h * 100).toFixed(1) + '% tall)').join(', '));
+// ...AND A DRAWING ON BLACK HAS NO BLACK MARGIN EITHER. The market stall is opaque (its ground is
+// part of the drawing and stays, the owner's call of 2026-12-24), so its alpha fills
+// the canvas whatever the margin is and the check above cannot see one. Its margin is a COLOUR, and
+// a black border round the stall would shrink it inside the box exactly as an alpha one did in
+// 1.45.0. Black here is every channel at 12 or under, which is where the drawing's ground sits
+const opaqueFill = HEROES.map((f) => {
+  const s = apng.still(path.join(ROOT, f));
+  let opaque = true, top = Infinity, bottom = -1, left = Infinity, right = -1;
+  for (let y = 0; y < s.h; y++) {
+    for (let x = 0; x < s.w; x++) {
+      const o = (y * s.w + x) * 4;
+      if (s.px[o + 3] < 255) { opaque = false; continue; }
+      if (Math.max(s.px[o], s.px[o + 1], s.px[o + 2]) <= 12) continue;
+      if (y < top) top = y; if (y > bottom) bottom = y; if (x < left) left = x; if (x > right) right = x;
+    }
+  }
+  return { f, opaque, w: (right - left + 1) / s.w, h: (bottom - top + 1) / s.h };
+}).filter((p) => p.opaque);
+ok('and a hero drawn on black is cut to the edge of its drawing, not to the edge of the black',
+  opaqueFill.length >= 1 && opaqueFill.every((p) => p.w > 0.99 && p.h > 0.99),
+  opaqueFill.map((p) => p.f + ' ' + (p.w * 100).toFixed(1) + '% wide, ' + (p.h * 100).toFixed(1) + '% tall').join(', '));
 // the heroes are smooth-scaled and the pixel art is not: these two carry 1px outlines and
 // dithering rather than a pixel grid, and nearest-neighbour at this scale drops most of them
 ok('and the crossroads art is scaled smoothly, unlike the mascot and the tiles',

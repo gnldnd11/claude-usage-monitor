@@ -1960,6 +1960,8 @@ class UsageViewProvider {
     const mascotSnowballUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-snowball.png'));
     const mascotDozingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-dozing.png'));
     const mascotMerryUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-merry.png'));
+    // 1.60.0: the quiet scene's second drawing, the owner's fish-bun Claude (shop.js, ITEMS)
+    const mascotFishbunUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-fishbun.png'));
     // THE CHRISTMAS GIFT OF 2026: the opening's script, and the first frames of the two Claudes on
     // its letter for a reader without motion (gift.js, giftscene.js). Goes with the event
     const giftSceneUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'giftscene.js'));
@@ -1967,8 +1969,10 @@ class UsageViewProvider {
     const mascotSnowballStillUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-snowball-still.png'));
     // The shop's door of the crossroads (html.js, #panelCross). The other doors' pictures come
     // with the doors themselves, below: the shop is not a game, so its door is the one the register
-    // does not own (docs/shop-spec.md, section 4-5)
-    const heroShopUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'hero-shop.png'));
+    // does not own (docs/shop-spec.md, section 4-5). Since 1.60.0 it is the owner's market-stall
+    // Claude, an APNG, and its first frame for a reader without motion (html.js, crossDoor)
+    const heroShopUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'hero-stall.png'));
+    const heroShopStillUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'hero-stall-still.png'));
     const roomMinecraftUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'room-minecraft.png'));
     const spriteUri = (n) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, n)).toString();
     // The register draws the list and every panel heading. The tiles are 96px art drawn at 48, so
@@ -2033,9 +2037,9 @@ class UsageViewProvider {
       scriptUri, crabUri,
       mascotIdleUri, mascotStunnedUri,
       mascotCodingUri, mascotFloatUri, mascotBlackholeUri,
-      mascotSnowballUri, mascotDozingUri, mascotMerryUri,
+      mascotSnowballUri, mascotDozingUri, mascotMerryUri, mascotFishbunUri,
       giftSceneUri, mascotMerryStillUri, mascotSnowballStillUri,
-      doors, heroShopUri,
+      doors, heroShopUri, heroShopStillUri,
       roomMinecraftUri, assetsJson, gameList, gameScripts,
       theme, themeVars, themeOwned
     });
