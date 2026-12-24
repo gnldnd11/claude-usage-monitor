@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.58.1: One stocking fewer
+
+- **Stocking Claude leaves agent appearances.** An agent that wore it goes back to an astronaut Claude; Merry Claude stays.
+
 ## 1.58.0: Claw machine
 
 - **A claw machine in the casino.** Each week it is stocked with astronaut Claudes; pick one and grab for 1,000 credits, and the Rainbow Claude sells for 50,000.

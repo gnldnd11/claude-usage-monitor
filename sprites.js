@@ -140,11 +140,17 @@ function buildNpcCatalog(spriteUri, bboxPath) {
     npcs['crab_astro_' + c] = D({ u: su('npc-crab-astro-' + c + '.png'), w: 256, h: 64, cell: 64, cols: 4, idleFrames: 4, walkRow: 0, walkFrames: 4, cat: 'crab' });
   });
 
-  // ...AND FOUR MORE, from the owner's GIFs of 2026-12-23 (1.57.0), the same four the mascot shop
-  // took in: the laptop typed at until the Claude falls asleep on it (8 frames), the snowball pushed
-  // until it is bigger than the Claude (12), and the Christmas stocking held up (6) and shaken (6).
+  // ...AND THREE MORE, from the owner's GIFs of 2026-12-23 (1.57.0), drawings the mascot shop took
+  // in too: the laptop typed at until the Claude falls asleep on it (8 frames), the snowball pushed
+  // until it is bigger than the Claude (12), and the Christmas stocking shaken (6).
   // A fifth GIF came in the same mail and is crab_coding above, pixel for pixel.
   // Free, like 46 of the others, and NOT in the deal (webview.js, NPC_ORDER): they are picked.
+  //
+  // THERE WERE FOUR until 1.58.1: `crab_stocking`, the stocking HELD UP, was taken out by the owner
+  // on quality (2026-12-24), the same call that took its mascot off sale (shop.js, RETIRED). Do not
+  // put it back. It was free, so nothing was bought and nothing is owed; an agent that had been
+  // given it is dealt one of NPC_ORDER again, because buildSheetMap pins a stored choice only while
+  // the sheet exists (webview.js). Its sheet left sprite-data.js and sprite-bbox.json with it.
   //
   // SIZED BY THE BODY AND NOT BY THE CANVAS, which is crab_coding's rule above read over four more
   // drawings of the same body. The four GIFs are drawn at four different scales (the body is 137 to
@@ -158,7 +164,7 @@ function buildNpcCatalog(spriteUri, bboxPath) {
   //   magick r_* -background none -gravity south -extent 64x64 +append -colors 128 npc-crab-<k>.png
   // The GIFs are kept in docs/sprite-sources/. No walk cycle of their own, so the walk row IS the
   // idle row, as for every crab here.
-  [['dozing', 8], ['snowball', 12], ['stocking', 6], ['merry', 6]].forEach(([k, n]) => {
+  [['dozing', 8], ['snowball', 12], ['merry', 6]].forEach(([k, n]) => {
     npcs['crab_' + k] = D({ u: su('npc-crab-' + k + '.png'), w: 64 * n, h: 64, cell: 64, cols: n, idleFrames: n, walkRow: 0, walkFrames: n, cat: 'crab' });
   });
 

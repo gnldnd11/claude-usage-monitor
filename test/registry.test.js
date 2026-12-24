@@ -214,6 +214,20 @@ test('what a fresh roster is dealt is drawings that exist and are not on the sho
   assert.equal(new Set(dealt).size, dealt.length, 'NPC_ORDER names one drawing twice: ' + dealt.join());
 });
 
+// THE OWNER TOOK THESE OUT ON QUALITY and they are not to come back by accident: a sheet re-added
+// to sprites.js would put the drawing straight back in every agent's picker. `crab_stocking` left
+// in 1.58.1 (2026-12-24); the merry stocking beside it stays, and is pinned here so a later tidy
+// cannot take the wrong one. sprite-data.js is checked too, because it is what the .vsix carries
+test('an appearance the owner removed is not drawn and not shipped', () => {
+  const npcs = require(path.join(ROOT, 'sprites.js')).buildNpcCatalog((n) => n, null);
+  const shipped = require(path.join(ROOT, 'sprite-data.js'));
+  for (const k of ['crab_stocking']) {
+    assert.ok(!npcs[k], k + ' is back in the picker');
+    assert.ok(!shipped['npc-' + k.replace(/_/g, '-') + '.png'], k + ' is back in sprite-data.js');
+  }
+  assert.ok(npcs.crab_merry && shipped['npc-crab-merry.png'], 'the merry stocking was taken out with the other one');
+});
+
 test('every panel the register names is a file that is published', () => {
   const ignore = fs.readFileSync(path.join(ROOT, '.vscodeignore'), 'utf8').split('\n').map((s) => s.trim());
   assert.ok(ignore.indexOf('games/**') < 0, 'games/** is excluded from the .vsix: the panels would 404');
