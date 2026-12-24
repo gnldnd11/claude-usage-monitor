@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Usage Astro / Christmas gift mockup</title>
+<meta name="claude:search" content="A design mockup of a Christmas gift box for a VS Code usage panel. Press the pixel gift box in the panel header to play the opening: the lid pops, coins fly into the credits counter and a thank-you letter unfolds beside two animated pixel Claude characters. Includes dark and light themes, a replay button and a reduced-motion version.">
+
+<style>
+/* ---------- the review page itself (not part of the product) ---------- */
+*{box-sizing:border-box}
+html{background:#e6e7eb}
+body.pg{margin:0;padding:28px 32px 64px;color:#1d1d1f;
+  font:13px/1.55 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;}
+.pg-h h1{font-size:18px;font-weight:700;margin:0 0 4px}
+.pg-h p{margin:0;color:#5b5b62;font-size:12.5px}
+section.pg-s{margin-top:36px}
+section.pg-s h2{font-size:14px;font-weight:700;margin:0 0 4px}
+.cap{margin:0 0 14px;color:#5b5b62;font-size:12.5px;max-width:860px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.fig{display:flex;flex-direction:column;gap:6px}
+.fig > .lb{font-size:11.5px;color:#5b5b62}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:14px}
+.seg{display:inline-flex;background:#d6d7dc;border-radius:8px;padding:2px;gap:2px}
+.seg button,.pbtn{font:inherit;font-size:12px;font-weight:600;border:0;border-radius:6px;padding:5px 11px;cursor:pointer;background:transparent;color:#1d1d1f}
+.seg button[aria-pressed="true"]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.pbtn{background:#1d1d1f;color:#fff}
+.pbtn.ghost{background:#fff;color:#1d1d1f;box-shadow:inset 0 0 0 1px #cfd0d5}
+.seg button:focus-visible,.pbtn:focus-visible{outline:2px solid #c25a34;outline-offset:2px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+.ms{font-size:12px;color:#5b5b62;font-variant-numeric:tabular-nums}
+.ms b{color:#1d1d1f}
+/* the beats beside the stage */
+.tl{margin-top:12px;max-width:520px}
+.bt{list-style:none;margin:0;padding:0;font-size:12.5px;color:#5b5b62}
+.bt li{display:flex;gap:12px;padding:5px 0;border-top:1px solid #d6d7dc}
+.bt li span{flex:none;width:92px;font-variant-numeric:tabular-nums;color:#8a8a92}
+.bt li.now{color:#1d1d1f;font-weight:600}
+.bt li.now span{color:#c25a34}
+
+/* ---------- the panel replica: product tokens, product rules ---------- */
+.pv{position:relative;overflow:hidden;border-radius:8px;flex:none;
+  font-family:-apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;font-size:12px;
+  color:var(--text);background:var(--shell);
+  --card:#232326;--inner:#191919;--track:#3a3a3d;--text:#ececec;--muted:#8b8b90;
+  --border:#303034;--iborder:#2c2c30;--bubble:#fff;--bubblebd:rgba(0,0,0,.06);
+  --focus:#e8895a;--accent:#e8895a;--accent-hi:#f0a882;--shell:#181818;--gx-snow:#ffffff;}
+.pv.light{--card:#ffffff;--inner:#f6f6f7;--track:#e4e4e7;--text:#1d1d1f;--muted:#78787f;
+  --border:#e7e7ea;--iborder:#ededf0;--bubble:#ffffff;--bubblebd:rgba(0,0,0,.14);
+  --focus:#c25a34;--shell:#f3f3f3;--gx-snow:#e4e4e7;}
+.pv *{box-sizing:border-box}
+.pv button{font-family:inherit}
+.pv .wrap{padding:10px;height:100%}
+.pv .card{position:relative;background:var(--card);border:1px solid var(--border);border-radius:16px;
+  padding:30px 14px 14px;isolation:isolate;height:100%;display:flex;flex-direction:column}
+.pv.strip .card{padding-bottom:12px;height:auto}
+.pv.strip .wrap{height:auto}
+.pv .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:13px;position:relative;z-index:6}
+.pv.strip .head{margin-bottom:0}
+.pv .brand{display:flex;align-items:center;gap:8px;min-width:0}
+.pv .ttl{min-width:0;flex:1 1 auto;overflow:hidden}
+.pv .mascot{position:relative;flex:none;height:44px;display:flex;align-items:flex-end}
+.pv .mascot img{width:44px;height:100%;object-fit:contain;object-position:bottom;image-rendering:pixelated;display:block}
+/* the bubble: product rule, unchanged */
+.pv .bubble{position:absolute;top:-10px;right:-13px;background:var(--bubble);border:1px solid var(--bubblebd);
+  border-radius:8px;padding:3px 4px;box-shadow:0 2px 5px rgba(0,0,0,.2);
+  -webkit-appearance:none;appearance:none;font:inherit;margin:0;text-align:inherit;color:inherit;line-height:0;cursor:default}
+.pv .bubble svg{width:12px;height:12px;display:block}
+.pv .bubble .say1,.pv .bubble .say2{display:none}
+/* NEW: the gift state. Same geometry as .bubble.letter / .bubble.letter.say; border is the glyph's red */
+.pv .bubble.gift{padding:5px 6px;border-color:#d4453a;cursor:pointer}
+.pv .bubble.gift svg{width:14px;height:14px}
+.pv .bubble.gift.say{right:auto;left:29px;display:flex;align-items:center;gap:5px;padding:3px 8px 3px 6px}
+.pv .bubble.gift.say .say1{display:block}
+.pv .bubble.gift.say.fit1 .say1{display:none}
+.pv .bubble.gift.say.fit1 .say2{display:block}
+.pv .bubble.gift.say.fit2{left:auto;right:-13px;padding:5px 6px}
+.pv .bubble.gift.say.fit2 .say2{display:none}
+.pv .bubble.say span{font-size:11px;font-weight:600;line-height:14px;white-space:nowrap;color:#1d1d1f}
+.pv .bubble.pop{animation:bubPop .24s cubic-bezier(.2,.8,.2,1)}
+@keyframes bubPop{0%{transform:scale(.6)}60%{transform:scale(1.14)}100%{transform:none}}
+.pv .bubble:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.pv .bubble .gg{transform-origin:50% 100%}
+.pv .bubble .gg.wig{animation:gWig .3s ease-in-out}
+.pv .bubble.gift:hover .gg{animation:gWig .3s ease-in-out}
+@keyframes gWig{0%,100%{transform:none}25%{transform:rotate(-12deg)}50%{transform:rotate(10deg)}75%{transform:rotate(-6deg)}}
+/* credits button: product rules */
+.pv .cc{display:flex;align-items:center;gap:4px;font-size:12px;line-height:16px;background:transparent;border:0;
+  color:inherit;text-align:left;cursor:pointer;padding:1px 6px 1px 3px;border-radius:6px;width:fit-content;max-width:100%;white-space:nowrap}
+.pv .cc:hover{background:var(--track)}
+.pv .cc-coin{width:16px;height:16px;flex:none;display:block}
+.pv .cc-bal{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.pv .cc-unit{color:var(--muted)}
+.pv .cc.fit1 .cc-unit{display:none}
+.pv .cc.fit2 .cc-bal{display:none}
+.pv .toggle{background:transparent;border:0;color:var(--muted);padding:4px;border-radius:6px;display:flex;line-height:0}
+.pv .toggle svg{width:16px;height:16px}
+.pv .tabs{display:flex;gap:3px;margin-bottom:11px;background:var(--inner);border:1px solid var(--iborder);border-radius:10px;padding:3px;flex:none}
+.pv .tab{flex:1;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:6px 8px;border-radius:7px}
+.pv .tab.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.pv .inner{background:var(--inner);border:1px solid var(--iborder);border-radius:13px;padding:13px;flex:none}
+.pv .meter{margin-bottom:10px}
+.pv .mtop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.pv .mlabel{color:var(--muted);font-size:11px}
+.pv .mval{font-weight:700;font-size:12px}
+.pv .mbar{position:relative;height:7px;border-radius:4px;background:var(--track);overflow:hidden}
+.pv .mbar i{position:absolute;left:0;top:0;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent-hi))}
+.pv .msub{color:var(--muted);font-size:10.5px;margin-top:3px;text-align:right;opacity:.85}
+.pv .stats{display:flex;gap:1px;margin-top:13px;background:var(--iborder);border-radius:11px;overflow:hidden}
+.pv .stat{flex:1;background:var(--inner);padding:10px 8px;min-width:0}
+.pv .stat svg{width:14px;height:14px;color:var(--accent);display:block;margin-bottom:4px}
+.pv .sval{font-size:12px;font-weight:700;white-space:nowrap}
+.pv .slabel{color:var(--muted);font-size:10.5px;white-space:nowrap}
+
+/* ---------- NEW: the gift stage, a layer inside the card ---------- */
+.gx{position:absolute;inset:-1px;z-index:5;border-radius:16px;display:none;overflow:hidden}
+.gx.on{display:block}
+.gx-dim{position:absolute;inset:0;border-radius:16px;background:var(--card)}
+.gx-col{position:absolute;left:0;right:0;top:0;padding:88px 13px 0;display:flex;flex-direction:column}
+.gx-card{position:relative;background:var(--inner);border:1px solid var(--iborder);border-radius:13px;
+  padding:13px 15px 16px;transform-origin:50% 50%}
+.gx-tag{display:flex;align-items:center;gap:6px;min-height:24px}
+.gx-tag svg{width:16px;height:16px;flex:none;display:block}
+.gx-amt{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
+.gx-unit{font-size:12px;color:var(--muted)}
+.gx-x{margin-left:auto;background:transparent;border:0;color:var(--muted);cursor:pointer;padding:3px;border-radius:6px;display:flex;line-height:0}
+.gx-x:hover{background:var(--track);color:var(--text)}
+.gx-x:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.gx-x svg{width:15px;height:15px;transform:rotate(180deg)}
+.gx-rule{height:1px;background:var(--border);margin:12px 0 12px}
+.gx-letter p{margin:0;font-size:12px;line-height:1.6;color:var(--text);text-wrap:pretty}
+.gx-letter p + p{margin-top:10px}
+.gx-letter .sign{font-weight:700}
+.gx-mail{color:var(--text);font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer;
+  background:transparent;border:0;padding:0;font:inherit;font-weight:600}
+.gx-mail:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px}
+/* B: the picture band at the top of the card */
+.gx-band{position:relative;height:62px;margin:-2px -4px 12px;border-bottom:1px solid var(--border);overflow:hidden}
+/* A: the snow under the card */
+.gx-ground{position:relative;height:64px;margin-top:6px}
+.gx-slot{position:absolute;inset:0}
+.gx-snow{position:absolute;left:-4px;bottom:0;height:10px;display:block}
+/* the cast */
+.gx-cl{position:absolute;bottom:0}
+.gx-cl img{position:absolute;display:block;image-rendering:pixelated;pointer-events:none}
+.gx-merry{width:47.1px;height:36px}
+.gx-merry img{width:102.7px;left:-23.1px;bottom:-25.7px}
+.gx-snowc{width:47.9px;height:36px}
+.gx-snowc img{width:112.2px;left:-41.8px;bottom:-21.4px;transform:scaleX(-1)} /* mirrored so it rolls toward the box */
+/* the box: flight wrapper > squash/wobble wrapper > parts */
+.gx-box{position:absolute;width:48px;height:56px;left:0;top:0;transform-origin:0 0;z-index:3}
+.gx-bi{position:absolute;inset:0;transform-origin:50% 100%}
+.gx-bi > *{position:absolute;left:0}
+.gx-bow{top:0;z-index:4}
+.gx-lid{top:16px;z-index:4;transform-origin:50% 50%}
+.gx-bc{top:24px;z-index:2}
+.gx-bo{top:12px;z-index:2;opacity:0}
+.gx-glow{left:-36px !important;top:-44px;width:120px;height:120px;border-radius:50%;z-index:1;opacity:0;
+  background:radial-gradient(circle,rgba(255,209,102,.95) 0,rgba(255,209,102,.45) 34%,rgba(255,209,102,0) 68%)}
+.gx-in{left:8px !important;top:24px;width:32px;height:4px;background:#ffd166;z-index:3;opacity:0}
+.gx-note{top:20px;left:9px !important;z-index:1;opacity:0}
+.gx-fx{position:absolute;inset:0;pointer-events:none;z-index:4}
+.gx-fx > *{position:absolute;left:0;top:0;will-change:transform}
+.gx-fx .cn svg{width:16px;height:16px;display:block}
+/* the receipt under the credits button: the speech bubble's own material */
+.gx-chip{position:absolute;z-index:7;background:var(--bubble);border:1px solid var(--bubblebd);border-radius:8px;
+  box-shadow:0 2px 5px rgba(0,0,0,.2);padding:2px 7px;font-size:11px;font-weight:700;line-height:14px;color:#1d1d1f;
+  font-variant-numeric:tabular-nums;white-space:nowrap;opacity:0;pointer-events:none}
+</style>
+</head>
+<body class="pg">
+
+<header class="pg-h">
+  <h1>Claude Usage Astro / 크리스마스 선물 시안</h1>
+  <p>2026-12-24. 제품 코드가 아니라 확인용 시안입니다. 패널은 실제 styles.js 의 토큰과 규칙을 옮겨 그렸습니다. 폭 300px 사이드바 기준.</p>
+</header>
+
+<section class="pg-s" id="s1">
+  <h2>1. 선물이 도착한 헤더</h2>
+  <p class="cap">하트 자리에 선물 상자와 한 줄. 처음 그려질 때 한 번 튀어나오고(240ms) 상자가 한 번 흔들린 뒤(300ms) 멈춥니다. 그 뒤로는 마우스를 올릴 때만 흔들립니다.</p>
+  <div class="ctl"><button class="pbtn ghost" id="s1Replay">도착 다시 보기</button></div>
+  <div class="row" id="s1Row"></div>
+  <p class="cap" style="margin-top:18px">폭이 좁아지면 주간 리캡 말풍선과 같은 사다리를 탑니다. 긴 문장, 짧은 말, 상자만.</p>
+  <div class="row" id="s1Ladder"></div>
+</section>
+
+<section class="pg-s" id="s2">
+  <h2>2. 여는 장면</h2>
+  <p class="cap">패널 안의 상자를 누르거나 Replay. 재생 중에 패널을 한 번 누르면 끝 장면으로 건너뜁니다. A 는 편지가 상자에서 올라와 펼쳐지고 상자와 두 클로드가 편지 아래 눈 위에 남습니다. B 는 편지 카드 윗단이 그림 칸이고 상자가 그 안으로 날아가 열립니다.</p>
+  <div class="ctl">
+    <button class="pbtn" id="s2Replay">Replay</button>
+    <button class="pbtn ghost" id="s2Reset">처음 상태로</button>
+    <span class="seg" id="s2Lay"><button aria-pressed="true" data-v="A">A 상자에서 올라오는 편지</button><button aria-pressed="false" data-v="B">B 그림 칸이 있는 편지</button></span>
+    <span class="seg" id="s2Th"><button aria-pressed="true" data-v="dark">Dark</button><button aria-pressed="false" data-v="light">Light</button></span>
+    <span class="seg" id="s2Sp"><button aria-pressed="true" data-v="1">1x</button><button aria-pressed="false" data-v=".25">1/4 속도</button></span>
+    <label class="chk"><input type="checkbox" id="s2Rm"> 동작 줄이기(reduced motion)</label>
+  </div>
+  <div class="row">
+    <div class="fig" id="s2Fig"></div>
+    <div>
+      <div class="ms" id="s2Ms"></div>
+      <div class="tl" id="s2Tl"></div>
+    </div>
+  </div>
+</section>
+
+<section class="pg-s" id="s3">
+  <h2>3. 편지, 그리고 닫은 뒤</h2>
+  <p class="cap">끝 장면. 닫기는 아래 화살표, Esc, 카드 바깥 누르기. 닫으면 하트가 돌아오고 잔액은 받은 만큼 올라 있습니다. 두 클로드는 편지가 열려 있는 동안만 움직입니다.</p>
+  <div class="row" id="s3Row"></div>
+  <p class="cap" style="margin-top:18px">받은 뒤의 헤더. 51주 동안의 그 하트로 돌아갑니다(누를 수 없음). 그 주에 리캡이 와 있으면 리캡 말풍선이 그 자리를 받습니다.</p>
+  <div class="row" id="s3After"></div>
+</section>
+
+<script>
+(function () {
+'use strict';
+// ---------------------------------------------------------------- pixel drawings
+var PAL = { R: '#d4453a', G: '#e8b23a', Y: '#ffd166', O: '#c25a34', C: '#fcecdc', L: '#cbb9a4', K: '#0b1310' };
+var SH = { r: ['R', .22], s: ['R', .38], o: ['O', .2] };   // a token under the ink at an alpha
+function pix(grid, u, cls) {
+  var h = grid.length, w = grid[0].length, s = '';
+  for (var y = 0; y < h; y++) {
+    var x = 0;
+    while (x < w) {
+      var ch = grid[y][x];
+      if (ch === '.') { x++; continue; }
+      var x2 = x; while (x2 < w && grid[y][x2] === ch) x2++;
+      var n = x2 - x;
+      if (PAL[ch]) s += '<rect x="' + x + '" y="' + y + '" width="' + n + '" height="1" fill="' + PAL[ch] + '"/>';
+      else {
+        s += '<rect x="' + x + '" y="' + y + '" width="' + n + '" height="1" fill="' + PAL[SH[ch][0]] + '"/>'
+          + '<rect x="' + x + '" y="' + y + '" width="' + n + '" height="1" fill="#0b1310" opacity="' + SH[ch][1] + '"/>';
+      }
+      x = x2;
+    }
+  }
+  return '<svg class="' + (cls || '') + '" viewBox="0 0 ' + w + ' ' + h + '" width="' + (w * u) + '" height="' + (h * u)
+    + '" shape-rendering="crispEdges" aria-hidden="true">' + s + '</svg>';
+}
+// the bubble's glyph: 7 x 7 at 2px a unit, the coin's own pixel size. It is the stage box below, small
+var GLYPH = ['GG...GG', '.GG.GG.', 'RRRGRRR', 'RRRGRRR', '.RRGRR.', '.RRGRR.', '.RRGRR.'];
+// the stage box: 12 columns at 4px. Bow 4 rows, lid 2, body 8
+var BOW = ['..GG....GG..', '.G..G..G..G.', '.G...GG...G.', '..GGGGGGGG..'];
+var LID = ['RRRRRGGRRRRR', 'rrrrroorrrrr'];
+var BODY = ['.ssssoosssr.', '.RRRRGGRRRr.', '.RRRRGGRRRr.', '.RRRRGGRRRr.', '.RRRRGGRRRr.', '.RRRRGGRRRr.', '.RRRRGGRRRr.', '.rrrroorrrr.'];
+// open: tissue paper puffing out at the back, the rim, the dark inside, then the same front wall.
+// Without the paper it read as a slot in a red block (a postbox), not an opened present
+var OPEN = ['..C....C....', '.CLC..CLCC..', '.rCCCLCCCLr.', '.rKKKKKKKKr.'].concat(BODY.slice(1));
+var NOTE = ['CCCCCCCCCC', 'LCCCCCCCCL', 'CLCCCCCCLC', 'CCLLCCLLCC', 'CCCCLLCCCC', 'CCCCCCCCCC', 'CCCCCCCCCC'];
+var SPARK = ['..Y..', '..Y..', 'YYCYY', '..Y..', '..Y..'];
+var SPARK2 = ['.Y.', 'YCY', '.Y.'];
+// the product's coin (icons.js), every row lit
+var COIN = '<svg class="cc-coin" viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#c25a34" fill-rule="evenodd" d="M2 0h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1zM2 1v1h-1v4h1v1h4v-1h1v-4h-1v-1z"/><rect x="2" y="1" width="4" height="1" fill="#e8b23a"/><rect x="1" y="2" width="6" height="1" fill="#e8b23a"/><rect x="2" y="2" width="1" height="1" fill="#ffd166"/><rect x="1" y="3" width="6" height="1" fill="#e8b23a"/><rect x="2" y="3" width="1" height="1" fill="#ffd166"/><rect x="4" y="3" width="1" height="1" fill="#c25a34"/><rect x="1" y="4" width="6" height="1" fill="#e8b23a"/><rect x="2" y="4" width="1" height="1" fill="#ffd166"/><rect x="4" y="4" width="1" height="1" fill="#c25a34"/><rect x="1" y="5" width="6" height="1" fill="#e8b23a"/><rect x="2" y="6" width="4" height="1" fill="#e8b23a"/></svg>';
+var HEART = '<svg viewBox="0 0 24 24" fill="#e8895a"><path d="M12 21s-8-5-8-11a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z"/></svg>';
+var CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>';
+var I_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3 1.8"/></svg>';
+var I_BOLT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg>';
+var I_DOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2h8l4 4v16H6z"/><path d="M14 2v4h4"/></svg>';
+// the snow under the letter in A: a 2px-unit drift, the panel's own --bubble white (the snow layer's colour)
+function snowSvg(wPx) {
+  var u = 2, w = Math.round(wPx / u), hs = [], s = '';
+  for (var i = 0; i < w; i++) hs.push(2 + Math.round(1.2 * Math.sin(i * .55) + 1.1 * Math.sin(i * .21 + 1.3) + .6 * Math.sin(i * 1.7)));
+  for (var j = 0; j < w; j++) { var h = Math.max(1, hs[j]); s += '<rect x="' + j + '" y="' + (5 - h) + '" width="1" height="' + h + '"/>'; }
+  return '<svg class="gx-snow" viewBox="0 0 ' + w + ' 5" width="' + (w * u) + '" height="10" shape-rendering="crispEdges" aria-hidden="true"><g fill="var(--gx-snow)" opacity=".9">' + s + '</g></svg>';
+}
+
+// ---------------------------------------------------------------- copy
+var BAL0 = 592446, GIFT = 122500;
+var SAY1 = 'Open your gift!', SAY2 = 'Open gift';
+var LETTER = '<p>Thank you to everyone who keeps using this little app, imperfect as it is.</p>'
+  + '<p>Feedback is welcome by email any time at <a class="gx-mail" href="mailto:gnldnd125850@gmail.com">gnldnd125850@gmail.com</a>, and we will take every word to heart.</p>'
+  + '<p class="sign">Merry Christmas!</p>';
+function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+
+// ---------------------------------------------------------------- the timeline (ms). One copy of every number
+var T = {
+  dim: [0, 200], bubbleOut: [0, 160],
+  fly: [40, 460], land: [460, 580], wobble: [580, 1000],
+  bow: [1000, 1300], lid: [1040, 1460], glow: [1060, 1500], spark: [1060, 1420],
+  coin0: 1080, coinGap: 30, coinDur: 460, coins: 10,           // arrivals 1,540 .. 1,810
+  count: [1540, 2340], chip: [1540, 3120],
+  // A: the letter comes out of the box once the coins are clear of where it will open
+  rise: [1500, 1750], unfold: [1800, 2100],
+  // B: the card is there first, the words arrive after the box opens
+  cardIn: [0, 260], reveal: 1300, revealGap: 60, revealDur: 260,
+  merry: [2000, 2420], snow: [2100, 2580],        // A
+  merryB: [1560, 1980], snowB: [1660, 2140],      // B: the band is already there, so they need not wait for the letter
+  close: 180
+};
+var SETTLE_A = 2580, SETTLE_B = 2340;
+function settleMs(l) { return l === 'B' ? SETTLE_B : SETTLE_A; }
+
+// ---------------------------------------------------------------- panel builder
+function usageHtml() {
+  return '<div class="tabs"><button class="tab on" tabindex="-1">Usage</button><button class="tab" tabindex="-1">Agents</button></div>'
+    + '<div class="inner">'
+    + meter('Weekly (7d)', '38%', 38, '4d5h left') + meter('Fable (7d)', '0%', 0, '4d5h left') + meter('Context', '26%', 26, '/ 1M')
+    + '<div class="stats"><div class="stat">' + I_CLOCK + '<div class="sval">16h 25m</div><div class="slabel">Active today</div></div>'
+    + '<div class="stat">' + I_BOLT + '<div class="sval">2.2M</div><div class="slabel">Tokens</div></div>'
+    + '<div class="stat">' + I_DOC + '<div class="sval">2k</div><div class="slabel">Requests</div></div></div>'
+    + '</div>';
+  function meter(l, v, w, sub) {
+    return '<div class="meter"><div class="mtop"><span class="mlabel">' + l + '</span><span class="mval">' + v + '</span></div>'
+      + '<div class="mbar"><i style="width:' + w + '%"></i></div><div class="msub">' + sub + '</div></div>';
+  }
+}
+function stageHtml(layout) {
+  var tag = '<div class="gx-tag">' + COIN + '<span class="gx-amt">+' + fmt(GIFT) + '</span><span class="gx-unit">credits</span>'
+    + '<button type="button" class="gx-x" aria-label="Close" title="Close">' + CHEV + '</button></div>';
+  var cast = '<div class="gx-cl gx-merry"><img alt="" data-k="merry"></div><div class="gx-cl gx-snowc"><img alt="" data-k="snowball"></div>';
+  var col = layout === 'B'
+    ? '<div class="gx-card" role="dialog" aria-label="A Christmas letter"><div class="gx-band"><div class="gx-slot">' + cast + '</div></div>'
+      + tag + '<div class="gx-rule"></div><div class="gx-letter">' + LETTER + '</div></div>'
+    : '<div class="gx-card" role="dialog" aria-label="A Christmas letter">' + tag + '<div class="gx-rule"></div><div class="gx-letter">' + LETTER + '</div></div>'
+      + '<div class="gx-ground"><div class="gx-slot">' + cast + '</div>' + snowSvg(262) + '</div>';
+  return '<div class="gx" data-layout="' + layout + '"><div class="gx-dim"></div><div class="gx-col">' + col + '</div>'
+    + '<div class="gx-box"><div class="gx-bi">'
+    + '<div class="gx-glow"></div>' + pix(NOTE, 3, 'gx-note')
+    + pix(BODY, 4, 'gx-bc') + pix(OPEN, 4, 'gx-bo') + '<div class="gx-in"></div>'
+    + pix(LID, 4, 'gx-lid') + pix(BOW, 4, 'gx-bow')
+    + '</div></div><div class="gx-fx"></div></div>';
+}
+var ALL = [];
+function settle() { ALL = ALL.filter(function (p) { return document.body.contains(p.el); }); ALL.forEach(function (p) { p.fitCredits(); }); }
+function panel(opt) {
+  // opt: theme, width, height, strip (header only), state: 'gift' | 'heart', layout, bal
+  var el = document.createElement('div');
+  el.className = 'pv ' + (opt.theme || 'dark') + (opt.strip ? ' strip' : '');
+  el.style.width = opt.width + 'px';
+  if (!opt.strip) el.style.height = opt.height + 'px';
+  el.innerHTML = '<div class="wrap"><div class="card">'
+    + '<div class="head"><div class="brand"><div class="mascot"><img src="crab-winter.png" alt="claude">'
+    + '<button type="button" class="bubble"></button></div>'
+    + '<div class="ttl"><button type="button" class="cc" title="Credits">' + COIN + '<span class="cc-bal"></span><span class="cc-unit">credits</span></button></div></div>'
+    + '<div class="hactions"><button type="button" class="toggle" tabindex="-1">' + CHEV + '</button></div></div>'
+    + (opt.strip ? '' : usageHtml() + stageHtml(opt.layout || 'A'))
+    + '</div></div>';
+  var p = {
+    el: el, opt: opt, layout: opt.layout || 'A',
+    head: el.querySelector('.head'), bubble: el.querySelector('.bubble'),
+    cc: el.querySelector('.cc'), bal: el.querySelector('.cc-bal'), coin: el.querySelector('.cc .cc-coin'),
+    gx: el.querySelector('.gx')
+  };
+  p.bal.textContent = fmt(opt.bal != null ? opt.bal : BAL0);
+  p.fitCredits = function () {
+    var c = p.cc; c.classList.remove('fit1', 'fit2');
+    if (c.scrollWidth > c.clientWidth) c.classList.add('fit1');
+    if (c.scrollWidth > c.clientWidth) c.classList.add('fit2');
+  };
+  ALL.push(p);
+  setBubble(p, opt.state || 'gift', false);
+  if (p.gx) wireStage(p);
+  return p;
+}
+function setBubble(p, state, pop) {
+  var b = p.bubble;
+  b.className = 'bubble';
+  b.style.transform = ''; b.style.opacity = '';
+  if (state === 'gift') {
+    b.innerHTML = pix(GLYPH, 2, 'gg') + '<span class="say1">' + SAY1 + '</span><span class="say2">' + SAY2 + '</span>';
+    b.classList.add('gift', 'say');
+    b.disabled = false; b.removeAttribute('aria-hidden');
+    fitBubble(p);
+  } else {
+    b.innerHTML = HEART;
+    b.disabled = true; b.setAttribute('aria-hidden', 'true');
+    b.removeAttribute('aria-label'); b.removeAttribute('title');
+  }
+  if (pop && !reduced()) {
+    void b.getBoundingClientRect(); b.classList.add('pop');
+    b.addEventListener('animationend', function f(e) {
+      if (e.animationName !== 'bubPop') return;
+      b.removeEventListener('animationend', f); b.classList.remove('pop');
+      if (state === 'gift') { var g = b.querySelector('.gg'); if (g) { g.classList.add('wig'); g.addEventListener('animationend', function () { g.classList.remove('wig'); }, { once: true }); } }
+    });
+  }
+}
+// the product's ladder (webview.js fitBubble): fits while the bubble's right edge stays 6px clear of the fold button
+function fitBubble(p) {
+  var b = p.bubble, tog = p.el.querySelector('.hactions');
+  if (!document.body.contains(p.el)) return;
+  b.classList.remove('fit1', 'fit2');
+  function room() { return tog.getBoundingClientRect().left - 6 - b.getBoundingClientRect().right; }
+  if (room() < 0) b.classList.add('fit1');
+  if (room() < 0) b.classList.add('fit2');
+  if (b.classList.contains('fit2')) { b.setAttribute('aria-label', SAY1); b.title = SAY1; }
+  else { b.removeAttribute('aria-label'); b.removeAttribute('title'); }
+}
+
+// ---------------------------------------------------------------- the stage
+var forceReduced = false, speed = 1;
+function reduced() { return forceReduced || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function rel(a, b) { var r = a.getBoundingClientRect(), o = b.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; }
+function q(p, s) { return p.gx.querySelector(s); }
+
+function wireStage(p) {
+  p.bubble.addEventListener('click', function () { if (p.bubble.classList.contains('gift')) openGift(p); });
+  q(p, '.gx-x').addEventListener('click', function (e) { e.stopPropagation(); closeGift(p); });
+  q(p, '.gx-dim').addEventListener('click', function () { if (p.playing) skip(p); else closeGift(p); });
+  p.gx.addEventListener('click', function (e) { if (p.playing && !e.target.closest('.gx-x')) skip(p); });
+  p.el.addEventListener('keydown', function (e) { if (e.key === 'Escape' && p.gx.classList.contains('on')) { if (p.playing) skip(p); else closeGift(p); } });
+}
+function setCastImages(p, still) {
+  [].forEach.call(p.gx.querySelectorAll('img[data-k]'), function (im) {
+    var k = im.getAttribute('data-k');
+    var want = 'mascot-' + k + (still ? '-still' : '') + '.png';
+    if (im.getAttribute('src') !== want) im.setAttribute('src', want);
+  });
+}
+// where everything ends up, in stage coordinates. The group is merry | box | snowball, centred on the slot
+var GROUP = { merryInk: 59.1, gap: 8, box: 48, snowLead: 22.8, snowInk: 51.4 };  // snowball mirrored: lead = its snowball, left of the body
+function layout(p) {
+  var slot = q(p, '.gx-slot'), sr = rel(slot, p.gx);
+  var total = GROUP.merryInk + GROUP.gap + GROUP.box + GROUP.gap + GROUP.snowLead + GROUP.snowInk;
+  var x0 = (sr.w - total) / 2;
+  var ground = p.layout === 'B' ? sr.h - 3 : sr.h - 5;          // B stands on the band's hairline; A in the snow
+  var m = q(p, '.gx-merry'), s = q(p, '.gx-snowc');
+  m.style.left = x0 + 'px'; m.style.bottom = (sr.h - ground) + 'px';
+  var boxX = x0 + GROUP.merryInk + GROUP.gap;
+  s.style.left = (boxX + GROUP.box + GROUP.gap + GROUP.snowLead) + 'px'; s.style.bottom = (sr.h - ground) + 'px';
+  p.boxAt = { x: sr.x + boxX, y: sr.y + ground - 56 + 1 };
+  var box = q(p, '.gx-box');
+  box.style.left = p.boxAt.x + 'px'; box.style.top = p.boxAt.y + 'px';
+}
+function resetStage(p) {
+  p.anims && p.anims.forEach(function (a) { try { a.cancel(); } catch (e) {} });
+  p.anims = []; p.playing = false;
+  clearTimeout(p.chipT); clearTimeout(p.endT);
+  if (p.chip) { p.chip.remove(); p.chip = null; }
+  q(p, '.gx-fx').innerHTML = '';
+  [].forEach.call(p.gx.querySelectorAll('.gx-card,.gx-card *,.gx-cl,.gx-box,.gx-bi,.gx-bi > *,.gx-dim'), function (n) { n.style.opacity = ''; n.style.transform = ''; n.style.zIndex = ''; });
+  p.gx.classList.remove('on');
+}
+// the end state with no motion: what a skip, a reduced-motion reader and section 3 all see
+function finalState(p) {
+  p.gx.classList.add('on');
+  layout(p);
+  var bo = q(p, '.gx-bo'), bc = q(p, '.gx-bc'), lid = q(p, '.gx-lid'), bow = q(p, '.gx-bow');
+  bc.style.opacity = '0'; bo.style.opacity = '1'; bow.style.opacity = '0';
+  lid.style.opacity = '0';
+  q(p, '.gx-note').style.opacity = '0';
+  p.bal.textContent = fmt(BAL0 + GIFT);
+  p.bubble.style.opacity = '0'; p.bubble.style.transform = 'scale(0)';
+}
+
+function openGift(p) {
+  if (p.playing || p.gx.classList.contains('on')) return;
+  resetStage(p);
+  setCastImages(p, reduced());
+  p.bal.textContent = fmt(BAL0);
+  if (reduced()) { finalState(p); showChip(p, false); focusClose(p); return; }
+  p.playing = true;
+  p.gx.classList.add('on');
+  layout(p);
+  var A = [], add = function (el, kf, t0, t1, ease, fill) {
+    var a = el.animate(kf, { delay: t0, duration: t1 - t0, easing: ease || 'linear', fill: fill || 'both' });
+    a.playbackRate = speed; A.push(a); return a;
+  };
+  p.anims = A;
+  var stage = p.gx, box = q(p, '.gx-box'), bi = q(p, '.gx-bi');
+  // 0: the gift leaves the bubble
+  add(q(p, '.gx-dim'), [{ opacity: 0 }, { opacity: 1 }], T.dim[0], T.dim[1], 'ease-out');
+  add(p.bubble, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.85)', opacity: 1, offset: .4 }, { transform: 'scale(0)', opacity: 0 }], T.bubbleOut[0], T.bubbleOut[1], 'ease-in');
+  // 40..460: the box flies from the glyph to its place, tossed up a little first
+  var g = rel(p.bubble.querySelector('.gg'), stage), k0 = g.w / 48;
+  var sx = g.x - p.boxAt.x, sy = g.y - p.boxAt.y - (56 * k0 - g.h);
+  add(box, [
+    { transform: 'translate(' + sx + 'px,' + sy + 'px) scale(' + k0 + ')', opacity: 1 },
+    { transform: 'translate(' + (sx * .55) + 'px,' + (sy * .55 - 46) + 'px) scale(' + ((k0 + 1) / 2) + ') rotate(-8deg)', offset: .45, easing: 'cubic-bezier(.4,0,.9,.6)' },
+    { transform: 'translate(0,0) scale(1)', opacity: 1 }
+  ], T.fly[0], T.fly[1], 'cubic-bezier(.2,.7,.4,1)');
+  // 460..580 land, 580..1000 wobble (the host's answer has this long to arrive)
+  add(bi, [{ transform: 'none' }, { transform: 'scale(1.1,.86)', offset: .35 }, { transform: 'scale(.96,1.05)', offset: .7 }, { transform: 'none' }], T.land[0], T.land[1], 'ease-out', 'none');
+  add(bi, [
+    { transform: 'none' }, { transform: 'rotate(-9deg)', offset: .14 }, { transform: 'rotate(8deg)', offset: .3 },
+    { transform: 'rotate(-7deg)', offset: .46 }, { transform: 'rotate(7deg) translateY(-2px)', offset: .62 },
+    { transform: 'translateY(-7px) scale(.97,1.04)', offset: .82 }, { transform: 'none' }
+  ], T.wobble[0], T.wobble[1], 'ease-in-out', 'none');
+  // 1000: the bow comes untied, the lid pops and comes to rest leaning behind the box
+  add(q(p, '.gx-bow'), [{ transform: 'none', opacity: 1 }, { transform: 'translate(-4px,-30px) rotate(-24deg) scale(.9)', opacity: 1, offset: .55 }, { transform: 'translate(-8px,-44px) rotate(-40deg) scale(.7)', opacity: 0 }], T.bow[0], T.bow[1], 'cubic-bezier(.2,.8,.3,1)');
+  add(q(p, '.gx-lid'), [
+    { transform: 'none', opacity: 1 }, { transform: 'translate(3px,-30px) rotate(-12deg)', opacity: 1, offset: .35, easing: 'cubic-bezier(.3,0,.7,1)' },
+    { transform: 'translate(30px,-40px) rotate(70deg) scale(.85)', opacity: 1, offset: .7 },
+    { transform: 'translate(46px,-26px) rotate(120deg) scale(.7)', opacity: 0 }
+  ], T.lid[0], T.lid[1], 'cubic-bezier(.2,.7,.4,1)');
+  add(q(p, '.gx-bc'), [{ opacity: 1 }, { opacity: 0 }], T.lid[0] + 60, T.lid[0] + 61);
+  add(q(p, '.gx-bo'), [{ opacity: 0 }, { opacity: 1 }], T.lid[0] + 60, T.lid[0] + 61);
+  // light
+  add(q(p, '.gx-glow'), [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: .3 }, { opacity: .5, transform: 'scale(1.05)', offset: .7 }, { opacity: 0, transform: 'scale(1.1)' }], T.glow[0], T.glow[1], 'ease-out');
+  add(q(p, '.gx-in'), [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .6 }, { opacity: 0 }], T.glow[0], T.glow[1] + 200, 'linear');
+  var fx = q(p, '.gx-fx');
+  var mouth = { x: p.boxAt.x + 24, y: p.boxAt.y + 24 };
+  for (var i = 0; i < 9; i++) {
+    var sp = document.createElement('div'); sp.innerHTML = pix(i % 3 === 1 ? SPARK2 : SPARK, 2); fx.appendChild(sp);
+    var ang = (-160 + i * (140 / 8)) * Math.PI / 180, dist = 34 + (i % 3) * 12, sz = i % 3 === 1 ? 6 : 10;
+    var tx = mouth.x + Math.cos(ang) * dist - sz / 2, ty = mouth.y + Math.sin(ang) * dist - sz / 2;
+    add(sp, [
+      { transform: 'translate(' + (mouth.x - sz / 2) + 'px,' + (mouth.y - sz / 2) + 'px) scale(0)', opacity: 1 },
+      { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(1.2)', opacity: 1, offset: .55 },
+      { transform: 'translate(' + tx + 'px,' + (ty - 6) + 'px) scale(0)', opacity: 0 }
+    ], T.spark[0] + i * 14, T.spark[1] + i * 14, 'cubic-bezier(.2,.8,.3,1)');
+  }
+  // coins: out of the box in a fountain, then into the header coin. They pass UNDER the header layer,
+  // so the last few pixels of each disappear into the coin rather than stacking on it
+  var target = rel(p.coin, stage);
+  for (var c = 0; c < T.coins; c++) {
+    var cn = document.createElement('div'); cn.className = 'cn'; cn.innerHTML = '<div>' + COIN + '</div>'; fx.appendChild(cn);
+    var lift = Math.max(24, Math.min(70, (mouth.y - target.y) * .25));
+    var spread = (c - (T.coins - 1) / 2) * 13, apexY = mouth.y - lift - (c % 3) * (lift / 4.4), t0 = T.coin0 + c * T.coinGap;
+    add(cn, [
+      { transform: 'translate(' + (mouth.x - 8) + 'px,' + (mouth.y - 8) + 'px) scale(.4)', opacity: 0 },
+      { transform: 'translate(' + (mouth.x - 8) + 'px,' + (mouth.y - 14) + 'px) scale(.7)', opacity: 1, offset: .06 },
+      { transform: 'translate(' + (mouth.x - 8 + spread) + 'px,' + apexY + 'px) scale(1)', opacity: 1, offset: .42, easing: 'cubic-bezier(.5,0,.75,.4)' },
+      { transform: 'translate(' + target.x + 'px,' + target.y + 'px) scale(1)', opacity: 1, offset: .99 },
+      { transform: 'translate(' + target.x + 'px,' + target.y + 'px) scale(1)', opacity: 0 }
+    ], t0, t0 + T.coinDur, 'cubic-bezier(.15,.7,.35,1)');
+    add(cn.firstChild, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(.15)' }, { transform: 'scaleX(1)' }], t0, t0 + 260, 'ease-in-out').effect.updateTiming({ iterations: 2 });
+    var land = t0 + T.coinDur;
+    add(p.coin, [{ transform: 'none' }, { transform: 'scale(1.28)', offset: .35 }, { transform: 'none' }], land - 10, land + 130, 'ease-out', 'none');
+  }
+  // the balance counts up from the first landing. One animation is the clock, so the 1/4 button and a skip both drive it
+  var clockEl = document.createElement('i'); fx.appendChild(clockEl);
+  var clock = add(clockEl, [{ opacity: 0 }, { opacity: 1 }], T.count[0], T.count[1], 'linear');
+  (function tick() {
+    if (!p.playing && clock.playState !== 'finished') return;
+    var t = clock.effect.getComputedTiming().progress;
+    var k = t == null ? (clock.playState === 'finished' ? 1 : 0) : t;
+    var e = 1 - Math.pow(1 - k, 3);
+    p.bal.textContent = fmt(BAL0 + GIFT * e);
+    if (clock.playState !== 'finished') requestAnimationFrame(tick);
+  })();
+  p.chipT = setTimeout(function () { showChip(p, true); }, T.chip[0] / speed);
+  // the letter
+  var card = q(p, '.gx-card'), cr = rel(card, stage);
+  if (p.layout === 'A') {
+    var note = q(p, '.gx-note');
+    add(note, [{ transform: 'translateY(14px)', opacity: 1 }, { transform: 'translateY(-34px)', opacity: 1 }], T.rise[0], T.rise[1], 'cubic-bezier(.2,.8,.3,1)');
+    add(note, [{ opacity: 1 }, { opacity: 0 }], T.unfold[0] + 40, T.unfold[0] + 120, 'linear', 'forwards');
+    // FLIP: the card starts as the note (30 x 21) at the top of its rise and opens to its own box
+    var nx = p.boxAt.x + 9 + 15, ny = p.boxAt.y + 20 - 34 + 10.5;
+    var dx = nx - (cr.x + cr.w / 2), dy = ny - (cr.y + cr.h / 2);
+    add(card, [
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + (30 / cr.w) + ',' + (21 / cr.h) + ')', opacity: 0 },
+      { transform: 'translate(' + (dx * .45) + 'px,' + (dy * .55) + 'px) scale(.42,.34)', opacity: 1, offset: .3 },
+      { transform: 'none', opacity: 1 }
+    ], T.unfold[0], T.unfold[1], 'cubic-bezier(.2,.8,.2,1)');
+  } else {
+    add(card, [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], T.cardIn[0], T.cardIn[1], 'cubic-bezier(.2,.8,.2,1)');
+    var parts = [card.querySelector('.gx-tag')].concat([].slice.call(card.querySelectorAll('.gx-rule, .gx-letter p')));
+    parts.forEach(function (n, i) {
+      var t0 = T.reveal + i * T.revealGap;
+      if (n.classList.contains('gx-tag')) {
+        // the close button is there from the first frame: only the amount waits
+        [].forEach.call(n.children, function (ch) { if (!ch.classList.contains('gx-x')) add(ch, [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], t0, t0 + T.revealDur, 'ease-out'); });
+      } else add(n, [{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], t0, t0 + T.revealDur, 'ease-out');
+    });
+  }
+  // the two Claudes join: the stocking one hops in from the left, the snowball rolls in from the right
+  var off = p.layout === 'B' ? 150 : 170;
+  add(q(p, '.gx-merry'), [
+    { transform: 'translate(' + (-off) + 'px,0)', opacity: 1 }, { transform: 'translate(' + (-off * .66) + 'px,-9px)', offset: .25 },
+    { transform: 'translate(' + (-off * .33) + 'px,0)', offset: .5 }, { transform: 'translate(' + (-off * .1) + 'px,-7px)', offset: .75 },
+    { transform: 'translate(0,0)', opacity: 1 }
+  ], (p.layout === 'B' ? T.merryB : T.merry)[0], (p.layout === 'B' ? T.merryB : T.merry)[1], 'linear');
+  add(q(p, '.gx-snowc'), [{ transform: 'translate(' + off + 'px,0)', opacity: 1 }, { transform: 'translate(0,0)', opacity: 1 }], (p.layout === 'B' ? T.snowB : T.snow)[0], (p.layout === 'B' ? T.snowB : T.snow)[1], 'cubic-bezier(.25,.6,.35,1)');
+  p.endT = setTimeout(function () { done(p); }, (settleMs(p.layout) + 20) / speed);
+}
+function showChip(p, animate) {
+  if (p.chip) p.chip.remove();
+  var chip = document.createElement('div'); chip.className = 'gx-chip'; chip.textContent = '+' + fmt(GIFT);
+  p.head.appendChild(chip);
+  var r = rel(p.cc, p.head);
+  chip.style.left = (r.x + 2) + 'px'; chip.style.top = (r.y + r.h + 3) + 'px';
+  p.chip = chip;
+  var hold = (T.chip[1] - T.chip[0] - 180);
+  if (!animate) { chip.style.opacity = '1'; p.chipT = setTimeout(function () { chip.remove(); if (p.chip === chip) p.chip = null; }, 1400); return; }
+  var a1 = chip.animate([{ opacity: 0, transform: 'translateY(-4px) scale(.6)' }, { opacity: 1, transform: 'translateY(0) scale(1.12)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+  var a2 = chip.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-3px)' }], { delay: hold, duration: 180, fill: 'forwards' });
+  [a1, a2].forEach(function (a) { a.playbackRate = speed; p.anims.push(a); });
+  a2.finished.then(function () { chip.remove(); if (p.chip === chip) p.chip = null; }, function () {});
+}
+function done(p) {
+  p.playing = false;
+  focusClose(p);
+}
+function focusClose(p) { var x = q(p, '.gx-x'); if (x && p.opt.interactive) x.focus({ preventScroll: true }); }
+function skip(p) {
+  if (!p.playing) return;
+  clearTimeout(p.chipT); clearTimeout(p.endT);
+  p.anims.forEach(function (a) { try { a.finish(); } catch (e) {} });
+  p.playing = false;
+  p.bal.textContent = fmt(BAL0 + GIFT);
+  if (!p.chip) showChip(p, false);
+  focusClose(p);
+}
+function closeGift(p) {
+  if (!p.gx.classList.contains('on')) return;
+  var end = function () {
+    resetStage(p);
+    p.bal.textContent = fmt(BAL0 + GIFT);
+    setBubble(p, 'heart', true);
+  };
+  if (reduced()) { end(); return; }
+  var a = p.gx.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.close, easing: 'ease-in', fill: 'forwards' });
+  a.finished.then(function () { a.cancel(); end(); });
+}
+
+// ---------------------------------------------------------------- section 1
+var s1 = [];
+function buildS1() {
+  var row = document.getElementById('s1Row'); row.innerHTML = '';
+  s1 = [];
+  ['dark', 'light'].forEach(function (th) {
+    var f = document.createElement('div'); f.className = 'fig';
+    f.innerHTML = '<div class="lb">' + (th === 'dark' ? 'Dark' : 'Light') + ', 300px</div>';
+    var p = panel({ theme: th, width: 300, height: 446, state: 'gift' });
+    f.appendChild(p.el); row.appendChild(f);
+    setBubble(p, 'gift', true); s1.push(p);
+  });
+  var lad = document.getElementById('s1Ladder'); lad.innerHTML = '';
+  [[300, 'Open your gift!'], [220, 'Open gift'], [182, '상자만']].forEach(function (w) {
+    var f = document.createElement('div'); f.className = 'fig';
+    f.innerHTML = '<div class="lb">' + w[0] + 'px: ' + w[1] + '</div>';
+    var p = panel({ theme: 'dark', width: w[0], strip: true, state: 'gift' });
+    f.appendChild(p.el); lad.appendChild(f);
+    setBubble(p, 'gift', false); s1.push(p);
+  });
+}
+document.getElementById('s1Replay').addEventListener('click', function () { s1.forEach(function (p) { setBubble(p, 'gift', true); }); });
+
+// ---------------------------------------------------------------- section 2
+var st = { layout: 'A', theme: 'dark' }, s2p = null;
+function buildS2() {
+  var fig = document.getElementById('s2Fig'); fig.innerHTML = '';
+  s2p = panel({ theme: st.theme, width: 300, height: 520, state: 'gift', layout: st.layout, interactive: true });
+  fig.appendChild(s2p.el);
+  setCastImages(s2p, reduced());
+  fitBubble(s2p);
+  settle();
+  drawTl();
+}
+function segs(id, key, after) {
+  var g = document.getElementById(id);
+  g.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call(g.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    after(b.getAttribute('data-v'));
+  });
+}
+segs('s2Lay', 'layout', function (v) { st.layout = v; buildS2(); });
+segs('s2Th', 'theme', function (v) { st.theme = v; buildS2(); });
+segs('s2Sp', 'speed', function (v) { speed = Number(v); });
+document.getElementById('s2Rm').addEventListener('change', function (e) { forceReduced = e.target.checked; buildS2(); buildS3(); });
+document.getElementById('s2Replay').addEventListener('click', function () {
+  resetStage(s2p); setBubble(s2p, 'gift', false); s2p.bal.textContent = fmt(BAL0);
+  requestAnimationFrame(function () { openGift(s2p); playHead(); });
+});
+document.getElementById('s2Reset').addEventListener('click', function () {
+  resetStage(s2p); s2p.bal.textContent = fmt(BAL0); setBubble(s2p, 'gift', true);
+});
+// the beats, listed; the one playing is marked
+function beats() {
+  var B = st.layout === 'B';
+  return [
+    [T.fly[0], T.land[1], '상자가 말풍선에서 나와 날아와 착지'],
+    [T.wobble[0], T.wobble[1], '흔들림 세 번. 호스트가 지급을 확정할 시간'],
+    [T.bow[0], T.glow[1], '리본이 풀리고 뚜껑이 튀고 빛'],
+    [T.coin0, T.count[1], '동전 10개가 잔액 동전으로, 잔액이 오르고 +122,500 표'],
+    B ? [T.reveal, T.reveal + 4 * T.revealGap + T.revealDur, '편지 글이 한 줄씩'] : [T.rise[0], T.unfold[1], '봉투가 상자에서 올라와 편지로 펼쳐짐'],
+    B ? [T.merryB[0], T.snowB[1], '두 클로드가 그림 칸 양쪽에서 들어옴'] : [T.merry[0], T.snow[1], '두 클로드가 눈 위로 들어옴']
+  ];
+}
+function drawTl() {
+  var tl = document.getElementById('s2Tl');
+  tl.innerHTML = '<ol class="bt">' + beats().map(function (b) {
+    return '<li data-a="' + b[0] + '" data-b="' + b[1] + '"><span>' + fmt(b[0]) + '-' + fmt(b[1]) + '</span>' + b[2] + '</li>';
+  }).join('') + '</ol>';
+  document.getElementById('s2Ms').innerHTML = reduced()
+    ? '동작 줄이기: 움직임 <b>0ms</b>. 끝 장면이 바로 뜨고, <b>+122,500</b> 표만 1,400ms 떠 있다가 사라집니다.'
+    : '전체 <b>' + fmt(settleMs(st.layout)) + 'ms</b>. 편지는 <b>' + fmt(st.layout === 'A' ? T.unfold[1] : T.reveal + 4 * T.revealGap + T.revealDur) + 'ms</b>부터 읽힙니다. 재생 중 한 번 누르면 끝으로.';
+}
+function playHead() {
+  if (reduced() || !s2p.playing) return;
+  var lis = [].slice.call(document.querySelectorAll('#s2Tl li'));
+  var clk = document.getElementById('s2Tl').animate([{ opacity: 1 }, { opacity: 1 }], { duration: settleMs(st.layout) });
+  clk.playbackRate = speed; s2p.anims.push(clk);
+  (function f() {
+    var t = clk.currentTime == null ? 1e9 : clk.currentTime;
+    lis.forEach(function (li) { li.classList.toggle('now', t >= +li.getAttribute('data-a') && t <= +li.getAttribute('data-b') && clk.playState === 'running'); });
+    if (clk.playState === 'running') requestAnimationFrame(f);
+  })();
+}
+document.getElementById('s2Fig').addEventListener('click', function (e) {
+  if (e.target.closest('.bubble.gift')) requestAnimationFrame(playHead);
+});
+
+// ---------------------------------------------------------------- section 3
+function buildS3() {
+  var row = document.getElementById('s3Row'); row.innerHTML = '';
+  [['A', 'dark'], ['A', 'light'], ['B', 'dark'], ['B', 'light']].forEach(function (c) {
+    var f = document.createElement('div'); f.className = 'fig';
+    f.innerHTML = '<div class="lb">' + c[0] + ', ' + (c[1] === 'dark' ? 'Dark' : 'Light') + '</div>';
+    var p = panel({ theme: c[1], width: 300, height: 470, state: 'gift', layout: c[0] });
+    f.appendChild(p.el); row.appendChild(f);
+    setCastImages(p, reduced());
+    finalState(p);
+    p.gx.querySelector('.gx-x').addEventListener('click', function () { setTimeout(function () { finalAgain(p); }, 1600); });
+  });
+  var aft = document.getElementById('s3After'); aft.innerHTML = '';
+  ['dark', 'light'].forEach(function (th) {
+    var f = document.createElement('div'); f.className = 'fig';
+    f.innerHTML = '<div class="lb">' + (th === 'dark' ? 'Dark' : 'Light') + ', 받은 뒤</div>';
+    var p = panel({ theme: th, width: 300, strip: true, state: 'heart', bal: BAL0 + GIFT });
+    f.appendChild(p.el); aft.appendChild(f);
+  });
+}
+function finalAgain(p) { if (!document.body.contains(p.el)) return; setCastImages(p, reduced()); finalState(p); }
+
+buildS1(); buildS2(); buildS3(); settle();
+window.addEventListener('resize', function () { s1.forEach(fitBubble); });
+})();
+</script>
+</body>
+</html>

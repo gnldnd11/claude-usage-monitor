@@ -1018,15 +1018,15 @@
     e.style.background = p >= WARN_AT ? grad(p) : '';
   }
 
-  // count-up tween: from → to over 500ms
-  function tween(id, from, to, fmt) {
+  // count-up tween: from → to over 500ms, or over `ms` when a caller paces it (the gift's count)
+  function tween(id, from, to, fmt, ms) {
     var e = el(id); if (!e) return;
     if (from == null || from === to) { e.textContent = fmt(to); return; }
     // the newest animation owns the element: an older loop still running stops instead of making
     // writes the newer loop overwrites in the same frame anyway (rAF runs in request order).
     // Taken only here, so a same-value push leaves a running count to finish on its own
     var tok = e._tw = (e._tw || 0) + 1;
-    var dur = 500, t0 = null;
+    var dur = ms || 500, t0 = null;
     function step(ts) {
       if (e._tw !== tok) return;
       if (t0 == null) t0 = ts;
@@ -1078,7 +1078,7 @@
       + 'Click for games';
   }
   function renderCredits(c) {
-    if (_hold) { _ccHeld = c; return; } // a round is still being paced: the header waits for the cards
+    if (_hold || _giftHold) { _ccHeld = c; return; } // a round (or the gift) is still being paced: the header waits for it
     var box = el('hdCredits'), balEl = el('ccBal'); if (!box || !balEl || !c) return;
     var bal = Math.max(0, Math.floor(c.balance || 0));
     var frac = Math.min(Math.max(c.frac || 0, 0), 0.999);
@@ -1131,7 +1131,17 @@
   var BUBBLE_HEART = (el('bubble') || {}).innerHTML || '';
   var BUBBLE_SAYS = 'Check your weekly recap';
   var BUBBLE_TEXT = '<span class="say1">Check your weekly recap!</span><span class="say2">Weekly recap</span>';
-  var _bubble = '';                  // '' until a letter exists at all, then 'letter' or 'heart'
+  // THE CHRISTMAS GIFT OF 2026 IS A FOURTH STATE OF THE SAME BUTTON (gift.js, giftscene.js), and it
+  // outranks the letter: gift, then an unread recap, then the heart. What says it is the host's
+  // `gift.waiting`, and nothing here knows a date. It is a one-off and goes with gift.js
+  var BUBBLE_GIFT = (el('cucGift') || {}).innerHTML || '';
+  var GIFT_SAYS = 'Open your gift!';
+  var GIFT_TEXT = '<span class="say1">Open your gift!</span><span class="say2">Open gift</span>';
+  var _bubble = '';                  // '' until a letter or the gift exists, then 'gift', 'letter' or 'heart'
+  // The last push's two inputs. The stage owns the bubble while it is up, and when it comes down the
+  // bubble is drawn from what was pushed meanwhile (the claim's own push has turned the box off)
+  var _bubbleIn = { r: null, g: null };
+  var _bubblePop = false;            // the heart that comes back from the stage pops once (giftscene.js)
   // THE FIT LADDER, the same shape as fitCredits above: the long line, then the short one, then the
   // glyph. It fits while the bubble's right edge stays 6px clear of the fold button's box (.hactions),
   // which is the one thing to its right that it may not cover. A bubble that measures nothing (not
@@ -1151,48 +1161,73 @@
     if (room() < 0) b.classList.add('fit1');
     if (room() < 0) b.classList.add('fit2');
     var bare = b.classList.contains('fit2');
-    if (bare) { b.setAttribute('aria-label', BUBBLE_SAYS); b.title = BUBBLE_SAYS; }
+    var says = _bubble === 'gift' ? GIFT_SAYS : BUBBLE_SAYS;
+    if (bare) { b.setAttribute('aria-label', says); b.title = says; }
     else { b.removeAttribute('aria-label'); b.removeAttribute('title'); }
   }
-  function renderBubble(r) {
+  function renderBubble(r, g) {
+    _bubbleIn = { r: r, g: g };
     var b = el('bubble'); if (!b) return;
-    if (!r || !r.n) return;          // see above: there is no letter, so there is nothing to say
-    var want = r.unread > 0 ? 'letter' : 'heart';
-    if (want === _bubble) return;    // a push every ten seconds may not replay the pop
+    if (_gift && _gift.up()) return;  // the stage has the bubble; it is drawn again when the stage goes
+    var want = bubbleWant(r, g);
+    if (!want || want === _bubble) return;  // see above; and a push every ten seconds may not replay the pop
     _bubble = want;
-    if (want === 'letter') {
-      if (BUBBLE_LETTER) b.innerHTML = BUBBLE_LETTER + BUBBLE_TEXT;
-      b.classList.add('letter', 'say');
-      b.disabled = false;
-      b.removeAttribute('aria-hidden');
-      b.removeAttribute('aria-label');
-      b.removeAttribute('title');
-      fitBubble();
-      // one pop, on the first paint after it arrived. The class is dropped on animationend below,
-      // so it is the arrival that plays it and never a later push
-      if (!_reduceMotion) { b.classList.remove('pop'); void b.getBoundingClientRect(); b.classList.add('pop'); }
-    } else {
-      if (BUBBLE_HEART) b.innerHTML = BUBBLE_HEART;
-      b.classList.remove('letter', 'say', 'fit1', 'fit2');
-      b.classList.remove('pop');
-      // ...and the tab stop goes with it. A heart does nothing, and a control that does nothing is
-      // a stop a keyboard reader has to pass through to get to the credits button
-      b.disabled = true;
-      b.setAttribute('aria-hidden', 'true');
-      b.removeAttribute('aria-label');
-      b.removeAttribute('title');
-    }
+    if (want === 'heart') paintHeart(b); else paintSaying(b, want);
+  }
+  // Which state the two inputs ask for. With no letter and no gift this is '' until something has
+  // been shown, which is the first thing above (nothing touched); a gift that has gone leaves the heart
+  function bubbleWant(r, g) {
+    if (g && g.waiting) return 'gift';
+    if (r && r.n) return r.unread > 0 ? 'letter' : 'heart';
+    return _bubble ? 'heart' : '';
+  }
+  function paintSaying(b, want) {
+    var gift = want === 'gift', glyph = gift ? BUBBLE_GIFT : BUBBLE_LETTER;
+    if (glyph) b.innerHTML = glyph + (gift ? GIFT_TEXT : BUBBLE_TEXT);
+    // the other saying state's classes go: their fit was measured on a different line of text
+    b.classList.remove(gift ? 'letter' : 'gift', 'fit1', 'fit2');
+    b.classList.add(want, 'say');
+    b.disabled = false;
+    b.removeAttribute('aria-hidden');
+    b.removeAttribute('aria-label');
+    b.removeAttribute('title');
+    fitBubble();
+    // one pop, on the first paint after it arrived. The class is dropped on animationend below,
+    // so it is the arrival that plays it and never a later push
+    if (!_reduceMotion) { b.classList.remove('pop'); void b.getBoundingClientRect(); b.classList.add('pop'); }
+  }
+  function paintHeart(b) {
+    if (BUBBLE_HEART) b.innerHTML = BUBBLE_HEART;
+    b.classList.remove('letter', 'gift', 'say', 'fit1', 'fit2');
+    b.classList.remove('pop');
+    // ...and the tab stop goes with it. A heart does nothing, and a control that does nothing is
+    // a stop a keyboard reader has to pass through to get to the credits button
+    b.disabled = true;
+    b.setAttribute('aria-hidden', 'true');
+    b.removeAttribute('aria-label');
+    b.removeAttribute('title');
+    // the one heart that pops is the one the gift's stage hands back (spec: it returns with bubPop)
+    if (_bubblePop && !_reduceMotion) { void b.getBoundingClientRect(); b.classList.add('pop'); }
+  }
+  // the gift's glyph wiggles once when its pop has ended (and on hover, which is CSS's)
+  function wiggleGift() {
+    var g = _bubbleEl && _bubbleEl.querySelector('.gg');
+    if (!g) return;
+    g.classList.remove('wig'); void g.getBoundingClientRect(); g.classList.add('wig');
   }
   var _bubbleEl = el('bubble');
   if (_bubbleEl) {
     _bubbleEl.addEventListener('animationend', function (e) {
-      if (e.animationName === 'bubPop') { _bubbleEl.classList.remove('pop'); fitBubble(); }
+      if (e.animationName === 'bubPop') { _bubbleEl.classList.remove('pop'); fitBubble(); if (_bubble === 'gift') wiggleGift(); }
+      else if (e.animationName === 'gWig' && e.target && e.target.classList) e.target.classList.remove('wig');
     });
     // The press asks the HOST to open the letter and says nothing about which one: the newest
     // unread is the host's answer (extension.js), and a page that named an id would be the panel
     // deciding which week the reader wanted. Guarded on the state as well as on `disabled`,
     // because a disabled button is the browser's refusal and this is the product's
+    // ...and the gift's press is the stage's, which posts openGift and nothing else
     _bubbleEl.addEventListener('click', function () {
+      if (_bubble === 'gift') { var gs = giftScene(); if (gs) gs.press(); return; }
       if (_bubble !== 'letter') return;
       vscode.postMessage({ type: 'openLetter' });
     });
@@ -1222,6 +1257,9 @@
   // screen can say, so it does not name names
   var HELD_ELSEWHERE = 'Another table is holding these credits';
   var _hold = false, _ccHeld = null;  // the header waits for a reply's settle (see renderCredits)
+  // ...and for the gift's count, which is a hold of its own so that a game settling meanwhile cannot
+  // let the gift's push through before the first coin has landed (giftscene.js)
+  var _giftHold = false;
   var _reqN = {};                     // per game: the number of the last request sent
   // What the OTHER games still have riding, per game. Every game bets from one purse but a stake
   // does not leave the balance until its round settles, so the header number is not what this game
@@ -1692,12 +1730,12 @@
   }
   // a game result is not an earning: move the header number quietly, then judge any held push
   // against it
-  function setCreditsQuiet(bal) {
+  function setCreditsQuiet(bal, ms) {
     var balEl = el('ccBal'); if (!balEl) return;
     bal = Math.max(0, Math.floor(bal));
     var was = prev.cr; prev.cr = bal;
     balEl.textContent = fmtInt(bal); fitCredits();
-    if (was != null && was !== bal && !_reduceMotion) tween('ccBal', was, bal, fmtInt);
+    if (was != null && was !== bal && !_reduceMotion) tween('ccBal', was, bal, fmtInt, ms);
   }
   // Leaving a game (back to the list, or out of the games area): let any held header push through,
   // or the header number stays frozen at what it showed mid-deal.
@@ -1713,6 +1751,52 @@
     _hold = false;
     if (m && typeof m.balance === 'number') setCreditsQuiet(m.balance);
     if (_ccHeld) { var h = _ccHeld; _ccHeld = null; renderCredits(h); }
+  }
+
+  // --- the Christmas gift of 2026: the stage is giftscene.js's, and this is what it is handed ------
+  //
+  // Built the first time it is asked for, because the factory is giftscene.js's and a page that was
+  // rendered without that script (tools/shoot-panels.mjs builds its own) simply has no gift to open.
+  // THE HEADER IS HELD FROM THE PRESS: the claim's push lands milliseconds after it, and the header
+  // must show the old balance until the first coin reaches it, then count up to the host's figure
+  // over the scene's own 800ms. A large jump, so there is no coin flip (CC_LANDING_JUMP) either way.
+  var _gift;
+  function giftScene() {
+    if (_gift === undefined) _gift = typeof window.CUCGift === 'function' ? window.CUCGift(giftDeps()) : null;
+    return _gift;
+  }
+  function giftDeps() {
+    var b = el('bubble'), card = b && b.closest ? b.closest('.card') : null, tpl = el('cucGift');
+    var at = function (k) { return (tpl && tpl.getAttribute(k)) || ''; };
+    return {
+      card: card, head: card ? card.querySelector('.head') : null, bubble: b,
+      cc: el('hdCredits'), coin: document.querySelector('#hdCredits .cc-coin'),
+      coinSvg: COIN_FULL, chevron: ASSET_UI.chevron || '',
+      art: { merry: at('data-merry'), snowball: at('data-snowball'), merryStill: at('data-merry-still'), snowballStill: at('data-snowball-still') },
+      reduced: function () { return _reduceMotion; },
+      esc: esc, fmtInt: fmtInt,
+      letter: function () { return _bubbleIn.g && _bubbleIn.g.letter; },
+      post: function (m) { vscode.postMessage(m); },
+      hold: function () { _giftHold = true; },
+      settle: settleGiftHeader,
+      closed: function (pop) { _bubblePop = !!pop; renderBubble(_bubbleIn.r, _bubbleIn.g); _bubblePop = false; }
+    };
+  }
+  // The scene's one way to move the header: to `bal` over `ms`, or at once (which also stops a count
+  // still running, for a skip), then the push that waited behind the hold. `bal` null only lets go
+  function settleGiftHeader(bal, ms) {
+    _giftHold = false;
+    if (typeof bal === 'number') {
+      var e = el('ccBal');
+      if (ms || !e) setCreditsQuiet(bal, ms);
+      else {
+        // at once means no tween at all: setCreditsQuiet would start its own 500ms one from the old figure
+        e._tw = (e._tw || 0) + 1;
+        prev.cr = Math.max(0, Math.floor(bal));
+        e.textContent = fmtInt(prev.cr); fitCredits();
+      }
+    }
+    if (!_hold && _ccHeld) { var h = _ccHeld; _ccHeld = null; renderCredits(h); }
   }
 
   // --- messages to the host. The request number is this file's to keep: a panel only has to tell
@@ -1762,6 +1846,8 @@
     return true;
   }
   document.addEventListener('keydown', function (e) {
+    // the gift's stage covers the card, so while it is up every key is its own (giftscene.js, key)
+    if (_gift && _gift.key(e)) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     var t = e.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
     if (document.querySelector('.sheet:not([hidden])')) return;
@@ -3283,7 +3369,7 @@
     renderCredits(d.credits);
     // the one mark on this panel that is about a week that is OVER (recap.js). Two numbers, and
     // with no letter in the record it changes nothing at all
-    renderBubble(d.recap);
+    renderBubble(d.recap, d.gift);
 
     renderFreshness(d);
 
@@ -3335,6 +3421,8 @@
       if (p.node) p.receive(m);
     }
     else if (m.type === 'weekly') renderWeekly(m.data);
+    // the Christmas gift's answer: the stage draws it, and with no stage only the header moves
+    else if (m.type === 'gift') { var gs = giftScene(); if (gs) gs.receive(m); else settleGiftHeader(m.balance); }
     else if (m.type === 'openSettings') { var s = el('settingsSheet'); if (s) s.hidden = !s.hidden; }
   });
 
@@ -4153,6 +4241,8 @@
     if (live && live.node && live.resize && !_hold) live.resize();
     // the header's room moved, so the waiting bubble may need a shorter line, or may have room again
     fitBubble();
+    // ...and a letter that stands open keeps its two Claudes and its box on the snow under it
+    if (_gift && _gift.up()) _gift.resize();
   }
   var _rzt;
   if (window.ResizeObserver) { new ResizeObserver(function () { clearTimeout(_rzt); _rzt = setTimeout(applyResponsive, 160); }).observe(document.body); }

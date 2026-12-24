@@ -326,6 +326,26 @@ human·monster 그림에는 안 나온다. 보려면 `measure-appearance-crab`.
 그림은 사용자가 준다. 새 그림은 GIF 를 잉크에 맞춰 자르고 투명 여백만 붙여 몸 높이를 기존 그림과 맞춘다
 (`tools/fit-mascot.mjs --pad`, 픽셀은 안 건드림). 이모지·SF Symbol을 쓰지 않는다.
 
+## 크리스마스 선물 (2026 한정, 1.59.0)
+
+헤더 말풍선의 하트 자리에 픽셀 선물 상자가 뜨고, 누르면 상자가 열리며 **122,500 크레딧**과 영문 편지가 나온다.
+기간은 **읽는 사람 PC 의 현지 날짜로 2026-12-24 부터 2027-01-01 까지**(양 끝 포함)이고 **PC 하나(크레딧 원장 하나)에 한 번**이다.
+2027-01-02 부터는 호스트가 상자를 아예 내보내지 않으므로 코드를 지우지 않아도 저절로 사라진다. 지울 때는 아래를 한꺼번에 뺀다.
+
+| 무엇 | 어디 |
+|---|---|
+| 기간·수령 판정·금액·편지 문구·메일 주소 | `gift.js` (호스트, 순수 모듈) |
+| 원장 기록 `gift: { 'xmas-2026': 1 }` 의 정리·병합·잔액 항 | `credits.js` (`gift.clean` / `merge` / `netOf`) |
+| 메시지 `openGift`·`giftMail`, 푸시의 `gift` | `extension.js` |
+| 여는 장면 (승인된 시안 `docs/xmas-gift-mockup/` A안을 그대로 옮김) | `giftscene.js` (웹뷰), `styles.js` 맨 끝 `.gx` 블록 |
+| 말풍선의 네 번째 상태, 헤더 잔액 붙잡기 | `webview.js` (`renderBubble`, `settleGiftHeader`) |
+| 글리프·그림 | `icons.js` 의 `gift`, `mascot-merry-still.png`, `mascot-snowball-still.png` |
+| 시험 | `test/gift.test.js`, `test/host.test.js` 의 gift 넷, `test/webview/games/_gift.js` |
+
+**금액은 기록에 없다.** 기록은 「이 PC 가 열었다」는 고정 키 하나이고 병합은 합집합이라, 창 두 개가 동시에 눌러도 키는 하나고 잔액에는 `gift.netOf` 가 한 번만 더한다.
+**편지의 메일 주소는 사용자가 이 편지에만 쓰라고 준 것이다.** 로그·공유 서버·다른 화면에 내보내지 않는다.
+웹뷰 시험 하네스는 선물 시계를 6월로 고정한다(`table.test.js`, `GIFT_AT`). 안 그러면 기간 중에 돌린 시험에서 모든 헤더에 상자가 뜬다.
+
 ---
 
 ## 검증

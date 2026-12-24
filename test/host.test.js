@@ -29,6 +29,7 @@ let statusBar = null;   // the status bar item activate() makes, so a test can r
 // prints the week", which is what the no-window fallback is about
 const config = {};
 const logged = []; // the output channel, kept: a fault the player is not shown has to be findable here
+const opened = []; // every URI the host handed vscode.env.openExternal
 const vscode = {
   window: {
     createOutputChannel: () => ({ appendLine: (l) => logged.push(l), show() {}, dispose() {} }),
@@ -40,8 +41,13 @@ const vscode = {
     setStatusBarMessage() {}, showInformationMessage() {}, showWarningMessage() {}
   },
   commands: { executeCommand: () => Promise.resolve(), registerCommand: noop },
+  // what the Christmas letter's address opens. Kept, because WHERE it goes is the test
+  env: { openExternal: (u) => { opened.push(String(u)); return Promise.resolve(true); } },
   workspace: { onDidChangeConfiguration: noop, getConfiguration: () => ({ get: (k, d) => (k in config ? config[k] : d), update: () => Promise.resolve() }), workspaceFolders: undefined },
-  Uri: { joinPath: (base, ...p) => ({ fsPath: path.join(base.fsPath, ...p), toString() { return 'file://' + this.fsPath; } }) },
+  Uri: {
+    joinPath: (base, ...p) => ({ fsPath: path.join(base.fsPath, ...p), toString() { return 'file://' + this.fsPath; } }),
+    parse: (str) => ({ toString() { return str; } })
+  },
   StatusBarAlignment: { Left: 1 },
   ConfigurationTarget: { Global: 1 },
   ThemeColor: function () {}
@@ -2322,6 +2328,108 @@ test('a percentage that is not a figure is no reading at all, and the log says s
   assert.equal(lastPush().sd.used_percentage, 44, 'a string numeral is converted, not refused');
   const curve = ext._test.forecast.curve('seven_day', H);
   assert.ok(curve && curve.length === 1 && curve[0][0] === 44, 'and it reaches the pace series as a number');
+});
+
+// --- the Christmas gift of 2026, through the real dispatch ----------------------------------------
+//
+// The clock is set for each test and put back after it, so this lane says the same thing on any
+// day it is run: the real one is inside the window on 2026-12-24 and outside it a week later.
+// Moments are built off the local fields, which is how the window is read (gift.js)
+const giftAt = (y, mo, d, h) => new Date(y, mo - 1, d, h || 0).getTime();
+// the letter as it reaches the panel: the push and the reply both carry it while the box is offered
+const GIFT_LETTER = JSON.parse(JSON.stringify(require(path.join(ROOT, 'gift.js')).LETTER));
+function withGiftClock(t, fn) {
+  ext._test.setGiftClock(() => t);
+  try { return fn(); } finally { ext._test.setGiftClock(null); }
+}
+function openGift() {
+  const from = posted.length;
+  onMessage({ type: 'openGift' });
+  const replies = posted.slice(from).filter((m) => m.type === 'gift');
+  assert.equal(replies.length, 1, 'one reply per press');
+  const pushes = posted.slice(from).filter((m) => m.type === 'data');
+  assert.ok(pushes.length >= 1, 'no data push after the press');
+  assert.ok(posted.indexOf(replies[0]) < posted.indexOf(pushes[0]), 'the push went out before the reply');
+  return replies[0];
+}
+const giftRec = () => (gs.data[LEDGER] || {}).gift;
+
+test('gift: before Christmas Eve the header offers nothing and a press writes nothing', () => {
+  withGiftClock(giftAt(2026, 12, 23, 23), () => {
+    onMessage({ type: 'ready' });
+    assert.deepEqual(lastPush().gift, { waiting: false });
+    const before = lastHeaderBalance();
+    const bankBefore = JSON.stringify(bank());
+    const r = openGift();
+    assert.equal(r.granted, 0);
+    assert.equal(r.reason, 'closed');
+    assert.equal(r.letter, null);
+    assert.equal(r.balance, before);
+    assert.equal(lastHeaderBalance(), before);
+    assert.equal(giftRec() == null, true, 'a closed window wrote a claim');
+    assert.equal(JSON.stringify(bank()), bankBefore);
+  });
+});
+
+test('gift: on Christmas Eve the box is offered, opens once for 122,500, and nothing else moves', () => {
+  withGiftClock(giftAt(2026, 12, 24, 9), () => {
+    onMessage({ type: 'ready' });
+    assert.deepEqual(lastPush().gift, { waiting: true, letter: GIFT_LETTER });
+    const before = lastHeaderBalance();
+    const bankBefore = JSON.stringify(bank());
+    const rest = () => { const l = JSON.parse(JSON.stringify(gs.data[LEDGER])); delete l.gift; return JSON.stringify(l); };
+    const restBefore = rest();
+    const r = openGift();
+    assert.equal(r.granted, 122500);
+    assert.equal(r.reason, null);
+    assert.equal(r.balance, before + 122500, 'the reply\'s balance is not the old one plus the gift');
+    assert.equal(lastHeaderBalance(), before + 122500, 'the header and the reply disagree');
+    assert.deepEqual(r.letter, GIFT_LETTER);
+    assert.deepEqual(giftRec(), { 'xmas-2026': 1 }, 'the claim was not written at once');
+    assert.equal(JSON.stringify(bank()), bankBefore, 'the gift went through the bank');
+    assert.equal(rest(), restBefore, 'another part of the ledger moved');
+    assert.deepEqual(lastPush().gift, { waiting: false }, 'the box is still offered after it was opened');
+    // the second press, on the same day and on New Year's Day: refused, nothing paid
+    const r2 = openGift();
+    assert.equal(r2.granted, 0);
+    assert.equal(r2.reason, 'claimed');
+    assert.equal(r2.balance, before + 122500);
+  });
+  withGiftClock(giftAt(2027, 1, 1, 22), () => {
+    const was = lastHeaderBalance();
+    const r3 = openGift();
+    assert.equal(r3.granted, 0);
+    assert.equal(r3.reason, 'claimed');
+    assert.equal(lastHeaderBalance(), was);
+    assert.deepEqual(lastPush().gift, { waiting: false });
+  });
+});
+
+test('gift: after New Year\'s Day the box is gone by itself and a press is refused as closed', () => {
+  // the balance with the Christmas Eve claim in it, read before the clock leaves the window: a figure
+  // read after it would be compared with itself, and would pass with the claim fallen out
+  assert.deepEqual(giftRec(), { 'xmas-2026': 1 }, 'the test above did not leave its claim');
+  const paid = lastHeaderBalance();
+  withGiftClock(giftAt(2027, 1, 2, 0), () => {
+    onMessage({ type: 'ready' });
+    assert.deepEqual(lastPush().gift, { waiting: false });
+    assert.deepEqual(giftRec(), { 'xmas-2026': 1 }, 'the claim itself went with the window');
+    assert.equal(lastHeaderBalance(), paid, 'the claim made on Christmas Eve fell out of the balance');
+    const r = openGift();
+    assert.equal(r.reason, 'closed');
+    assert.equal(r.granted, 0);
+    assert.equal(r.letter, null);
+    assert.equal(lastHeaderBalance(), paid, 'a refused press moved the header');
+  });
+});
+
+test('gift: the letter\'s address opens a mail draft to that address, and only that one', () => {
+  const from = opened.length;
+  // openExternal is called inside the dispatch, so what it was handed can be read straight after
+  onMessage({ type: 'giftMail', to: 'someone@else.example' });
+  assert.equal(opened.length, from + 1, 'no mail draft was opened');
+  assert.ok(opened[from].startsWith('mailto:gnldnd125850@gmail.com?'), opened[from]);
+  assert.ok(opened[from].indexOf('else.example') < 0, 'the address came off the wire');
 });
 
 function closeRounds() {

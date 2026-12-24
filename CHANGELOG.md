@@ -1,7 +1,8 @@
 # Changelog
 
-## 1.58.2: Three drawings gone
+## 1.59.0: A Christmas gift
 
+- **A Christmas gift.** Open the box beside Claude for 122,500 credits and a note from us, until January 1.
 - **Sleeping, Digging and Stocking Claude are gone for everyone.** If you had one, the panel shows its default Claude instead.
 
 ## 1.58.1: One stocking fewer

@@ -18,6 +18,7 @@ const team = require('./team');     // opt-in: the same account's PCs side by si
 const IC = require('./icons');
 const registry = require('./games/registry');
 const shop = require('./shop');     // the one screen in the casino that spends rather than stakes
+const gift = require('./gift');     // the Christmas gift of 2026: one box per PC, 2026-12-24 to 2027-01-01
 const themes = require('./themes/registry');   // the panel themes it sells, for their art alone
 const tables = require('./games/tables'); // refusal(): one engine throw, one sentence (gameReply)
 const claudedir = require('./claudedir'); // where Claude Code's configuration directory is
@@ -1051,6 +1052,41 @@ const shopHandler = shop.createHandler({
   log: logLine
 });
 
+// --- the Christmas gift of 2026 ------------------------------------------------------------------
+// NOT A GAME and not the shop: no stake, no price, no catalog. It answers its own two messages
+// (openGift, giftMail) and everything it decides is gift.js's: the nine days, the once per PC and the
+// amount. The claim goes into the credit ledger in one forced write of the store itself, NOT through
+// recordGameResult: that one counts a hand on this window's bank row, and opening a present is not a
+// hand. So the bank's counters stay as they were (the amount is gift.netOf's, read out of the merged
+// record) and the write hands back the ledger it settled on.
+// THE CLOCK IS A VARIABLE so test/host.test.js can put the real dispatch on either side of the
+// window; nothing else ever assigns it
+let giftClock = () => Date.now();
+const giftHandler = gift.createHandler({
+  stored: () => (creditStore ? creditStore.read().gift : null),
+  record: (patch) => (creditStore ? creditStore.record(patch, true) : null),
+  balance: creditBalance,
+  now: () => giftClock(),
+  post: (msg) => {
+    if (!(provider && provider.view)) return;
+    try { provider.view.webview.postMessage(msg); }
+    catch (e) { logLine('gift: reply failed: ' + (e && e.message)); }
+  },
+  push: () => push(),
+  log: logLine
+});
+
+// The letter's address, as a mail draft in the reader's own mail program. The address and the
+// subject are gift.js's, so nothing off the wire can name where the draft goes.
+// THE ADDRESS GOES NOWHERE BUT THE LETTER AND THIS DRAFT (the owner's condition, 2026-12-24). So the
+// failure line is a fixed sentence: an opener's error message can quote the URI it refused, and the
+// output channel is a log a reader pastes into an issue
+function openGiftMail() {
+  if (!(vscode.env && vscode.env.openExternal)) return;
+  Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(gift.mailto())))
+    .then(undefined, () => logLine('gift: the mail draft did not open'));
+}
+
 // WHICH APPEARANCE AN AGENT WEARS, written in one place for the two ways it is chosen: a press on a
 // cell the reader owns (the setAppearance message below) and a purchase made from that agent's sheet
 // (shop.js, settle). The same reason wearTheme is one function: the day this write grows a second
@@ -1648,7 +1684,10 @@ function collect() {
     // able to draw the right crab without the shop ever having been opened, and a purchase or a
     // change made in another window has to reach this one: both of those are this field
     // (shop.js, push)
-    shop: shopHandler.pushed()
+    shop: shopHandler.pushed(),
+    // WHETHER THE HEADER OFFERS THE CHRISTMAS GIFT, decided here on every push (gift.js). After
+    // 2027-01-01 this is false for everyone, which is what takes the box away by itself
+    gift: giftHandler.pushed()
   };
 }
 
@@ -1737,6 +1776,10 @@ class UsageViewProvider {
       // about which. Called directly rather than through the command, because the command is a
       // second name for this function and not a second behaviour
       else if (m.type === 'openLetter') openLetter();
+      // ...and the Christmas gift in the same bubble. The press carries nothing: whether there is a
+      // gift to open and what it pays are the host's (gift.js), and the reply says what landed
+      else if (m.type === 'openGift') giftHandler.open();
+      else if (m.type === 'giftMail') openGiftMail();
       else if (m.type === 'setConfig' && m.key) {
         vscode.workspace.getConfiguration('claudeUsage').update(m.key, m.value, vscode.ConfigurationTarget.Global)
           .then(function () { push(); }, function (e) { if (log) log.appendLine('[settings] ' + m.key + ' not written: ' + (e && e.message)); });
@@ -1917,6 +1960,11 @@ class UsageViewProvider {
     const mascotSnowballUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-snowball.png'));
     const mascotDozingUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-dozing.png'));
     const mascotMerryUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-merry.png'));
+    // THE CHRISTMAS GIFT OF 2026: the opening's script, and the first frames of the two Claudes on
+    // its letter for a reader without motion (gift.js, giftscene.js). Goes with the event
+    const giftSceneUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'giftscene.js'));
+    const mascotMerryStillUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-merry-still.png'));
+    const mascotSnowballStillUri = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'mascot-snowball-still.png'));
     // The shop's door of the crossroads (html.js, #panelCross). The other doors' pictures come
     // with the doors themselves, below: the shop is not a game, so its door is the one the register
     // does not own (docs/shop-spec.md, section 4-5)
@@ -1986,6 +2034,7 @@ class UsageViewProvider {
       mascotIdleUri, mascotStunnedUri,
       mascotCodingUri, mascotFloatUri, mascotBlackholeUri,
       mascotSnowballUri, mascotDozingUri, mascotMerryUri,
+      giftSceneUri, mascotMerryStillUri, mascotSnowballStillUri,
       doors, heroShopUri,
       roomMinecraftUri, assetsJson, gameList, gameScripts,
       theme, themeVars, themeOwned
@@ -2640,5 +2689,7 @@ if (process.env.CUC_TEST) module.exports._test = {
   setSeeds: (key, fn) => { gameHandlers[key].setSeeds(fn); }, // for every other game, by its key
   // the deck the next run will shuffle. A seed only names a run together with this, because the
   // shoe carries: tests that want a particular run have to search the seed against it
-  hlDeck: () => { const shoe = gameHandlers.hl.carry(); return shoe ? shoe.slice() : null; }
+  hlDeck: () => { const shoe = gameHandlers.hl.carry(); return shoe ? shoe.slice() : null; },
+  // the Christmas gift's clock, so the real dispatch can be put before, inside and after its window
+  setGiftClock: (fn) => { giftClock = fn || (() => Date.now()); }
 };

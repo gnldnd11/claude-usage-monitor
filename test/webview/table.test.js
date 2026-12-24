@@ -33,6 +33,11 @@ const SHOP_REC = (CASE.shop && CASE.shop[MODE]) || null;
 // thing a push can fake
 const LETTERS = (CASE.letters && CASE.letters[MODE]) || null;
 const TIMERS = !!(CASE.timers && CASE.timers[MODE]);   // see modes.js: opted into, never default
+// ...and THE MOMENT THE CHRISTMAS GIFT'S WINDOW IS READ AT (gift.js), which is a real pair of dates:
+// run on one of those nine days with the real clock and every mode's header would hold the box, and
+// the modes that pin the heart would fail on the calendar. So the host's gift clock is pinned to a
+// day in June unless the mode names a moment of its own (test/webview/games/_gift.js does)
+const GIFT_AT = (CASE.giftAt && CASE.giftAt[MODE]) || new Date(2026, 5, 15, 12).getTime();
 const HOME = fs.mkdtempSync(path.join(process.env.CUC_TABLE_TMPDIR || os.tmpdir(), 'cuc-table-')); // run.js passes a parent it cleans up
 
 let fails = 0;
@@ -121,6 +126,7 @@ try {
   const registry = require(path.join(EXT, 'games', 'registry.js')); // the games list's expectation
   context = { subscriptions: [], globalState: gs, workspaceState: mem({}), secrets: { get: async () => undefined, delete: async () => {} }, extensionUri: { fsPath: EXT } };
   ext.activate(context);
+  ext._test.setGiftClock(() => GIFT_AT);
 
   // host <-> webview through the fake clock, like the real async postMessage (order kept).
   // hostDelay stretches the host's replies; intercept lets a test answer a webview message itself;

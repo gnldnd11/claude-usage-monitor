@@ -1729,4 +1729,106 @@ module.exports = `
      dealer crab is untouched. */
   /* Every game screen's CSS lives with that game: the casino chrome in games/casino.js and the
      rest in games/<id>/meta.js, appended after this stylesheet by games/registry.js. */
+  /* ============================ THE CHRISTMAS GIFT OF 2026 =======================================
+     gift.js decides, giftscene.js draws, and this is all of its CSS, in one block so it can be
+     deleted in one piece once the window has closed (2027-01-01). Every number is the approved
+     mockup's (docs/xmas-gift-mockup/index.html, layout A) and every colour is one the panel already
+     has: games/tiles.js's red #d4453a and gold #e8b23a, the coin's #ffd166, the panel tokens.
+
+     THE BUBBLE'S FOURTH STATE. The same geometry as the letter's (.bubble.letter above), written out
+     again rather than grouped with it, so that taking the gift out touches no rule the recap uses.
+     The border is the glyph's red, the letter's own rule (a waiting state reads as a different
+     object, not the same one larger). */
+  .bubble.gift{padding:5px 6px;border-color:#d4453a;cursor:pointer;}
+  .bubble.gift svg{width:14px;height:14px;}
+  .bubble.gift.say{right:auto;left:29px;display:flex;align-items:center;gap:5px;padding:3px 8px 3px 6px;}
+  .bubble.gift.say .say1{display:block;}
+  .bubble.gift.say.fit1 .say1{display:none;}
+  .bubble.gift.say.fit1 .say2{display:block;}
+  .bubble.gift.say.fit2{left:auto;right:-13px;padding:5px 6px;}
+  .bubble.gift.say.fit2 .say2{display:none;}
+  /* ONE WIGGLE AFTER THE POP AND ONE ON HOVER, then still: the .bubble.pop rule's reason, a mark that
+     never stops moving is one the reader stops seeing. The axis is the box's foot */
+  .bubble .gg{transform-origin:50% 100%;}
+  .bubble .gg.wig,.bubble.gift:hover .gg{animation:gWig .3s ease-in-out;}
+  @keyframes gWig{0%,100%{transform:none}25%{transform:rotate(-12deg)}50%{transform:rotate(10deg)}75%{transform:rotate(-6deg)}}
+  /* the box has left the bubble: hidden for as long as the stage is up (the exit animation fills
+     toward this, and a cancelled one lands on it) */
+  .bubble.gx-gone{opacity:0;transform:scale(0);}
+  @media (prefers-reduced-motion:reduce){.bubble .gg.wig,.bubble.gift:hover .gg{animation:none;}}
+
+  /* THE STAGE IS A LAYER OF THE CARD, not a .sheet on the body. The card isolates, so nothing outside
+     it can come between the header and the content, and the header has to stay ABOVE the stage: the
+     coins fly under it into the header coin, and the balance counts up there. So while the stage is
+     up (.card.gx-up) the header is lifted over it, and the stage sits over every layer of the card,
+     the snow's included (5). The theme's frame is outside the card and stays over both, which is
+     where it always is. Nothing changes for the 364 days the stage is never up.
+     THE GROUND IS ERASED, NOT DIMMED: --card from 0 to 1. A dark veil let the usage figures show
+     through the snow and the two Claudes, which read as dirt (spec 3).
+     THE RESTING STYLE OF EVERY PART IS THE OPENED SCENE. The animations fill toward it, so a skip and
+     a reader without motion land here by cancelling them; .shut is the closed box of the first second */
+  .gx{position:absolute;inset:-1px;z-index:6;border-radius:16px;display:none;overflow:hidden;--gx-snow:#ffffff;}
+  body.vscode-light .gx{--gx-snow:var(--track);}  /* white snow is invisible on the light card */
+  .gx.on{display:block;}
+  .card.gx-up > .head{z-index:7;}
+  .gx-dim{position:absolute;inset:0;border-radius:16px;background:var(--card);}
+  /* the letter's top is where the tab strip was: 30 padding + 44 header + 13 gap + 1 border */
+  .gx-col{position:absolute;left:0;right:0;top:0;padding:88px 13px 0;display:flex;flex-direction:column;}
+  .gx-card{position:relative;background:var(--inner);border:1px solid var(--iborder);border-radius:13px;
+    padding:13px 15px 16px;transform-origin:50% 50%;}
+  .gx-tag{display:flex;align-items:center;gap:6px;min-height:24px;}
+  .gx-tag svg{width:16px;height:16px;flex:none;display:block;}
+  .gx .cc-r{opacity:1;}   /* the header coin's drawing, every row lit */
+  .gx-amt{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text);}
+  .gx-unit{font-size:12px;color:var(--muted);}
+  /* another window opened it first: the letter is the same, but this window paid nothing */
+  .gx.nocoin .gx-tag > .cc-coin,.gx.nocoin .gx-amt,.gx.nocoin .gx-unit{display:none;}
+  .gx-x{margin-left:auto;background:transparent;border:0;color:var(--muted);cursor:pointer;padding:3px;border-radius:6px;display:flex;line-height:0;}
+  .gx-x:hover{background:var(--track);color:var(--text);}
+  .gx-x:focus-visible{outline:2px solid var(--focus);outline-offset:1px;}
+  .gx-x svg{width:15px;height:15px;transform:rotate(180deg);}
+  .gx-rule{height:1px;background:var(--border);margin:12px 0;}
+  .gx-letter p{margin:0;font-size:12px;line-height:1.6;color:var(--text);text-wrap:pretty;}
+  .gx-letter p + p{margin-top:10px;}
+  .gx-letter .sign{font-weight:700;}
+  /* the address: --text and an underline, because the light --focus is 4.05:1 on --inner and this
+     is 12px text. A button the host answers (giftMail), drawn as the link it reads as */
+  .gx-mail{font:inherit;font-weight:600;color:var(--text);text-decoration:underline;text-underline-offset:2px;
+    cursor:pointer;background:transparent;border:0;padding:0;margin:0;-webkit-appearance:none;appearance:none;}
+  .gx-mail:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:2px;}
+  .gx-ground{position:relative;height:64px;margin-top:6px;}
+  .gx-slot{position:absolute;inset:0;}
+  .gx-snow{position:absolute;left:-4px;bottom:0;height:10px;display:block;}
+  /* THE TWO CLAUDES, 36px of body each. The two APNGs have different canvases, so each is scaled by
+     its own measured body box (spec 3): the box here is the body, and the img is placed so the body
+     fills it. The snowball one is MIRRORED to face the box, on the img, because the entrance moves
+     the outer box and two transforms on one element would overwrite each other */
+  .gx-cl{position:absolute;bottom:0;}
+  .gx-cl img{position:absolute;display:block;image-rendering:pixelated;pointer-events:none;}
+  .gx-merry{width:47.1px;height:36px;}
+  .gx-merry img{width:102.7px;left:-23.1px;bottom:-25.7px;}
+  .gx-snowc{width:47.9px;height:36px;}
+  .gx-snowc img{width:112.2px;left:-41.8px;bottom:-21.4px;transform:scaleX(-1);}
+  /* the box: flight > squash and wobble > parts, 12 columns at 4px */
+  .gx-box{position:absolute;width:48px;height:56px;left:0;top:0;transform-origin:0 0;z-index:3;}
+  .gx-bi{position:absolute;inset:0;transform-origin:50% 100%;}
+  .gx-bi > *{position:absolute;left:0;}
+  .gx-bow{top:0;z-index:4;opacity:0;}
+  .gx-lid{top:16px;z-index:4;transform-origin:50% 50%;opacity:0;}
+  .gx-bc{top:24px;z-index:2;opacity:0;}
+  .gx-bo{top:12px;z-index:2;}
+  .gx-bi > .gx-glow{left:-36px;top:-44px;width:120px;height:120px;border-radius:50%;z-index:1;opacity:0;
+    background:radial-gradient(circle,rgba(255,209,102,.95) 0,rgba(255,209,102,.45) 34%,rgba(255,209,102,0) 68%);}
+  .gx-bi > .gx-in{left:8px;top:24px;width:32px;height:4px;background:#ffd166;z-index:3;opacity:0;}
+  .gx-bi > .gx-note{left:9px;top:20px;z-index:1;opacity:0;}
+  .gx.shut .gx-bow,.gx.shut .gx-lid,.gx.shut .gx-bc{opacity:1;}
+  .gx.shut .gx-bo,.gx.shut .gx-card,.gx.shut .gx-cl{opacity:0;}
+  .gx-fx{position:absolute;inset:0;pointer-events:none;z-index:4;}
+  .gx-fx > *{position:absolute;left:0;top:0;will-change:transform;}
+  .gx-fx .cn svg{width:16px;height:16px;display:block;}
+  /* the receipt under the credits button, in the header: the speech bubble's own material, and
+     #1d1d1f for the reason .bubble.say gives (that ground is white on every theme) */
+  .gx-chip{position:absolute;z-index:7;background:var(--bubble);border:1px solid var(--bubblebd);border-radius:8px;
+    box-shadow:0 2px 5px rgba(0,0,0,.2);padding:2px 7px;font-size:11px;font-weight:700;line-height:14px;color:#1d1d1f;
+    font-variant-numeric:tabular-nums;white-space:nowrap;opacity:0;pointer-events:none;}
 `;

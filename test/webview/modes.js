@@ -20,6 +20,8 @@
 //   focused optional: false says the editor's focus was NOT in this webview when the page loaded,
 //           by mode name (a window opening on a stored tab while the user types somewhere else)
 //   html    optional: (html, mode) -> html, to break the page before it is parsed
+//   giftAt  optional: the moment (ms) the host reads the Christmas gift's window at, by mode name.
+//           Left out, it is a day in June, outside the window, whatever day the suite is run on
 //   timers  optional: true says this mode's clock RUNS setInterval, by mode name. Off everywhere
 //           else, and deliberately: a repeating timer makes advance() mean something different in
 //           every assertion that uses it, so it is opted into by the one mode whose subject is a

@@ -136,6 +136,10 @@ function renderHtml(vars) {
     mascotIdleUri, mascotStunnedUri,
     mascotCodingUri, mascotFloatUri, mascotBlackholeUri,
     mascotSnowballUri, mascotDozingUri, mascotMerryUri,
+    // THE CHRISTMAS GIFT OF 2026 (gift.js): its stage's script and the two Claudes' first frames, for
+    // a reader who asked for reduced motion. Left out, the page has no stage and no gift to open,
+    // which is what a caller that renders this page for a picture gets (tools/shoot-panels.mjs)
+    giftSceneUri, mascotMerryStillUri, mascotSnowballStillUri,
     doors, heroShopUri,
     roomMinecraftUri, assetsJson, gameList, gameScripts,
     // WHICH THEME THE PANEL OPENS WEARING, resolved by the host out of what was bought and what
@@ -568,7 +572,12 @@ ${gameRows(gameList)}
      markup. The heart stays in the button above rather than being a second template, because the
      heart is the state the page is BUILT in and the script only has to remember it. -->
 <template id="cucLetter">${IC.letter}</template>
-<script src="${scriptUri}"></script>
+<!-- ...and the gift's box, the same way, with the stage's four pictures on it: the two Claudes that
+     decorate the letter, moving and still. A one-off for 2026 that goes with gift.js. The stage's
+     script comes before webview.js, which asks it for the stage the first time the box is pressed -->
+<template id="cucGift" data-merry="${mascotMerryUri}" data-snowball="${mascotSnowballUri}" data-merry-still="${mascotMerryStillUri || ''}" data-snowball-still="${mascotSnowballStillUri || ''}">${IC.gift}</template>
+${giftSceneUri ? `<script src="${giftSceneUri}"></script>
+` : ''}<script src="${scriptUri}"></script>
 ${gameScripts.map((u) => `<script src="${u}"></script>`).join('\n')}
 </body></html>`;
 }

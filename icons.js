@@ -31,6 +31,13 @@ module.exports = {
   // below its lowest point), because an evenodd subpath that crossed the outline would paint the
   // part of it that hangs out.
   letter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#c25a34" fill-rule="evenodd" d="M3.2 5h17.6a2.2 2.2 0 0 1 2.2 2.2v9.6a2.2 2.2 0 0 1-2.2 2.2H3.2A2.2 2.2 0 0 1 1 16.8V7.2A2.2 2.2 0 0 1 3.2 5ZM2.6 6 12 12.2 21.4 6v3.8L12 16 2.6 9.8Z"/></svg>',
+  // THE CHRISTMAS GIFT OF 2026 (gift.js): what the heart becomes from Christmas Eve to New Year's Day
+  // on a PC that has not opened it. Seven by seven units at 2px, which is the header coin's own
+  // pixel, so the two read as one set. Red #d4453a and gold #e8b23a are games/tiles.js's own red and
+  // gold; the red is 4.46:1 on the bubble's white, which clears the 3:1 an interactive glyph needs,
+  // for the same reason the envelope above bakes its colour in. `gg` is the hook the one-off wiggle
+  // turns on (styles.js, .bubble .gg). Goes with the event: delete it with gift.js
+  gift: '<svg class="gg" viewBox="0 0 7 7" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d4453a" d="M0 2h3v2h-3zM4 2h3v2h-3zM1 4h2v3h-2zM4 4h2v3h-2z"/><path fill="#e8b23a" d="M0 0h2v1h-2zM5 0h2v1h-2zM1 1h2v1h-2zM4 1h2v1h-2zM3 2h1v5h-1z"/></svg>',
   warn: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.2 22 20H2z" fill="#e5484d" stroke="#e5484d" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9.5v4.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.1" fill="#fff"/></svg>',
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>',
   chevron: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
