@@ -74,17 +74,14 @@
 'use strict';
 
 // games/tiles.js's palette, by the names it uses there. Not imported, because that module is the
-// list tiles' own plaque and gradients and nothing here wants either
+// list tiles' own plaque and gradients and nothing here wants either.
+// `slab` and `creamLo` WENT WITH THE TEN PICK DRAWINGS (1.60.0): the obsidian head and the
+// wooden one were the only things that wore them, and the miner now holds the pick the user drew
 const C = {
   ink: '#0b1310',
-  slab: '#2a2f36',
   stone: '#7e828c',
   steel: '#bbbdc7',
   cream: '#fcecdc',
-  // the dim cream, which arrived with the ten tools (1.45.0, games/mine/tools.js): the first one is
-  // wood, and the palette's only pale warm tone is this. IT IS NOT A NEW COLOUR -- it is
-  // games/tiles.js's `creamLo`, which this file simply had no use for until there was a wooden pick
-  creamLo: '#cbb9a4',
   gold: '#e8b23a',
   emberLo: '#c25a34',
   red: '#d4453a'

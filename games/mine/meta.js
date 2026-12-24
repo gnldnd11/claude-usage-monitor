@@ -59,13 +59,15 @@ module.exports = {
   // every reader of the register sorts on, and a game with none sorts by the file system
   // (games/README.md). 200 leaves the whole gap after the market free
   order: 200,
-  // The swinging crab, 16 frames in one strip. It is a PNG in the published root like a list row's
-  // thumb, and the host turns it into a webview URI the same way (games/registry.js's `art`): a
-  // panel cannot make one, and the strip is this game's and no shared file's
-  // The swinging crab, 16 frames in one strip, and the four pieces the drift itself is built out
+  // The swinging miner, 4 frames in one strip, and the four pieces the drift itself is built out
   // of. They are PNGs in the published root like a list row's thumb, and the host turns them into
   // webview URIs the same way (games/registry.js's `art`): a panel cannot make one, and these are
   // this game's and no shared file's.
+  //
+  // THE MINER IS THE USER'S DRAWING (1.60.0), pick and all: docs/sprite-sources/mine-pick.gif, cut
+  // with ONE rectangle for all four frames (source 410x345 at +251+52, the union of every frame's
+  // ink plus a pixel or two) and box-filtered to 126x106 a frame, which is exactly twice the 63x53
+  // the stylesheet draws it at. The key stays `dig` so --mn-dig is the same property it always was.
   //
   // THE FOUR ARE CUT OUT OF hero-mine.png AND NOTHING IS DRAWN. The door's own picture is a mine,
   // so the rock, the timber and the sleepers in the band are the same rock, timber and sleepers
@@ -73,7 +75,7 @@ module.exports = {
   // section 1). `rock` is the one that is mirrored onto itself, which doubles the horizontal period
   // to 210 so the repeat is invisible across the widest band there is
   art: {
-    dig: 'mine-dig.png',
+    dig: 'mine-swing.png',
     rock: 'mine-rock.png',
     beam: 'mine-beam.png',
     post: 'mine-post.png',
@@ -482,11 +484,8 @@ ${ore.CSS}
      cream, both so as not to outshine this line. Neither drawing changes -- the brightest thing in
      the band is the relic's own gold now, and holding the others under it is still what keeps the
      band readable (games/mine/ore.js, games/mine/tools.js) */
-  /* a plain absolute box, so the UA's hidden rule is what hides it. Said out loud because
-     games/casino.js's own note is that a box which sets a display has to say so */
-  .mn-pick[hidden]{display:none;}
   /* WHERE THE CRAB HAS GOT TO, which is the whole of this release (spec-idle.md, 1-2). Everything
-     pinned to the face is in here -- the crab, its shadow, the tool and the grit -- and every one
+     pinned to the face is in here -- the crab, its shadow and the grit -- and every one
      of those is still placed from the 40% mark, so this box carrying the advance is the only
      place the distance is written. The crab's own coordinate is a REAL distance: a swing is 0.19px
      of ground, which cannot be seen, and a day of them is 1,900px, which can. What used to carry
@@ -494,8 +493,8 @@ ${ore.CSS}
      A PER CENT AND NOT A PIXEL, so there is no resize hook: this box is the band's width, and
      20.202% of it is 20.202% of the band at every sidebar there is.
      NOT z-index. It is after .mn-rock in the markup and that is what puts the crab in front of the
-     face; a transform makes a stacking context, so the crab, the tool and the grit keep their own
-     order inside it and the rock cannot come between two of them */
+     face; a transform makes a stacking context, so the crab and the grit keep their own order
+     inside it and the rock cannot come between them */
   .mn-adv{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;
     transform:translateX(var(--mn-adv,0%));}
   /* ...AND THE OTHER FOUR THINGS THE GRAIN'S OWN CLASS ARMS, at the same duration and the same
@@ -513,28 +512,20 @@ ${ore.CSS}
     background-position var(--mn-panms,0ms) linear;}
   .mn-drift.pan .mn-slide,.mn-drift.pan .mn-sills,.mn-drift.pan .mn-frames{
     transition:transform var(--mn-panms,0ms) linear;}
-  /* RESTING, AND IT IS ONE DECLARATION (section 7-3). The crab's body is ON the face whenever
-     there is work, so a gap between the two happens when there is none and at no other time: no
-     word, no colour, nothing switched off and nothing drawn that was not already there.
-     THE GAP IS THE WHOLE SIGNAL and the tool says nothing at all. The first attempt took the tool
-     out of the claw and stood it on the floor, and that was REJECTED on the rendered screen: the
-     standing tool is 20.71px wide and the resting crab's body ends 12.10px back from the face, so
-     51% of it lies over the crab, and over the crab the head's fill is 1.77:1 at the first band
-     and 1.27:1 at the fourth. The fill disappears and the ink outline does not, so what the eye
-     gets is not a tool but a snout on the crab's face -- and the better the tool, the more of it
-     is gone. On a screen whose job is to draw which tool is in hand, a drawing that fades as the
-     tool improves is not a drawing. Moving it behind the crab closes too: the floor there is
-     6.45px wide at a 250px sidebar while it rests (the crab backs away to the LEFT, so that floor
-     shrinks rather than grows) and it needs 20.71, and pinning it to the crab instead clips 14px
-     of it off the band's left edge near F0 -- the very defect section 5 removed from the right
-     edge. The measurements are all in 7-4.
-     12.6px IS NOT A NEW TOLERANCE: it is the distance the swing already crosses the face by
-     (spec.md, 7), used the other way round. The resting pose and the furthest reach of a blow are
-     25.2px apart, and no frame of any swing at any band puts the body left of the face, so rock
-     showing in front of the crab means resting and means nothing else.
-     WHAT MAKES IT LEGIBLE is the body against the hole it was cutting: 6.60:1 at the median and
-     4.90:1 against the brightest wall there is, so the gap reads as a dark notch beside a bright
-     crab (7-4).
+  /* RESTING, AND IT IS ONE DECLARATION (section 7-3). Whenever there is work the pick is ON the
+     face: frame 1's head rests 6.0px into it and frame 4's lands on it, so the drawing touches the
+     rock on two frames of every four. A gap between the two happens when there is no work and at
+     no other time: no word, no colour, nothing switched off and nothing drawn that was not already
+     there.
+     THE GAP IS THE WHOLE SIGNAL. Stepped back 12.6px, frame 1's head ends 6.6px short of the face
+     and its body 16.8px short, and the rock showing in front of the pick is what says resting.
+     12.6px IS NOT A NEW TOLERANCE: it is how far the box reaches past the face (.mn-crab, its right
+     edge is face + 12.6px), used the other way round.
+     WHAT MAKES IT LEGIBLE is the miner against the hole it was cutting. 7-4 measured the old strip
+     at 6.60:1 at the median and 4.90:1 against the brightest wall; the user's drawing is a darker
+     orange (luminance .19 against the old .37), which puts the same two walls at about 3.9:1 and
+     2.9:1. That is worked out from 7-4's figures and not measured on a render, and it is the
+     user's drawing as drawn, which is the decision (2026-12-24).
      THE FACE DOES NOT MOVE WITH IT. The depth is what the work has cut and resting cuts nothing,
      so the face stays where the last stone left it and the crab backs away from it.
      NOTHING IS DONE TO THE CRAB ITSELF -- no fade, no grey, no filter. Bad news is not told by
@@ -543,148 +534,95 @@ ${ore.CSS}
      less motion used to leave exactly the same still frame, so "it has stopped" and "I turned the
      animation off" were one picture and the reader read it as a bug twice. This is a STATE and not
      a movement, so reduced motion keeps it and the two pictures are different (section 8).
-     AND NOTHING TRANSITIONS INTO IT. The frame the swing is removed on is whatever angle the
+     AND NOTHING TRANSITIONS INTO IT. The frame the swing is removed on is whatever frame the
      browser happened to be on, which is not a value to start an animation from (7-6).
-     THE TOOL GOES DOWN, AND IT IS THE ONE RULE HERE THAT TOUCHES IT. Until now nothing under
-     .rest named .mn-pick at all, and the reason given was that anything set here out-ranks
-     .mn-pick.g1..g4 and would paint over the four lights the ladder bought. That reason is
-     answered rather than abandoned: OPACITY IS NOT A LIGHT. The filter, the drawing and the
-     angle are all left exactly as they are and the element is simply not shown, so when the work
-     comes back the tool that comes back with it is the same tool at the same band with the same
-     glow on it -- there is no second state of the pick anywhere in this stylesheet to disagree
-     with the first. What it costs is that the band in hand cannot be read WHILE the window is
-     quiet, which is a real loss and a small one: it is back on the first frame of the first swing,
-     and the thing a resting band has to say is that it is resting.
-     160ms AND NOT AT ONCE. A tool that vanishes between two frames is the "frozen, then broken"
-     reading again, one element smaller. Going down it is the first beat of three (the tool, the
-     drop, the bubble) and coming back it is the only one, which is why the transition is on the
-     element and not under .rest: it runs in both directions.
-     WHICH IS WHY IT IS .mn-dig THAT STEPS BACK AND NOT .mn-crab. The two are 12.6px apart for as
-     long as the state lasts, and the pick is pinned to the crab's claw by its own left/top and
-     transform-origin: move the crab alone and the claw goes with it while the tool does not, so
-     the haft comes off the body and hangs over the gap. That was rendered and looked at -- a pick
-     floating in the air beside the crab. .mn-dig is the box that already holds the two together
-     for exactly this reason (it is what the step into the hole moves, for the same reason), so
-     moving it carries the tool in the claw and still touches no .mn-pick rule.
+     WHICH IS WHY IT IS .mn-dig THAT STEPS BACK AND NOT .mn-crab. The drop, the flare and the
+     bubble are pinned to the miner's head and hands, and .mn-dig is the box that holds them with
+     it (games/mine/idle.js): move the crab alone and they hang where it used to stand.
      THE SHADOW IS SEPARATE because it is outside that box: the earth does not step (.mn-dig),
      and it does not rest either -- it simply stays under the crab */
   .mn-drift.rest .mn-dig,
   .mn-drift.rest .mn-shade{transform:translateX(-12.6px);}
-  .mn-drift.rest .mn-pick{opacity:0;}
   /* THE EARTH UNDER THE CRAB. One ellipse of ink, which is what sits it on the floor rather than
      in front of it. It is not a drawing and not a filter: a shadow that followed the swing would
-     be a second animation on a screen that is allowed one */
-  .mn-shade{position:absolute;left:calc(40% - 42px);top:51px;width:40px;height:6px;
+     be a second animation on a screen that is allowed one.
+     UNDER THE FEET, measured: frame 1's feet span face - 37.7px to face - 12.4px, and the ellipse
+     keeps the old one's place against the feet (centred 0.75px behind their middle), which is
+     face - 25.8px and so a left edge of face - 45.8px */
+  .mn-shade{position:absolute;left:calc(40% - 45.8px);top:51px;width:40px;height:6px;
     border-radius:50%;background:rgba(11,19,16,.55);pointer-events:none;}
-  /* THE ONE STEP INTO THE HOLE, and the reason there is a box around the crab and the pick at all.
-     The reader's own words were "a stone breaks, grit flies and the character moves right", and the
-     move is a STEP TAKEN AND GIVEN BACK inside one swing: net displacement 0, four pixels out at
-     the contact frame. It does not carry distance, deliberately. At the slowest working rung the
-     crab swings 2,045 times an hour and this reader digs 266 m an hour, so a swing is 0.130 m of
-     ground, which is 0.19px. A 4px step is 2.69 m, so a step that claimed to be ground would be a
-     picture lying by a factor of 21 (docs/mine-mockup/spec-dig.md 2-5, remeasured on the 1.41.0
-     ruler: that section's 104 was worked out when a stone was 0.26 m).
-     +4px AND NOT MORE because the resting pose's right edge is 12.7px past the face, so +4 puts it
-     at 16.7px, which is the figure docs/game-panels.md 5-15 already measured and accepted as the
-     strip of lookahead the crab is allowed to cover. No new tolerance.
-     FRAMES 0 TO 5 ARE ZERO because the strip already leans the body in over those (the ink box's
-     left edge walks from 10 to 5), and lifting twice reads as a bounce. 11 to 15 are zero as well,
-     which is why reduced motion and a quiet window leave exactly the pose they left before.
-     WHY A WRAPPER. The pick's own transform is its ANGLE, and two animations on one property is
-     one animation: the later declaration wins outright and the pick would stop turning. So the
-     step is one box holding both, and the shadow on the floor is OUTSIDE it, because the earth
-     does not step. */
+  /* THE ONE STEP INTO THE HOLE. The reader's own words were "a stone breaks, grit flies and the
+     character moves right", and the move is a STEP TAKEN AND GIVEN BACK inside one swing: net
+     displacement 0, four pixels out at contact. It does not carry distance, deliberately. A swing
+     is a fraction of a pixel of ground, so a 4px step that claimed to be ground would be a picture
+     lying by a factor of twenty or more (docs/mine-mockup/spec-dig.md 2-5).
+     +4px AND NOT MORE because the box's right edge is 12.6px past the face, so +4 puts it at
+     16.6px, inside the 16.7px docs/game-panels.md 5-15 already measured and accepted as the strip
+     of lookahead the crab is allowed to cover. No new tolerance.
+     ONLY ON THE STRIKE FRAME. The burst starts the instant frame 4 comes up (games/mine/panel.js,
+     mnBreak), so 0% IS contact: 4px out at once, given back over the strike frame's four quarters
+     and at 0 by 25%, which is the moment the strip turns to frame 1. The other three frames are
+     zero, which is why reduced motion and a quiet window leave the pose untouched.
+     WHY A WRAPPER. The strip's own animation is on .mn-crab, and everything pinned to the miner
+     (the drop, the flare, the bubble) has to step with it; the shadow on the floor is OUTSIDE it,
+     because the earth does not step */
   .mn-dig{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;}
   /* ...and it only ever runs when a stone actually broke. An ordinary swing does not step, which
-     is what makes the step mean "that one broke": the strip's own gold sparks fire on EVERY swing
+     is what makes the step mean "that one broke": the drawing's own debris flies on EVERY swing
      and cannot be turned off, so what tells the two apart is this box moving and the grit flying */
-  .mn-dig.step{animation:mnStep 1760ms step-end 1 both;}
+  .mn-dig.step{animation:mnStep 1400ms step-end 1 both;}
   @keyframes mnStep{
-    0%{transform:translateX(0);}
-    37.5%{transform:translateX(2px);}
-    43.75%{transform:translateX(4px);}
-    50%{transform:translateX(3px);}
-    56.25%{transform:translateX(1.5px);}
-    62.5%{transform:translateX(.5px);}
-    68.75%{transform:translateX(0);}
+    0%{transform:translateX(4px);}
+    6.25%{transform:translateX(3px);}
+    12.5%{transform:translateX(1.5px);}
+    18.75%{transform:translateX(.5px);}
+    25%{transform:translateX(0);}
   }
-  /* THE CRAB AT THE FACE. 60x54 now and not 76x68: the hole has things in it, and a crab that
-     filled the hole left no drift to stand in. Its resting feet are on the floor (band y54, which
-     is the top of the earth) and the swing crosses the face by 12.6px, which is the strip of rock
-     the pick is hitting. Above the markers, so the seam being struck goes behind the thing
-     striking it.
-     THE STRIP IS DRAWN SMALLER THAN ITS OWN PIXELS, so a DPR 2 screen resamples nothing. The size
-     is the whole strip at the drawn frame width (16 x 60) and NOT the shorthand: a shorthand here
-     would wipe the position and the repeat with it */
-  .mn-crab{position:absolute;left:calc(40% - 47.3px);top:6.9px;width:60px;height:54px;z-index:2;
+  /* THE MINER AT THE FACE, which is the user's drawing (1.60.0): four frames of a crab with a
+     pick, 1 resting the head on the floor against the face, 2 coming up, 3 overhead and 4 the
+     strike. Every figure below is measured off that strip and none is chosen:
+     THE SIZE MATCHES THE OLD MINER'S BODY. Frame 1's body (ears to ears, top to feet) is 43.8 by
+     32.1px here, against 43.4 by 32.2 for the crab it replaces, so the drift and everything in it
+     are the same size they were.
+     THE FEET ARE ON THE FLOOR. Frame 1's feet end at band y54.0, which is the top of the earth,
+     where the old feet stood; frame 3's pick tops out at y4.1, inside the band.
+     THE BOX ENDS 12.6px PAST THE FACE, the same reach as before, and the drawing's furthest pixel
+     (frame 4's debris) is at face + 12.3px. Frame 1's head is 6.0px into the face, and frame 4's
+     lands at face + 0.9px (games/mine/tools.js, STRIKE). Above the markers, so the seam being
+     struck goes behind the thing striking it.
+     DRAWN AT HALF ITS OWN PIXELS: a frame is 126x106 in the strip and 63x53 here, so a DPR 2
+     screen samples it 1:1 and nothing is resampled upward. The size is the whole strip at the
+     drawn frame width (4 x 63) and NOT the shorthand: a shorthand here would wipe the position
+     and the repeat with it */
+  .mn-crab{position:absolute;left:calc(40% - 50.4px);top:3.6px;width:63px;height:53px;z-index:2;
     pointer-events:none;background-image:var(--mn-dig,none);
-    background-repeat:no-repeat;background-position:0 0;background-size:960px 54px;}
-  /* 16 frames, and the rest is in the strip: frames 0-1 and 12-15 are the crab standing, so one
-     swing is followed by 660ms of nothing at the asset's own 1,760ms. The PANEL sets the duration,
-     because how fast the machine is working is what it means (5-15, the mascot axis) */
-  .mn-crab.dig{animation:mnDig 1760ms steps(16) infinite;}
-  @keyframes mnDig{to{background-position:-960px 0;}}
-  /* THE PICK IN HAND, which is a second element because the strip has no pick in it: those 16
-     frames are a crab, a white arc and sparks. It is also the only place a rung is VISIBLE, the
-     strip being one drawing for all four (games/mine/tools.js).
-     ONE PIVOT AND NOTHING BUT THE ANGLE. transform-origin is the crab's claw -- (38,27) of the
-     60x54 box -- and left/top put the butt of the haft on it. Give the pick a position per frame
-     instead and the haft leaves the claw and the tool floats.
-     step-end, because the strip is steps(16) and a pick easing between angles would be ahead of
-     the arm holding it for most of every frame. The sixteen angles are read off the strip: 5 to 8
-     are the arc's own leading edge measured in pixels and the other twelve are the lift and the
-     recovery that join them (docs/mine-mockup/spec.md, 8) */
-  .mn-pick{position:absolute;left:calc(40% - 16.8px);top:8px;width:28px;height:28px;z-index:3;
-    pointer-events:none;background-repeat:no-repeat;background-position:50% 50%;
-    background-size:contain;transform-origin:7.5px 25.9px;transform:rotate(-12deg);
-    transition:opacity 160ms linear;}
-  .mn-pick.dig{animation:mnPick 1760ms step-end infinite;}
-  @keyframes mnPick{
-    0%{transform:rotate(-12deg);}
-    6.25%{transform:rotate(-18deg);}
-    12.5%{transform:rotate(-28deg);}
-    18.75%{transform:rotate(-38deg);}
-    25%{transform:rotate(-33deg);}
-    31.25%{transform:rotate(26deg);}
-    37.5%{transform:rotate(67deg);}
-    43.75%{transform:rotate(70deg);}
-    50%{transform:rotate(119deg);}
-    56.25%{transform:rotate(100deg);}
-    62.5%{transform:rotate(70deg);}
-    68.75%{transform:rotate(38deg);}
-    75%{transform:rotate(8deg);}
-    81.25%{transform:rotate(-4deg);}
-    87.5%{transform:rotate(-10deg);}
-    93.75%{transform:rotate(-12deg);}
-  }
-  /* WHERE THE GRIT COMES OUT OF. The strike point is (face + 6px, y 44) and it was measured twice
-     over: frame 7's gold sparks have their centre of mass at face + 6.7px / y 48.8, and running the
-     pick's own transform-origin and 70-degree angle forward puts the head's tip at face + 5.7px /
-     y 44.5. THOSE ARE THE SAME PLACE, and the star that used to be drawn for the blow stood at
-     face + 16.7px / y 37.9, which is 15px diagonally away from it: in the rock beside the blow
-     rather than at it (docs/mine-mockup/spec-dig.md, 0 and 2-3). The star is gone and these stand
-     where the blow lands.
+    background-repeat:no-repeat;background-position:0 0;background-size:252px 53px;}
+  /* 4 frames and all of them are the swing: there is no standing frame in this strip, so a loop
+     has no pause inside it. HOW LONG THE LOOP IS IS THE TIER (games/mine/panel.js, MN_SWING), and
+     the panel writes it: 1,400ms with bare hands down to 450ms with the last pick. 1400ms here is
+     only the fallback for a panel that has not written one yet, and it is the slowest */
+  .mn-crab.dig{animation:mnDig 1400ms steps(4) infinite;}
+  @keyframes mnDig{to{background-position:-252px 0;}}
+  /* WHERE THE GRIT COMES OUT OF: the strike point, which is where frame 4's head meets the rock
+     (games/mine/tools.js, STRIKE, measured off the drawing). The bite in the wall is centred on
+     the same point, so the grit and the dent are always where the blow lands.
      ZERO WIDTH ON THE ANCHOR, so the pieces are placed from a point and the 40% is resolved once.
      Above the crab, because grit comes off the wall in front of it */
   .mn-chips{position:absolute;left:40%;top:0;width:0;height:72px;z-index:4;pointer-events:none;}
   /* A PIECE: steel core, 1px ink ring, centred on the strike point. The sizes and the flight are
      games/mine/tools.js, which is also where the colour is argued against the rock. Nothing here
-     is a new colour and nothing here carries the step */
-  .mn-chip{position:absolute;left:6px;top:44px;background:#bbbdc7;box-shadow:0 0 0 1px #0b1310;
-    transform:translate(-50%,-50%);opacity:0;animation-duration:1760ms;
+     is a new colour and nothing here carries the tier */
+  .mn-chip{position:absolute;left:${tools.STRIKE.x}px;top:${tools.STRIKE.y}px;background:#bbbdc7;
+    box-shadow:0 0 0 1px #0b1310;transform:translate(-50%,-50%);opacity:0;animation-duration:1400ms;
     animation-timing-function:step-end;animation-iteration-count:1;animation-fill-mode:both;}
 ${tools.CSS}${idle.CSS}
-  /* Reduced motion stops the swing and leaves frame 0, which is the crab standing with the pick
-     held up at its resting angle: this screen needs no still drawing of its own, which is most of
-     why the strip is a PNG and not a GIF. ALL FIVE STOP TOGETHER -- the crab, the pick, the step,
-     the grit and the bite in the wall -- or the pick carries on swinging next to a crab that has
-     stopped. THE BITE IS IN HERE AND NOT ONLY IN THE PANEL'S GUARD: the mark's own rest state is
-     opacity 0, so taking the animation away is what makes it absent rather than permanent, and a
-     hole punched in the wall that never heals is the one way this drawing could outstay a reader
-     who asked for less motion (games/mine/tools.js, BITE).
-     THE LIGHT ON THE PICK IS NOT IN HERE AND MUST NOT BE. It is a filter and not an animation, so
-     a reader who asked for less motion keeps every bit of what the ladder bought them
-     (docs/mine-mockup/spec-dig.md, 5-6) */
+  /* Reduced motion stops the swing and leaves frame 1, which is the miner standing with the head
+     of the pick on the floor: this screen needs no still drawing of its own, which is most of why
+     the strip is a PNG and not a GIF. ALL FOUR STOP TOGETHER -- the crab, the step, the grit and
+     the bite in the wall. THE BITE IS IN HERE AND NOT ONLY IN THE PANEL'S GUARD: the mark's own
+     rest state is opacity 0, so taking the animation away is what makes it absent rather than
+     permanent, and a hole punched in the wall that never heals is the one way this drawing could
+     outstay a reader who asked for less motion (games/mine/tools.js, BITE) */
   /* THE CAMERA STILL MOVES UNDER REDUCED MOTION, and only the TRANSITIONS are dropped (section 8).
      Where the crab is and where the face is are facts about how much ground the work has cut, and
      a reader who asked for less motion asked for less motion, not for a band that lies about the
@@ -694,16 +632,11 @@ ${tools.CSS}${idle.CSS}
      quiet window apart from this one, and putting them under this query would weld the two
      pictures back together -- which is the defect the whole of section 7 is about */
   @media (prefers-reduced-motion:reduce){
-    .mn-crab.dig,.mn-pick.dig,.mn-dig.step,.mn-chip.burst,
+    .mn-crab.dig,.mn-dig.step,.mn-chip.burst,
     .mn-rock.burst::after{animation:none;}
     .mn-drift.pan,.mn-drift.pan .mn-cut,.mn-drift.pan .mn-floor,.mn-drift.pan .mn-adv,
     .mn-drift.pan .mn-rock,.mn-drift.pan .mn-slide,.mn-drift.pan .mn-sills,
     .mn-drift.pan .mn-frames{transition:none;}
-    /* ...and the tool is put down in one step rather than over 160ms. WHICH TOOL IS IN HAND is
-       not in here and must not be: the drawing, the band and the light are all untouched by
-       resting, so a reader who asked for less motion loses the fade and keeps every pixel of
-       what the ladder bought (games/mine/idle.js makes the same split) */
-    .mn-pick{transition:none;}
   }
   /* THE BAG, which is what the sentence under the band turned into (docs/mine-mockup/spec-dig.md,
      section 4). It was a line of 10.5px muted text that read "No finds yet" until something was

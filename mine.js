@@ -304,6 +304,12 @@ function bandOf(step) {
 
 // --- the looks: TEN TOOLS OVER FIVE HUNDRED STEPS (1.45.0) --------------------------------------
 //
+// SINCE 1.60.0 A LOOK IS A SPEED AND NOT A DRAWING. The miner on the screen is the user's own
+// drawing with its own pick, and the ten pick drawings this section talks about are gone: the
+// screen swings faster at each tier instead (games/mine/panel.js, MN_SWING). Nothing below
+// changes -- the thresholds, the names and the rule against spanning a gate are the same, and
+// "drawing" in what follows now reads as "swing speed".
+//
 // The screen draws a tool and not a step, so the five hundred rungs have to come down to a count
 // the eye can hold. UNTIL NOW THAT COUNT WAS THE GATE LADDER'S FOUR, and the reader's words for
 // what that bought were that the pick "ends at the glowing gold one": the fourth and last drawing
@@ -372,10 +378,9 @@ const TIERS = Object.freeze([1, 50, 175, 290, 325, 350, 430, 465, 485, 500]);
 
 // What each one is called. THE NAMES ARE PRODUCT STRINGS AND THEY ARE THE ONE THING ON THIS SCREEN
 // THE READER IS TOLD IN WORDS when a purchase changes the tool (`fitted` below, and the screen's
-// own notice). That is also what makes ten drawings honest where four were argued to be the limit:
-// games/mine/tools.js's rule is that a reader sees one pick at a time and so cannot RANK two
-// shades of one shape, and it is still true -- what ranks them is the name and the ordinal beside
-// it, and what the drawing has to do is only be a different drawing.
+// own notice). That is also what keeps ten tiers readable: since 1.60.0 the screen shows a tier
+// only as how fast the miner swings (games/mine/panel.js, MN_SWING), and a faster swing says
+// "better" without saying which, so what ranks them is the name and the ordinal beside it.
 //
 // THE SEVENTH IS NOT THE NAME THE READER SAID. They listed a well-known game's own alloy for the
 // step above diamond, and this extension does not take another product's names (CLAUDE.md, the
@@ -1572,14 +1577,14 @@ function offerFor(rec) {
 // every redraw and after a reload.
 //
 // WHAT THE TOOL IS, in five fields, because no one of them can stand for the others:
-//   tool    'pick' or 'claw': whether anything has been bought. The tool in the crab's claw hangs
-//           off this and nothing else does, now that there is no line and no veil to hang
+//   tool    'pick' or 'claw': whether anything has been bought. The band's label says "no pick"
+//           off this; the band itself draws the user's miner, pick and all, whatever it says
 //   step    0..steps, the step in hand, 0 being the fist
 //   tier    0..10, WHICH OF THE TEN LOOKS that step wears, and it keeps the name it has had since
-//           1.40.0 because that is what the screen always meant by it: `.mn-pick.t3` is a drawing
-//           and not a rung. It was 0..4 and the same figure as the gate band until 1.45.0, when the
-//           drawing became its own axis (TIERS): the reader's complaint was that the fourth and
-//           last tool is fitted on day 8 of 94
+//           1.40.0. It was 0..4 and the same figure as the gate band until 1.45.0, when the look
+//           became its own axis (TIERS): the reader's complaint was that the fourth and last tool
+//           is fitted on day 8 of 94. It was one of ten pick drawings until 1.60.0 and is now the
+//           length of the swing (games/mine/panel.js, MN_SWING)
 //   name    what that tool is CALLED, or '' for bare hands. The one word on this screen that is not
 //           the unit or a kind, and it is here because a count of pictures has to be announced
 //           somehow (games/README.md section 4): the band's label reads it out and the notice

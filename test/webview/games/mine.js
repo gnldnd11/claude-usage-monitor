@@ -13,7 +13,8 @@
 //      durability figure, a line or a veil appearing anywhere on this screen is a defect
 //   3. the ground moves on a push NOBODY ASKED FOR, which is this game's whole mechanism: the
 //      reader presses nothing, so a screen that only drew its own replies would never move
-//   4. the swing's speed is the window's own rung and not a count of this screen's own
+//   4. the swing's speed is the tier in hand (1.60.0), and the window's own rung only says WHETHER
+//      it swings: quiet rests at every tier, and no rung makes it faster or slower
 //
 // The layout is a pure function of the depth (mine.js, bucketOf), so every figure below is exact
 // rather than approximate: at the surface one gem stands at 40 m, and 100 m of digging passes two
@@ -24,10 +25,11 @@
 module.exports = {
   id: 'mine',
   // `mine-tiers` is the fifth thing this file holds and it arrived with 1.40.1: WHICH pick is in
-  // hand became something the band draws, so there is a picture with a value for none and one per
-  // look, and every one of those costs money in order. It was four looks and 14,240 credits then;
-  // it is TEN and the whole 1,054,575-credit ladder since 1.45.0, because the thresholds stopped
-  // being the gate steps (mine.js, TIERS) and the last of them is the top of the ladder.
+  // hand became something the band shows, with a value for none and one per tier, and every one
+  // of those costs money in order. It was four drawings and 14,240 credits then; ten and the whole
+  // 1,054,575-credit ladder since 1.45.0; and since 1.60.0 it is not a drawing at all but the
+  // SPEED of the swing (games/mine/panel.js, MN_SWING): the miner is the user's drawing and holds
+  // its own pick, so the page climbs the ladder and reads how long one swing takes at each tier.
   //
   // THREE MORE ARRIVED WITH 1.41.0, and each one is a thing that was shipped twice without being
   // looked at (docs/mine-mockup/spec-dig.md):
@@ -36,8 +38,9 @@ module.exports = {
   //               the hole, and the three sizes of the event (nothing / one a swing / one dash)
   //   mine-bag    THE BAG AND ITS BUTTON, which replaced every sentence under the band. Empty,
   //               two kinds, and a sale -- a sale being one press and several messages
-  //   mine-glow   THE LIGHT ON THE PICK, which is the only thing a hundred steps buy that can be
-  //               seen. Five bands off `step`, and it has to survive reduced motion
+  // (mine-glow, the light on the pick, went with the pick drawings in 1.60.0: there is no
+  // overlaid tool for a light to be on. Its one check that was not about the light, that the
+  // button goes at the top of the ladder, moved to mine-tiers.)
   //
   // SIX MORE ARRIVED WITH THE CAMERA, which is what this release gave the band. Every one of
   // them is a state that was shipped twice without being looked at (docs/mine-mockup/spec-idle.md):
@@ -61,25 +64,21 @@ module.exports = {
   //              LIT FACE rather than a shelf of rock laid over the drawing
   //   mine-bite  THE MARK A BLOW LEAVES, and the quiet wall that has none. Nothing in the rock
   //              ever changed when a stone broke, which is what the second sentence was about
-  //   mine-rank        A NEW TOOL IN THE CLAW, which is the event this screen lost in 1.41.0 and
-  //                    got back in 1.45.0: the plate that says what was just fitted and what
-  //                    number it is, the flare at the claw, and the 490 presses in 500 that say
-  //                    nothing at all
+  //   mine-rank        A NEW PICK, which is the event this screen lost in 1.41.0 and got back in
+  //                    1.45.0: the plate that says what was just fitted and what number it is,
+  //                    the flare at the hands, and the 490 presses in 500 that say nothing at all
   //   mine-rank-reduce ...and the same for a reader who asked for less motion, where the split is
   //                    the one this band always makes: the words stay and the burst goes
-  modes: ['mine', 'mine-reduce', 'mine-tiers', 'mine-break', 'mine-bag', 'mine-glow',
+  modes: ['mine', 'mine-reduce', 'mine-tiers', 'mine-break', 'mine-bag',
     'mine-camera', 'mine-edge', 'mine-cull', 'mine-rest', 'mine-rest-bare', 'mine-work-reduce',
     'mine-seam', 'mine-bite', 'mine-rank', 'mine-rank-reduce'],
   // Deep enough that no pick on the ladder is refused for money: what is being measured is a
-  // screen, and a refused purchase is a different reply with a different rule. The glow page
-  // climbs the WHOLE five hundred steps, which is 1,054,575 credits (1.42.0; it was 410,383 over a
-  // hundred steps, and a purse left at 600,000 stopped the climb at step 100 with the top two
-  // lights never drawn)
+  // screen, and a refused purchase is a different reply with a different rule.
   start: {
-    // ...and `mine-tiers` climbs the WHOLE ladder since 1.45.0: the tenth drawing is the top step,
-    // so the purse is the glow page's (it was 120,000, which stopped at the fourth gate)
+    // `mine-tiers` climbs the WHOLE five hundred steps, which is 1,054,575 credits: the tenth tier
+    // is the top step (it was 120,000 when the tiers were the four gates, which stopped there)
     mine: 20000, 'mine-reduce': 20000, 'mine-tiers': 1200000,
-    'mine-break': 20000, 'mine-bag': 20000, 'mine-glow': 1200000,
+    'mine-break': 20000, 'mine-bag': 20000,
     // the notice pages buy two steps, which is the first threshold and the step after it
     'mine-rank': 20000, 'mine-rank-reduce': 20000,
     // the camera pages buy one step and then dig, so they need a purse and nothing more.
@@ -102,31 +101,31 @@ module.exports = {
     const text = (id) => { const e = $(id); return e ? e.textContent : ''; };
     const dig = () => $('mnCrab').classList.contains('dig');
     const digMs = () => ($('mnCrab').style || {}).animationDuration || '';
-    // THE FOUR THAT SWING TOGETHER. The crab is a strip, the pick is a rotation, the step is a
-    // translate on the box holding both, and the grit is five little flights, and they are ONE
-    // movement: a duration written in four places would eventually be four durations and the pick
-    // would lag the arm holding it. The mark that used to be the third of them is gone (1.41.0):
-    // it stood 15px from where the pick actually lands and the strip already draws sparks there
-    const SWING = ['mnCrab', 'mnPick', 'mnDig'];
+    // THE LAYERS THAT SWING TOGETHER. The miner is a strip, the step is a translate on the box
+    // holding it, and the grit is five little flights, and they are ONE movement: a duration
+    // written in three places would eventually be three durations and the grit would fly on a
+    // frame the head is not on the rock. The overlaid pick that used to be one of them is gone
+    // (1.60.0): the user's miner holds its own
+    const SWING = ['mnCrab', 'mnDig'];
     const chips = () => [].slice.call(($('mnChips') || { children: [] }).children);
     const swingMs = () => SWING.map((id) => (($(id) || {}).style || {}).animationDuration || '-')
       .concat(chips().map((e) => (e.style || {}).animationDuration || '-'));
-    // ...and the two that carry the LOOP's own class. The step and the grit ride the same duration
-    // but are one-shots: they are switched on when a stone actually breaks and not by the loop
-    const swinging = () => ['mnCrab', 'mnPick'].map((id) => !!($(id) && $(id).classList.contains('dig')));
-    // which band the drawing is, and which of the five lights, read off the class rather than off
-    // anything this file knows
-    // ...AND THE PATTERN TAKES TWO DIGITS (1.45.0). It was `t([1-9])` while there were four
-    // drawings, and on `t10` that matches nothing at all: the boundary after the 1 fails, so there
-    // are now ten looks and this would have read the tenth as bare hands
-    const rungOf = (id) => {
-      const m = /\bt(\d+)\b/.exec(($(id) || { className: '' }).className || '');
-      return m ? Number(m[1]) : 0;
-    };
-    const glowOf = () => {
-      const m = /\bg([0-9])\b/.exec(($('mnPick') || { className: '' }).className || '');
-      return m ? Number(m[1]) : 0;
-    };
+    // ...and the one that carries the LOOP's own class. The step and the grit ride the same
+    // duration but are one-shots: they are switched on when a stone actually breaks and not by the
+    // loop
+    const swinging = () => ['mnCrab'].map((id) => !!($(id) && $(id).classList.contains('dig')));
+    // THE SPEED TABLE, read out of the panel's own source. A panel cannot be required from node,
+    // so this is the same lifting MN_BURST and MN_CHIPS already get: the one table that turns the
+    // host's `tier` into a swing, held here against the engine's own count of tiers
+    const panelSrc = require('fs').readFileSync(path.join(EXT, 'games', 'mine', 'panel.js'), 'utf8');
+    const SWING_MS = JSON.parse((/var MN_SWING = (\[[\d, ]+\]);/.exec(panelSrc) || [0, '[]'])[1]);
+    const tierMs = (t) => SWING_MS[Math.max(0, Math.min(SWING_MS.length - 1, t))] + 'ms';
+    // the duration the mark in the wall rides, which is a custom property on .mn-rock because a
+    // pseudo-element has no style attribute of its own
+    const rockMs = () => (/--mn-digms:(\d+ms)/.exec(($('mnRock') && $('mnRock').getAttribute('style')) || '')
+      || [0, ''])[1];
+    // NO PICK OF ITS OWN ON THE BAND: no element, no rule, and nothing left in tools.js that drew one
+    const noPick = () => !$('mnPick') && !doc.querySelector('.mn-pick') && !/\.mn-pick/.test(decls());
     // the grit in flight, and the one step into the hole: both are one-shot classes the panel puts
     // on and the keyframes take off, so what is counted is how many pieces are flying at once
     const bursting = () => chips().filter((e) => /\bburst\b/.test(e.className)).length;
@@ -160,16 +159,15 @@ module.exports = {
     const mnSent = () => h.sent('mn');
     const mnGot = () => h.hostLog.filter((e) => e.type === 'mn').length;
 
-    // --- 0. the rungs, which need their own page -----------------------------------------------
+    // --- 0. the tiers, which need their own page ----------------------------------------------
     //
-    // WHICH PICK IS IN HAND IS A PICTURE NOW, so it has five values and four of them cost money.
-    // This block climbs the ladder, watches the drawing change on each rung, puts a seam the pick
-    // cannot take in the window, and then digs the top pick to nothing to see the band go back to
-    // bare hands (docs/mine-mockup/spec.md, sections 8 to 10).
+    // WHICH PICK IS IN HAND IS A SPEED NOW (1.60.0), so it has eleven values and ten of them cost
+    // money. This block climbs the ladder, watches the swing get faster on each tier, puts a seam
+    // the pick cannot take in the window, and then pushes a lifetime of work in to see that nothing
+    // wears the speed back down (docs/mine-mockup/spec.md, sections 8 to 10).
     if (MODE === 'mine-tiers') {
     openDoor('mine');
-    // the swing is off until the window says the machine is working, and the rung's speed is
-    // where the three elements can start to disagree, so the drive goes in first
+    // the swing is off until the window says the machine is working, so the drive goes in first
     skipAhead(61000);
     toWebview({
       type: 'data',
@@ -182,48 +180,55 @@ module.exports = {
       }
     });
     advance(20);
-    ok('with no pick there is nothing in the crab\'s claw and nothing lit',
-      $('mnPick').hidden && glowOf() === 0, [$('mnPick').hidden, 'g' + glowOf()].join(' / '));
-    ok('...and the crab swings anyway, because bad news is not told by switching it off',
-      swinging()[0] === true, swinging().join());
+    // THE TABLE ITSELF FIRST. One row per tier and one for bare hands, every row faster than the
+    // one before it, and a GEOMETRIC ladder: each tier the same share faster, because a tempo is
+    // heard as a ratio. The ratio check is what catches a hand-edited row that still happens to be
+    // in order (games/mine/panel.js, MN_SWING)
+    const ratios = SWING_MS.slice(1).map((v, i) => v / SWING_MS[i]);
+    ok('the speed table has one row per tier and one for bare hands',
+      SWING_MS.length === engine.TIERS.length + 1 && engine.TIER_NAMES.length === engine.TIERS.length,
+      SWING_MS.length + ' rows, ' + engine.TIERS.length + ' tiers, ' + engine.TIER_NAMES.length + ' names');
+    ok('...every tier swings faster than the one below it, from 1,400ms down to 450ms',
+      SWING_MS[0] === 1400 && SWING_MS[SWING_MS.length - 1] === 450
+      && ratios.every((r) => r < 1), JSON.stringify(SWING_MS));
+    ok('...and by the same share each time, which is a geometric ladder',
+      ratios.every((r) => Math.abs(r - ratios[0]) < 0.003),
+      ratios.map((r) => r.toFixed(4)).join());
+    ok('with no pick the crab swings anyway, at the slowest speed',
+      swinging()[0] === true && digMs() === tierMs(0) && rockMs() === tierMs(0),
+      digMs() + ' / ' + rockMs() + ' / ' + swinging().join());
+    // NO DRAWING PER TIER ANY MORE. The overlaid pick and its ten drawings and five lights are gone,
+    // and tools.js no longer exports anything that drew them: a leftover array there would be a
+    // stylesheet carrying ten SVGs nothing wears
+    const toolArt = require(path.join(EXT, 'games', 'mine', 'tools.js'));
+    ok('there is no overlaid pick: no element, no rule and no drawing of one',
+      noPick() && toolArt.PICKS === undefined && toolArt.GLOW === undefined
+      && !/\.mn-pick\.(t|g)\d/.test(decls()),
+      [!!$('mnPick'), /\.mn-pick/.test(decls()), typeof toolArt.PICKS, typeof toolArt.GLOW].join(' / '));
 
-    // ONE LOOK AT A TIME, and the drawing on each is a different one. THE LADDER IS FIVE HUNDRED
-    // STEPS AND TEN DRAWINGS (1.45.0; it was four, and they were the gate steps). The engine's own
-    // table is what the loop climbs, so an eleventh look there would be an eleventh pass of it --
-    // and the thresholds are NOT the gates any more, which is the thing this page now has to tell
-    // apart: `engine.TIERS` is the drawing and `engine.BANDS` is the set of keys
+    // ONE TIER AT A TIME. The engine's own table is what the loop climbs, so an eleventh tier there
+    // would be an eleventh pass of it -- and the thresholds are NOT the gates, which this page has
+    // to tell apart: `engine.TIERS` is the speed and `engine.BANDS` is the set of keys
     const ledgerNow = () => credits.normalizeLedger(gs.data.creditLedgerV1);
     const stepNow = () => engine.load(ledgerNow().mine, 0).step;
     const viewNow = () => engine.view(engine.load(ledgerNow().mine, 0), 1e9,
       credits.weightedTotal(ledgerNow()), null, -1);
-    // THE STYLESHEET HAS ONE DRAWING PER LOOK AND NOT ONE MORE. tools.js builds `.mn-pick.tN` off
-    // its own array and mine.js names the looks off its own, and the two files cannot read each
-    // other (one is built in node, one runs in the page), which is the duplication this file is for
-    const toolArt = require(path.join(EXT, 'games', 'mine', 'tools.js'));
-    ok('the stylesheet draws one tool per look, and the engine names every one of them',
-      toolArt.PICKS.length === engine.TIERS.length
-      && engine.TIER_NAMES.length === engine.TIERS.length
-      && /\.mn-pick\.t10\{/.test(decls()) && !/\.mn-pick\.t11\{/.test(decls()),
-      toolArt.PICKS.length + ' drawings, ' + engine.TIERS.length + ' looks, '
-      + engine.TIER_NAMES.length + ' names');
     for (let t = 1; t <= engine.TIERS.length; t++) {
       const target = engine.TIERS[t - 1];
       let presses = 0;
       while (stepNow() < target && presses <= engine.STEPS) { $('mnBuy').click(); advance(20); presses += 1; }
       advance(400);
-      ok('look ' + t + ' is the drawing in the claw',
-        rungOf('mnPick') === t && !$('mnPick').hidden,
-        'pick t' + rungOf('mnPick') + ' at step ' + stepNow());
-      // THE PICK IS CHOSEN BY `tier` AND NOT BY THE STEP. The screen does not hold the threshold
-      // table (mine.js, TIERS), so a drawing worked out here from `step` would be the panel
-      // pricing its own ladder
+      // THE SPEED IS CHOSEN BY `tier` AND NOT BY THE STEP. The screen does not hold the threshold
+      // table (mine.js, TIERS), so a speed worked out here from `step` would be the panel pricing
+      // its own ladder
       const want = viewNow();
-      ok('and it is the look the host says is in hand', rungOf('mnPick') === want.tier,
-        't' + rungOf('mnPick') + ' vs tier ' + want.tier);
-      ok('...and the host names it, which is what ten drawings cannot rank on their own',
+      ok('tier ' + t + ' swings at its own speed, the one the host\'s tier names',
+        want.tier === t && digMs() === tierMs(want.tier) && rockMs() === tierMs(want.tier),
+        digMs() + ' / ' + rockMs() + ' at step ' + stepNow() + ', tier ' + want.tier);
+      ok('...and the host names it, which is what a speed cannot do on its own',
         want.name === engine.TIER_NAMES[t - 1] && want.tiers === engine.TIERS.length,
         JSON.stringify(want.name) + ' / ' + want.tiers);
-      ok('the crab, the pick, the step and the grit are one movement at one speed',
+      ok('the crab, the step and the grit are one movement at one speed',
         new Set(swingMs()).size === 1 && swinging().every(Boolean),
         swingMs().join() + ' / ' + swinging().join());
       // A SEAM THE PICK IN HAND CANNOT TAKE, while there is still a band above the one fitted. The
@@ -266,24 +271,30 @@ module.exports = {
           $('mnDrift').getAttribute('aria-label'));
       }
     }
-    ok('the top look is the last one the ladder draws', rungOf('mnPick') === engine.TIERS.length,
-      't' + rungOf('mnPick') + ' of ' + engine.TIERS.length);
-    // ...AND THE KEYS ARE NOT THE DRAWINGS (1.45.0). The top of the ladder is the tenth drawing
-    // and the fourth band, and the two numbers being different here is the whole of what came
-    // apart: the gate column did not move for the ten looks
+    ok('the top tier is the fastest swing the table has',
+      digMs() === tierMs(engine.TIERS.length) && digMs() === SWING_MS[SWING_MS.length - 1] + 'ms',
+      digMs() + ' at step ' + stepNow());
+    // ...AND THE KEYS ARE NOT THE TIERS (1.45.0). The top of the ladder is the tenth tier and the
+    // fourth band, and the two numbers being different here is the whole of what came apart: the
+    // gate column did not move for the ten tiers
     ok('...and it is still the fourth band, because the gates did not move',
       engine.bandOf(stepNow()) === engine.BANDS.length && engine.TIERS.length !== engine.BANDS.length,
       'band ' + engine.bandOf(stepNow()) + ' of ' + engine.BANDS.length);
     ok('nothing in the rock is locked to the top pick any more',
       ores().every((e) => !/\blocked\b/.test(e.className)),
       ores().map((e) => e.className).join(' | '));
+    // ...AND THE BUTTON GOES, because a purchase that changes nothing is not offered at all
+    // (mine.js, `sealed`). That is the host's judgment and the screen only hides the button
+    ok('and there is nothing left to buy, so the button is not there',
+      $('mnBuy').hidden && viewNow().offer === null,
+      [$('mnBuy').hidden, JSON.stringify(viewNow().offer)].join(' / '));
 
     // ...AND THE PICK DOES NOT WEAR OUT, WHATEVER ARRIVES. Until 1.41.0 this was the one state in
     // which the record and the hand disagreed: forty thousand million weighted tokens took the top
     // band's pick off the screen while the ledger still said it had been bought. That state is
     // gone, and this is where it would come back, so the same enormous day is pushed in and the
-    // band has to be exactly where it was
-    const bandBefore = rungOf('mnPick'), litBefore = glowOf();
+    // swing has to be exactly as fast as it was
+    const msBefore = digMs();
     gs.data.creditLedgerV1.days['2026-09-05'] =
       { input: 40000 * 1000000, output: 0, cache_creation: 0, cache_read: 0 };
     hostSend({ type: 'ready' }); advance(1600);
@@ -291,18 +302,14 @@ module.exports = {
     ok('a lifetime of work later the record still holds the top step, and so does the hand',
       worn.step === engine.TOP_STEP && engine.tierOf(worn.step) === engine.TIERS.length
       && engine.bandIn(worn) === engine.BANDS.length,
-      'step ' + worn.step + ', look ' + engine.tierOf(worn.step) + ', band ' + engine.bandIn(worn));
-    ok('so the band still draws that pick, lit the same, with nothing taken away',
-      !$('mnPick').hidden && rungOf('mnPick') === bandBefore && bandBefore === engine.TIERS.length
-      && glowOf() === litBefore,
-      [$('mnPick').hidden, 't' + rungOf('mnPick') + ' was t' + bandBefore,
-        'g' + glowOf() + ' was g' + litBefore].join(' / '));
+      'step ' + worn.step + ', tier ' + engine.tierOf(worn.step) + ', band ' + engine.bandIn(worn));
+    ok('so the crab still swings at the top speed, with nothing taken away',
+      swinging()[0] === true && digMs() === msBefore && msBefore === tierMs(engine.TIERS.length)
+      && new Set(swingMs()).size === 1,
+      digMs() + ' was ' + msBefore + ' / ' + swingMs().join());
     ok('and nothing in the rock went back to being locked',
       ores().every((e) => !/\blocked\b/.test(e.className)),
       ores().map((e) => e.className).join(' | '));
-    ok('and the crab is still swinging, at the same speed as before',
-      swinging()[0] === true && new Set(swingMs()).size === 1,
-      swingMs().join() + ' / ' + swinging().join());
     // THE LINE AND THE VEIL ARE NOT ON THIS SCREEN AT ALL, which is the picture that went with the
     // distance: there are no such elements to hide, show or leave behind
     ok('and there is no reach line and no veil anywhere on the band',
@@ -603,8 +610,9 @@ module.exports = {
       const tools = require(path.join(EXT, 'games', 'mine', 'tools.js'));
       openDoor('mine');
       skipAhead(61000);
-      drivePush(2.5);                             // working: 1,320ms a swing
-      const D = 1320;
+      drivePush(2.5);                             // working, so the miner swings
+      // ...at the first tier's speed, once the step below is bought (games/mine/panel.js, MN_SWING)
+      const D = SWING_MS[1];
       $('mnRock').clientWidth = 156;
       $('mnBuy').click(); advance(60);
       const bitten = () => $('mnRock').classList.contains('burst');
@@ -619,7 +627,7 @@ module.exports = {
 
       // 1. A WALL NOBODY HAS HIT. The swing is running and nothing is marked: the mark belongs to
       // a stone BREAKING and not to the crab swinging, which is the same line the step and the
-      // grit are already held to (the strip's own gold sparks fire on every swing and cannot be
+      // grit are already held to (the drawing's own debris flies on every swing and cannot be
       // switched off, so a mark that did too would say nothing)
       ok('the wall is unmarked before any work arrives, although the crab is swinging',
         !bitten() && dig() && !stepping(), 'bitten=' + bitten() + ', dig=' + dig());
@@ -628,9 +636,9 @@ module.exports = {
         rule('.mn-crab.dig'));
 
       // 2. IT IS DRAWN ON THE WALL AND NOT WITH THE GRIT. .mn-chips is z-index 4, which is above
-      // the crab AND the tool: a mark drawn there covers the pick's head on the contact frame (the
-      // head tip is face + 5.7px at y44.5 and the mark spans face -3 to +9 at y39..49). On the
-      // rock it is UNDER the crab, so the tool is over it at frames 7 and 8 and lifts off it at 9
+      // the crab: a mark drawn there would cover the pick's head on the strike frame, which lands
+      // right where the mark is. On the rock it is UNDER the crab, so the head is over it on the
+      // strike frame and comes off it on the frames after
       const biteSel = (/([^{}]*)\{[^}]*animation:mnBite[^}]*\}/.exec(css()) || ['', ''])[1]
         .split('*/').pop().trim();
       ok('the mark is on the wall, under the crab, and not in the box that draws over the tool',
@@ -640,13 +648,29 @@ module.exports = {
       ok('...and nothing in the grit\'s own boxes draws it',
         !/mn-chip[^{]*\{[^}]*mnBite/.test(decls()),
         (decls().match(/mn-chip[^{]*\{[^}]*mnBite/g) || []).join(' | '));
-      // ...AND IT IS BITTEN INTO THE FACE rather than floating on the wall: it sits at the strike
-      // point, which rides the advance, and the rock's own clip cuts its left 3px off at the face
+      // ...AND IT IS BITTEN INTO THE FACE rather than floating on the wall: it is centred on the
+      // strike point, which rides the advance, and the rock's own clip cuts its left edge off at
+      // the face. THE STRIKE POINT IS ONE FIGURE (tools.js, STRIKE) and the grit flies from it too,
+      // so the mark and the grit cannot drift apart: both are read off the same pair here
       const biteBox = rule('.mn-rock::after');
-      ok('it stands at the strike point and the face\'s own clip takes a bite out of it',
-        /var\(--mn-adv/.test(biteBox) && /- 3px/.test(biteBox) && /opacity:0/.test(biteBox)
+      const chipBox = rule('.mn-chip');
+      ok('it is centred on the strike point and the face\'s own clip takes a bite out of it',
+        /var\(--mn-adv/.test(biteBox) && biteBox.indexOf('- ' + -tools.BITE_X + 'px') >= 0
+        && biteBox.indexOf('top:' + tools.BITE_Y + 'px') >= 0 && /opacity:0/.test(biteBox)
+        && Math.abs(tools.BITE_X + 6 - tools.STRIKE.x) < 0.06
+        && Math.abs(tools.BITE_Y + 5 - tools.STRIKE.y) < 0.06
         && /clip-path/.test(rule('.mn-rock')) && /overflow:hidden/.test(rule('.mn-rock')),
-        biteBox.slice(0, 140));
+        biteBox.slice(0, 140) + ' / ' + JSON.stringify(tools.STRIKE));
+      ok('...and the grit flies from the very same point',
+        chipBox.indexOf('left:' + tools.STRIKE.x + 'px') >= 0
+        && chipBox.indexOf('top:' + tools.STRIKE.y + 'px') >= 0, chipBox);
+      // THE STRIKE POINT IS WHERE FRAME 4'S HEAD MEETS THE ROCK, measured off the drawing: a hair
+      // past the face and a little above the middle of the hole. Read as a range rather than the
+      // exact pair, so a re-measure to the nearest tenth does not fail this, and a strike point
+      // left at the old pick's (face + 6px, y44) does
+      ok('and that point is where the drawn head lands, not where the old overlaid pick did',
+        tools.STRIKE.x > 0 && tools.STRIKE.x < 2 && tools.STRIKE.y > 38 && tools.STRIKE.y < 41,
+        JSON.stringify(tools.STRIKE));
       // A HOLE AND NOT A LIGHT, which is the whole difference from the strike star 1.41.0 deleted.
       // It is the grit's own prescription inverted: ink body with a steel edge rather than a steel
       // core in an ink ring, because a chip is stone in the air and this is a hole in a wall
@@ -656,9 +680,10 @@ module.exports = {
         && tools.BITE.indexOf(ore.C.cream) < 0 && tools.BITE.indexOf(ore.C.gold) < 0,
         tools.BITE.slice(0, 80));
 
-      // 3. NO NEW MILLISECOND. It rides --mn-digms, which is the rung the crab, the pick, the step
-      // and the grit all ride, and its stops are frames 7, 12 and 15 of the same sixteen
-      ok('it rides the swing the other four ride, handed down on the wall itself',
+      // 3. NO NEW MILLISECOND. It rides --mn-digms, which is the swing the crab, the step and the
+      // grit all ride, and its stops are the same swing's: full at contact, half gone three frames
+      // later and gone at the next strike
+      ok('it rides the swing the other three ride, handed down on the wall itself',
         /var\(--mn-digms/.test(rule('.mn-rock.burst::after'))
         && ($('mnRock').getAttribute('style') || '').indexOf('--mn-digms:' + D + 'ms') >= 0,
         $('mnRock').getAttribute('style'));
@@ -669,8 +694,10 @@ module.exports = {
         && new RegExp('\\s' + String(tools.BITE_F.gone).replace('.', '\\.') + '%\\{opacity:0').test(b)
         && !/\d+ms/.test(b),
         JSON.stringify(b));
+      ok('...and it is full from the first instant of the burst, which is the strike itself',
+        tools.BITE_F.hit === 0 && tools.CHIP_F[0] === 0, JSON.stringify(tools.BITE_F));
       // ...AND IT OUTLIVES THE GRIT, which is the reason the panel has two ways of putting the
-      // blow away rather than one: the grit is over on frame 11 and this is not
+      // blow away rather than one: the grit is over when frame 1 comes up and this is not
       ok('the mark is still fading after the grit has gone, which is what says the wall KEEPS it',
         tools.BITE_F.half > tools.CHIP_END && tools.BITE_F.gone > tools.CHIP_END,
         'bite ' + tools.BITE_F.half + '/' + tools.BITE_F.gone + ' vs grit ' + tools.CHIP_END);
@@ -691,7 +718,7 @@ module.exports = {
 
       // 5. A QUIET WALL AGAIN. A burst is scheduled up to four swings ahead and the rung can go
       // quiet in between, so this is the same leftover the grit is already held to: a fresh hole
-      // in the wall beside a crab that has put its tool down is two states at once
+      // in the wall beside a crab that has stepped back from the face is two states at once
       skipAhead(61000); drivePush(2.5);
       digStones(3);
       skipAhead(61000); drivePush(0, true);
@@ -998,21 +1025,22 @@ module.exports = {
     // two before it were both "there is a bug where the pick does not move". All three are the same
     // defect: a quiet window and a reader who had asked for less motion left the VERY SAME still
     // frame, so "it has stopped", "I turned that off" and "it is broken" were one picture.
-    // The answer is a gap and nothing else (section 7). The crab's body is on the face whenever
-    // there is work, so a gap between the two happens when there is none and at no other time: no
-    // word, no colour, nothing switched off, and nothing that reduced motion can take away
+    // The answer is a gap and nothing else (section 7). The pick is on the face whenever there is
+    // work, so a gap between the two happens when there is none and at no other time: no word, no
+    // colour, nothing switched off, and nothing that reduced motion can take away
     if (MODE === 'mine-rest' || MODE === 'mine-rest-bare') {
       const bare = MODE === 'mine-rest-bare';
       openDoor('mine');
       skipAhead(61000);
       drivePush(2.5);
       if (!bare) { $('mnBuy').click(); advance(60); }
-      ok(bare ? 'nothing has been bought, so the claw is empty' : 'a pick is in the claw',
-        $('mnPick').hidden === bare && stepOf() === (bare ? 0 : 1),
-        'step ' + stepOf() + ', pick hidden=' + $('mnPick').hidden);
-      ok('while the window is being worked the crab swings and there is no gap',
-        dig() && !$('mnDrift').classList.contains('rest'),
-        'dig=' + dig() + ' ' + $('mnDrift').className);
+      // THE MINER HOLDS ITS DRAWN PICK EITHER WAY (1.60.0). Bare hands are the slowest swing and
+      // a word in the label, not a missing element: there is no overlaid tool to hide any more
+      ok(bare ? 'nothing has been bought, and the miner is drawn the same' : 'a pick has been bought',
+        stepOf() === (bare ? 0 : 1) && noPick(), 'step ' + stepOf() + ', no pick element=' + noPick());
+      ok('while the window is being worked the crab swings at its tier\'s speed and there is no gap',
+        dig() && digMs() === tierMs(bare ? 0 : 1) && !$('mnDrift').classList.contains('rest'),
+        'dig=' + dig() + ' ' + digMs() + ' ' + $('mnDrift').className);
       // ...AND NOTHING THAT BELONGS TO RESTING IS ON THE BAND WHILE IT IS NOT RESTING. This is
       // the NEGATIVE half and it is the one that matters: the rule that stands the bubble up is
       // under .rest, so the only thing keeping it off a busy band is its own base opacity 0. A
@@ -1031,6 +1059,11 @@ module.exports = {
       drivePush(0, true);
       ok('a quiet window stops the swing, which is where the two readings used to be identical',
         !dig() && digMs() !== '', 'dig=' + dig() + ' ' + digMs());
+      // ...AND IT DOES NOT CHANGE THE SPEED. Activity decides swing or rest and nothing else since
+      // 1.60.0, so the duration still written on the strip is the tier's: the work coming back
+      // picks the swing up at the same pace it left off
+      ok('...and leaves the speed alone, because the rung no longer sets it',
+        digMs() === tierMs(bare ? 0 : 1), digMs());
       ok('...and opens the gap at the face, which is the thing that tells them apart',
         $('mnDrift').classList.contains('rest'), $('mnDrift').className);
       // 12.6px IS NOT A NEW TOLERANCE. It is the distance the swing already crosses the face by
@@ -1040,14 +1073,13 @@ module.exports = {
       ok('the crab and its shadow step back by the swing\'s own overshoot, and together',
         /translateX\(-12\.6px\)/.test(restRule()) && /mn-shade/.test(restRule()),
         restRule());
-      // IT IS THE BOX HOLDING THE CRAB AND THE TOOL THAT MOVES, not the crab on its own. The pick
-      // is pinned to the claw by its own left and its transform-origin, so a rule that moved the
-      // crab alone would take the claw away from under the tool and leave the haft hanging over
-      // the gap -- which was rendered, looked at, and is why this reads .mn-dig. Checked as a
-      // STRUCTURE too, because the harness lays nothing out: the two are in one box
-      ok('and it is the box holding the crab AND the tool, so the tool stays in the claw',
+      // IT IS THE BOX HOLDING THE MINER THAT MOVES, not the miner on its own. The drop and the
+      // bubble are pinned to its head and the flare to its hands, so a rule that moved the crab
+      // alone would leave the three of them hanging where it used to stand. Checked as a
+      // STRUCTURE too, because the harness lays nothing out: they are in one box
+      ok('and it is the box holding the miner and everything pinned to it',
         /\.mn-dig/.test(restRule()) && !/\.mn-crab/.test(restRule())
-        && !!doc.querySelector('#mnDig #mnCrab') && !!doc.querySelector('#mnDig #mnPick'),
+        && ['mnCrab', 'mnSweat', 'mnFlare', 'mnWait'].every((id) => !!doc.querySelector('#mnDig #' + id)),
         restRule());
       ok('and the face does not step back with it, because the depth is still the truth',
         !/mn-rock|mn-slide|mn-adv/.test(restRule()), restRule());
@@ -1055,27 +1087,12 @@ module.exports = {
       // the main character down, and resting is not even bad news
       ok('the crab is not faded, greyed or filtered to say it',
         !/opacity|filter|grayscale/.test(restRule()), restRule());
-      // THE TOOL GOES DOWN, AND OPACITY IS THE WHOLE OF WHAT IS DONE TO IT. It was left hanging in
-      // the claw until now and the reason was that a rule here out-ranks .mn-pick.g1..g4, so
-      // anything it set would paint over the four lights the ladder bought. That is still true of
-      // every property but this one: the drawing, the band, the angle and the glow are all
-      // untouched, so the tool that comes back on the first frame of the next swing is the same
-      // tool it was. This assertion is the fence around that -- one declaration, and it is opacity
-      ok('resting puts the tool down, and does nothing else to it at all',
-        /\{opacity:0;?\}/.test(rule('.mn-drift.rest .mn-pick'))
-        && !/background|filter|transform|rotate|content/.test(rule('.mn-drift.rest .mn-pick'))
-        && !/mn-pick/.test(restRule()),
-        JSON.stringify(rule('.mn-drift.rest .mn-pick')));
-      // THE BASE RULE AND NOT THE RESTING ONE. `rule()` finds a selector anywhere, and
-      // `.mn-drift.rest .mn-pick` ENDS in `.mn-pick`: read loosely, the one-line resting rule is
-      // what comes back and the assertion passes on the wrong rule. Anchored to the start of a
-      // line, which is where every top-level selector in this stylesheet begins
-      const pickBase = (/^\s*\.mn-pick\{[^}]*\}/m.exec(css()) || [''])[0];
-      ok('...and the band, the light and the angle it will come back at are all still on it',
-        /transform:rotate\(-12deg\)/.test(pickBase)
-        && /transition:opacity 160ms/.test(pickBase)
-        && !/dig/.test($('mnPick').className) && $('mnPick').hidden === bare,
-        pickBase + ' | ' + $('mnPick').className);
+      // RESTING HOLDS FRAME 1, which is the miner standing with the head of its pick on the floor:
+      // the loop's class comes off and the strip falls back to its first cell. There is no tool
+      // of its own to put down any more (1.60.0), so frame 1 is the whole of what rest draws
+      ok('resting holds the first frame of the strip, and nothing else is done to the miner',
+        !dig() && /background-position:0 0/.test(rule('.mn-crab')) && noPick(),
+        'dig=' + dig() + ' | ' + rule('.mn-crab').slice(0, 160));
       // --- and the two drawings that say it is resting rather than stuck -------------------------
       //
       // "IT LOOKS LIKE A BUG WHEN IT JUST STOPS LIKE THAT" was the reading the gap did not answer.
@@ -1101,59 +1118,35 @@ module.exports = {
         $('mnSweat').classList.contains('drip')
         && /animation:mnSweat [0-9]+ms ease-in 1 both/.test(rule('.mn-sweat.drip')),
         $('mnSweat').className + ' | ' + rule('.mn-sweat.drip'));
-      // NEITHER OF THEM IS DRAWN IN THE GAP. The 11.9px of rock to the crab's right IS the resting
-      // signal, so anything standing in it is covering the thing it came to explain. Both are
-      // placed to the LEFT of 40% and the bubble is above the shell, which is read off the two
-      // rules rather than off a layout this harness does not do
+      // NEITHER OF THEM IS DRAWN IN THE GAP. The rock to the crab's right IS the resting signal,
+      // so anything standing in it is covering the thing it came to explain. Both are placed to
+      // the LEFT of 40% and the bubble is above the head, which is read off the two rules rather
+      // than off a layout this harness does not do
       // 5px IS THE FLOOR AND NOT A ROUND NUMBER: `calc(40% - 0.1px)` is left of the face and is
       // still in the gap, so a bare "is it negative" reads as an assertion and is not one. The
-      // drop is the nearer of the two at 9.4px back, which is inside the crab's own shell and
-      // 2.5px clear of where the shell ends
+      // drop is the nearer of the two at 10.6px back, which overlaps the head block's right edge
+      // (face - 7.8px on frame 1) the way the old drop overlapped the old head
       const backFromFace = (sel) =>
         parseFloat((/left:calc\(40% - ([0-9.]+)px\)/.exec(rule(sel)) || [0, 0])[1]);
       ok('and neither stands in the gap at the face, which is the signal itself',
         backFromFace('.mn-wait') >= 5 && backFromFace('.mn-sweat') >= 5,
         backFromFace('.mn-wait') + ' / ' + backFromFace('.mn-sweat'));
-      // --- and the one thing the tool going down took away ------------------------------------
+      // --- and a step bought while it rests ------------------------------------------------------
       //
       // A STEP IS BOUGHT WHILE THE WINDOW IS QUIET, because that is when this screen is open: a
-      // reader opens the mine because a reply is slow. With the tool down, a purchase changed
-      // nothing on the band at all -- the figure on the button moved and the picture did not, at
-      // every band including the fourth. So the claw comes up for one beat, with the new drawing
-      // and the new light on it, and then resting is true again (games/mine/idle.js, .lift)
-      // NOT IN THE BARE MODE, which is about a reader who has bought NOTHING: buying there is the
-      // one thing that mode may not do, and the block below would leave a pick in its claw for
-      // every assertion after it
-      const lifted = () => $('mnPick').classList.contains('lift');
+      // reader opens the mine because a reply is slow. Until 1.60.0 the overlaid tool came up for
+      // one beat to show it. That tool is gone, and what a purchase buys is a faster swing, which a
+      // resting miner shows when the work comes back; a step that changes the tier still gets the
+      // plate and the flare (mine-rank). So this is the fence around the beat that went: nothing
+      // is raised, the state is still resting, and no rule for a lift is left in the stylesheet
+      // NOT IN THE BARE MODE, which is about a reader who has bought NOTHING
       if (!bare) {
-      ok('nothing is being shown off before anything is bought',
-        !lifted() && $('mnDrift').classList.contains('rest'), $('mnPick').className);
       const before = stepOf();
       $('mnBuy').click(); advance(60);
-      ok('a step bought while it rests raises the claw, so the purchase is on the band',
-        stepOf() > before && lifted()
-        && /animation:mnLift [0-9]+ms linear 1/.test(rule('.mn-drift.rest .mn-pick.lift')),
-        'step ' + before + ' to ' + stepOf() + ', ' + $('mnPick').className);
-      // ...AND IT OUTRANKS THE RULE THAT PUT THE TOOL DOWN WITHOUT REPLACING IT. The lift is one
-      // more class on the same element: four parts to .mn-drift.rest .mn-pick.lift against three
-      // for .mn-drift.rest .mn-pick, and it still sets nothing but opacity
-      ok('...without touching the drawing, the band or the light while it does it',
-        !/background|filter|transform/.test(rule('.mn-drift.rest .mn-pick.lift'))
-        && /\.mn-pick\.t[0-9]/.test(decls()) && /^mn-pick t[1-4]( |$)/.test($('mnPick').className),
-        rule('.mn-drift.rest .mn-pick.lift') + ' | ' + $('mnPick').className);
-      // IT ENDS BY ITSELF. No fill and no timer: the last stop is opacity 0, so the moment the
-      // keyframes are over the resting rule is in force again and the tool is down because
-      // resting is what is TRUE, rather than because something took a class off in time
-      ok('and it ends on its own, so nothing has to be right about when to take it off',
-        !/both|forwards/.test(rule('.mn-drift.rest .mn-pick.lift'))
-        && /100%\{opacity:0;?\}/.test(kf('mnLift')),
-        rule('.mn-drift.rest .mn-pick.lift') + ' | ' + kf('mnLift'));
-      // ...AND THE DRAW THAT COMES AFTER IT DOES NOT CUT IT SHORT. The pick's class is rewritten
-      // whole on every draw (so a drop from band 3 cannot leave `t3` behind), and the sweep used
-      // to take the lift with it: the claw would snap away mid-beat on whatever reply landed next
-      drivePush(0, true); advance(40);
-      ok('and a reply landing mid-beat does not cut the claw away',
-        lifted(), $('mnPick').className);
+      ok('a step bought while it rests leaves it resting, with nothing raised to show it',
+        stepOf() > before && !dig() && $('mnDrift').classList.contains('rest')
+        && !doc.querySelector('#mnDrift .lift') && !/mnLift|\.mn-[\w-]+\.lift\b/.test(decls()),
+        'step ' + before + ' to ' + stepOf() + ', dig=' + dig());
       }
       ok('no word is added to the band: the bubble holds three squares and no text',
         [].slice.call(doc.querySelectorAll('#mnWait i'))
@@ -1161,13 +1154,13 @@ module.exports = {
         && !/content:'[^']/.test(rule('.mn-wait i')),
         JSON.stringify(text('mnWait')));
       if (bare) {
-        // ...AND BARE HANDS REST EXACTLY LIKE EVERY OTHER BAND, which is what the rejection bought:
-        // the gap does not know which tool is in the claw, so there is no state here that is drawn
+        // ...AND BARE HANDS REST EXACTLY LIKE EVERY OTHER TIER, which is what the rejection bought:
+        // the gap does not know which tier is in hand, so there is no state here that is drawn
         // more weakly than another. What 7-5 used to call a known weakness is simply gone
-        ok('bare hands rest the same way every other band does, with nothing invented for them',
-          $('mnPick').hidden && !$('mnBuy').hidden && /^Upgrade /.test(text('mnBuy'))
+        ok('bare hands rest the same way every other tier does, with nothing invented for them',
+          noPick() && !$('mnBuy').hidden && /^Upgrade /.test(text('mnBuy'))
           && /translateX\(-12\.6px\)/.test(restRule()),
-          'pick hidden=' + $('mnPick').hidden + ', ' + JSON.stringify(text('mnBuy')));
+          'no pick element=' + noPick() + ', ' + JSON.stringify(text('mnBuy')));
       }
       // THE GAP IS A STATE AND NOT A MOVEMENT, so reduced motion keeps it. Welded under that query
       // the two pictures would be identical again, which is the whole defect
@@ -1176,7 +1169,7 @@ module.exports = {
       // ...AND WHAT MAY BE IN THERE UNDER `.rest` IS `animation:none` AND NOTHING ELSE. The query
       // used to be forbidden from naming the state at all, which was the same fence drawn with a
       // blunter pen: now that resting has a pop and a fall in it, those are MOVEMENT and belong
-      // here, while the gap, the tool going down and the bubble standing up are STATE and must
+      // here, while the gap and the bubble standing up are STATE and must
       // come through untouched. A `transform` or an `opacity` in this block would weld the two
       // pictures back together, which is the whole defect section 8 is about
       ok('and reduced motion takes only movement from it, never the state itself',
@@ -1189,7 +1182,7 @@ module.exports = {
         && /\.mn-drift\.rest \.mn-wait[^{]*\{animation:none/.test(quiet.replace(/\s+/g, ' ')),
         JSON.stringify(quiet).slice(0, 300));
       // NOTHING TRANSITIONS INTO IT EITHER (7-6): the frame the swing is removed on is whatever
-      // angle the browser happened to be on, which is not a value to animate from
+      // frame the browser happened to be on, which is not a value to animate from
       ok('nothing eases into the gap: a state is entered, not animated',
         !/transition/.test(restRule()), restRule());
       // ...AND NOTHING IS LEFT IN THE AIR. A burst is scheduled up to four swings ahead, so the
@@ -1206,9 +1199,9 @@ module.exports = {
         flying + ' flew, step=' + stepping() + ', ' + $('mnDrift').className);
       // AND THE WORK COMING BACK CLOSES IT, with no leftover class
       skipAhead(61000); drivePush(2.5);
-      ok('work coming back puts the crab on the face again',
-        dig() && !$('mnDrift').classList.contains('rest'),
-        'dig=' + dig() + ' ' + $('mnDrift').className);
+      ok('work coming back puts the crab on the face again, at its tier\'s speed',
+        dig() && !$('mnDrift').classList.contains('rest') && digMs() === tierMs(seeNow().tier),
+        'dig=' + dig() + ' ' + digMs() + ' ' + $('mnDrift').className);
       ok('no handler threw', errors.length === 0, errors.map((e) => e && e.message).join(' | '));
       return;
     }
@@ -1216,7 +1209,7 @@ module.exports = {
     // --- working, for a reader who asked for less motion -----------------------------------------
     //
     // THE THIRD OF THE THREE PICTURES (section 8). A busy window with reduced motion on is a crab
-    // standing ON the face with its tool in the claw, which is not the quiet window's picture and
+    // standing ON the face on frame 1, pick head down, which is not the quiet window's picture and
     // not a fault: what is dropped is the swinging and the sliding, and WHERE things are is kept,
     // because where the crab has got to is a fact about the depth rather than a flourish
     if (MODE === 'mine-work-reduce') {
@@ -1225,8 +1218,11 @@ module.exports = {
       drivePush(2.5);
       $('mnRock').clientWidth = 156;
       $('mnBuy').click(); advance(60);
-      ok('the reader asked for less motion, so nothing swings',
-        !dig() && !/dig/.test($('mnPick').className), 'dig=' + dig() + ' ' + $('mnPick').className);
+      // FRAME 1 AND NOTHING ELSE: the loop's class is off, so the strip sits on its first cell,
+      // which is the miner with the head of its pick on the floor against the face
+      ok('the reader asked for less motion, so nothing swings and the strip holds frame 1',
+        !dig() && /background-position:0 0/.test(rule('.mn-crab')) && noPick(),
+        'dig=' + dig() + ' | ' + rule('.mn-crab').slice(0, 160));
       // AND THE GAP IS NOT OPEN, which is the mutation this page exists to catch: tying the gap to
       // reduced motion instead of to the work would put this screen back exactly where it was,
       // with one still frame for three different facts
@@ -1270,12 +1266,13 @@ module.exports = {
         ['adv', 'rock', 'slide', 'sills', 'frames'].every((k) => new RegExp('mn-' + k).test(quiet))
         && /transition:none/.test(quiet),
         JSON.stringify(quiet).slice(0, 260));
-      // THE LIGHT IS NOT MOTION AND NEITHER IS THE GAP. The query may name the resting state now,
-      // because resting has a pop and a fall in it and those ARE motion, but what it is allowed
-      // to say about it is `animation:none` and no more: the step back, the tool going down and
-      // the bubble standing up are the state itself and come through whole
-      ok('...and touches neither the light on the tool nor the gap',
-        !/mn-pick\.g/.test(quiet) && !/filter/.test(quiet)
+      // THE GAP IS NOT MOTION. The query may name the resting state, because resting has a pop
+      // and a fall in it and those ARE motion, but what it is allowed to say about it is
+      // `animation:none` and no more: the step back and the bubble standing up are the state
+      // itself and come through whole
+      ok('...and stops the strip, the step and the grit, and touches the gap not at all',
+        /\.mn-crab\.dig/.test(quiet) && /\.mn-dig\.step/.test(quiet) && /\.mn-chip\.burst/.test(quiet)
+        && !/mn-pick/.test(quiet) && !/filter/.test(quiet)
         && !/transform|translateX|opacity|display/.test(quiet)
         && quiet.split('}').filter((b) => /\.rest/.test(b))
           .every((b) => /animation\s*:\s*none/.test(b)),
@@ -1294,21 +1291,22 @@ module.exports = {
     if (MODE === 'mine-break') {
       openDoor('mine');
       skipAhead(61000);
-      drivePush(2.5);                      // working: 1,320ms a swing
-      const D = 1320;
-      ok('the swing is the window\'s rung and the grit rides the same number',
-        digMs() === D + 'ms' && new Set(swingMs()).size === 1, swingMs().join());
+      drivePush(2.5);                      // working, so the miner swings
+      // ...at bare hands' speed until the step below is bought, and at the first tier's after it
+      const D = SWING_MS[1];
+      ok('the swing is the tier\'s speed and the grit rides the same number',
+        digMs() === tierMs(0) && new Set(swingMs()).size === 1, swingMs().join());
       // THE GRIT AND THE STEP ARE NOT IN THE LOOP. The loop is what the crab does on every swing,
-      // whether or not anything broke, so a step welded into it would say "a stone broke" 2,045
-      // times an hour at a rate of 53 metres
+      // whether or not anything broke, so a step welded into it would say "a stone broke" on every
+      // blow, thousands of times an hour
       ok('nothing is flying and nothing has stepped before any work arrives',
         bursting() === 0 && !stepping(), bursting() + ' flying, step=' + stepping());
       ok('and the loop the crab always runs carries neither of them',
         !/mnStep|mnChip/.test(rule('.mn-crab.dig')) && !/transform/.test(kf('mnDig')),
         rule('.mn-crab.dig') + ' | ' + kf('mnDig'));
-      // THE PIECES AND THE LIGHTS ARE DRAWN HOST-SIDE AND COUNTED PANEL-SIDE, which is the one
-      // duplication on this screen (games/mine/panel.js, MN_CHIPS and MN_GLOW): a stylesheet is
-      // built in node and a panel cannot read it, so the two counts are held together here
+      // THE PIECES ARE DRAWN HOST-SIDE AND COUNTED PANEL-SIDE, which is a duplication on this
+      // screen (games/mine/panel.js, MN_CHIPS): a stylesheet is built in node and a panel cannot
+      // read it, so the two counts are held together here
       const tools = require(path.join(EXT, 'games', 'mine', 'tools.js'));
       ok('the band holds exactly the pieces the stylesheet draws',
         chips().length === tools.CHIPS.length && chips().length === 5,
@@ -1316,43 +1314,51 @@ module.exports = {
       ok('and one of them is the stone itself, bigger than its own grit',
         /width:5px/.test(rule('.mn-chip.c0')) && /width:3px/.test(rule('.mn-chip.c1')),
         rule('.mn-chip.c0') + ' | ' + rule('.mn-chip.c1'));
-      // THE PANEL AND THE STYLESHEET AGREE ABOUT WHEN THE FLIGHT IS OVER. The panel takes the
-      // one-shot classes off on frame 11 of 16 (MN_DONE) and the keyframes clear everything at
-      // 68.75%, which is the same frame. Two figures for one fact, so they are held together here
-      ok('and the frame the flight is over on is the same one in both files',
-        tools.CHIP_END === 11 / 16 * 100, tools.CHIP_END + '% vs frame 11 of 16');
+      // THE PANEL AND THE STYLESHEET AGREE ABOUT WHEN THE FLIGHT IS OVER. The panel lines a burst
+      // up to the strike frame (MN_HIT of MN_FRAMES) and takes the one-shot classes off one frame
+      // later, and the keyframes clear everything at CHIP_END per cent of the same swing. Two
+      // figures for one fact, so they are held together here, read out of the panel's own source
+      const FRAMES = Number((/var MN_FRAMES = (\d+)/.exec(panelSrc) || [0, 0])[1]);
+      const HIT = Number((/var MN_HIT = (\d+)/.exec(panelSrc) || [0, -1])[1]);
+      ok('the strip is four frames and the blow lands on the last of them',
+        FRAMES === 4 && HIT === FRAMES - 1, 'MN_FRAMES ' + FRAMES + ', MN_HIT ' + HIT);
+      ok('and the flight is over one frame after it starts, in both files',
+        tools.CHIP_END === 100 / FRAMES, tools.CHIP_END + '% vs one frame of ' + FRAMES);
 
-      // THE FLIGHT IS FRAMES 7 TO 10 OF THE SIXTEEN AND NOTHING ELSE. A piece visible at frame 0
-      // is a piece that is there before the pick is, and one still visible at frame 15 is a piece
-      // that outlives the blow: the contact is frame 7 (43.75%) and frame 11 (68.75%) is clear
+      // THE FLIGHT IS THE STRIKE FRAME AND NOTHING ELSE. A burst starts at contact, so the first
+      // stop is the lump already out of the wall and every stop inside the strike frame is lit;
+      // from the moment frame 1 comes up (CHIP_END) to the end of the swing nothing is.
       // THE STOPS ARE READ WITH THE WHITESPACE IN FRONT OF THEM, which is not fussiness: `0%` is a
-      // substring of `100%`, so an unanchored "the first stop is invisible" passes on a keyframe
-      // whose first stop is opacity 1 (it matches the last one instead). That mutation escaped once
+      // substring of `100%`, so an unanchored "the first stop" reads the last one instead. That
+      // mutation escaped once
       const c0 = kf('mnChip0');
-      const stop = (at, op) => new RegExp('\\s' + at.replace('.', '\\.') + '%\\{opacity:' + op)
-        .test(c0);
-      ok('the grit is there for frames 7 to 10 of the swing and for no others',
-        stop('0', 0) && stop('43.75', 1) && stop('62.5', 1) && stop('68.75', 0)
-        && !stop('37.5', 1) && !stop('100', 1) && !stop('0', 1),
-        JSON.stringify(c0));
+      const stops = (c0.match(/\s[\d.]+%\{opacity:[\d.]+/g) || [])
+        .map((t) => /([\d.]+)%\{opacity:([\d.]+)/.exec(t)).map((m) => [Number(m[1]), Number(m[2])]);
+      ok('the grit is there for the strike frame and for no other part of the swing',
+        stops.length >= 5 && stops[0][0] === 0 && stops[0][1] === 1
+        && stops.every(([p, o]) => (p < tools.CHIP_END ? o === 1 : o === 0))
+        && stops.some(([p]) => p === tools.CHIP_END) && stops.some(([p]) => p === 100),
+        JSON.stringify(stops));
       // ...AND IT LEAVES THE FACE. Every stop is a different place, which is the whole difference
       // between this and the star it replaced
       const moves = (c0.match(/translate\(calc\(-50% [-+] \d/g) || []).length;
       ok('and every frame of it is somewhere else, which the mark it replaced never was',
         moves >= 4, moves + ' moved stop(s)');
       // THE STEP GOES OUT AND COMES BACK, net zero. A step that kept the ground would be a picture
-      // claiming 2.69 m for a swing that is worth 0.0259 m, which is a lie by a factor of 104
+      // claiming metres for a swing that is worth a fraction of a pixel
       const st = kf('mnStep');
-      ok('the step is four pixels out at the contact frame and nothing at either end',
-        /0%\{transform:translateX\(0\)/.test(st) && /43\.75%\{transform:translateX\(4px\)/.test(st)
-        && /68\.75%\{transform:translateX\(0\)/.test(st),
+      ok('the step is four pixels out the instant the head lands and back to nothing by frame 1',
+        /\s0%\{transform:translateX\(4px\)/.test(st)
+        && new RegExp('\\s' + tools.CHIP_END + '%\\{transform:translateX\\(0\\)').test(st),
         JSON.stringify(st));
-      ok('so the crab claims no ground: the net of the whole step is zero',
-        (st.match(/translateX\(0\)/g) || []).length === 2, JSON.stringify(st));
+      const stepStops = (st.match(/([\d.]+)%\{/g) || []).map((t) => parseFloat(t));
+      ok('so the crab claims no ground: the step ends where it started, and the box itself never moves',
+        /translateX\(0\)[^%]*$/.test(st) && Math.max.apply(null, stepStops) === tools.CHIP_END
+        && !/transform/.test(rule('.mn-dig')), JSON.stringify(st));
       // ...AND IT IS BOUND TO THE CLASS THAT SAYS A STONE BROKE, ONCE. The selector itself is read,
       // because "every swing steps" is written by adding a second selector to this one rule, and
-      // that leaves the class check above saying exactly what it said before. The strip's own gold
-      // sparks already fire on every swing and cannot be switched off, so the step moving on a
+      // that leaves the class check above saying exactly what it said before. The drawing's own
+      // debris already flies on every swing and cannot be switched off, so the step moving on a
       // swing that broke nothing would take away the only thing that tells the two apart
       const stepSel = (/([^{}]*)\{[^}]*animation:mnStep[^}]*\}/.exec(css()) || ['', ''])[1]
         .split('*/').pop().trim();
@@ -1363,13 +1369,13 @@ module.exports = {
 
       // ONE STONE. Buy the first step so a stone is 20,000 tokens rather than eight times that
       $('mnBuy').click(); advance(60);
-      ok('a pick is in hand, so a stone is one step\'s work rather than a fist\'s',
-        stepOf() === 1, 'step ' + stepOf());
+      ok('a pick is in hand, so a stone is one step\'s work rather than a fist\'s, and it swings faster',
+        stepOf() === 1 && digMs() === D + 'ms', 'step ' + stepOf() + ', ' + digMs());
       // WHERE IN THE SWING A BURST LANDS IS THE SWING'S AND NOT THIS FILE'S. The panel waits for
-      // phase 0 of the loop, because the grit is frames 7 to 10 of a swing and a burst dropped in
-      // at an arbitrary moment would break the stone with the pick over the crab's head
-      // (spec-dig.md, 2-6). The wait is up to one whole swing, so the clock is STEPPED UNTIL the
-      // grit appears rather than sampled at an instant guessed here
+      // the strike frame, because a burst dropped in at an arbitrary moment would break the stone
+      // with the pick over the crab's head (spec-dig.md, 2-6). The wait is up to one whole swing,
+      // so the clock is STEPPED UNTIL the grit appears rather than sampled at an instant guessed
+      // here
       const until = (want, within) => {
         for (let t = 0; t <= within; t += 10) {
           if (want()) return true;
@@ -1384,15 +1390,36 @@ module.exports = {
       digStones(1);
       ok('one stone broke, and the host said so rather than the screen counting it',
         seeNow().depth >= 1 && mnGot() > 0, 'depth ' + seeNow().depth);
-      ok('so the grit flies and the crab steps into the hole, on the next blow',
-        until(flying, WAIT), bursting() + ' flying, step=' + stepping());
-      ok('and when that swing is over there is nothing in the air again',
-        until(still, WAIT), bursting() + ' flying, step=' + stepping());
+      // ...ON THE STRIKE FRAME, WHICH IS THE PIN THIS RELEASE NEEDED. The page's Date.now stands
+      // still while this harness runs timers (table.test.js), so the loop the purchase above
+      // restarted has just come round to frame 1 as far as the panel can tell, and the next blow
+      // is MN_HIT / MN_FRAMES of a swing away: three quarters, which is frame 4 coming up. A burst
+      // lined up to the start of the loop instead (the sixteen-frame strip's rule) waits a whole
+      // swing, and one not lined up at all comes at once -- both land outside this window. The
+      // lower edge allows for the 20ms digStones itself advances and for real milliseconds
+      // passing on the page's clock between the restart and the reply
+      const strike = D * HIT / FRAMES;
+      let waited = 0;
+      while (!flying() && waited <= WAIT) { advance(1); waited += 1; }
+      ok('so the grit flies and the crab steps into the hole, on the strike frame of the next blow',
+        flying() && waited <= Math.ceil(strike) + 1 && waited >= strike - 120,
+        'after ' + waited + 'ms, the strike is ' + strike + 'ms into a ' + D + 'ms swing');
+      ok('...and the mark in the wall lands with it', $('mnRock').classList.contains('burst'),
+        $('mnRock').className);
+      // ...AND THE GRIT IS GONE ONE FRAME LATER, when the strip turns to frame 1, while the mark
+      // in the wall stays on for the rest of the swing (mine-bite reads how it fades)
+      let flew = 0;
+      while (!still() && flew <= WAIT) { advance(1); flew += 1; }
+      ok('and one frame later, as the strip turns to frame 1, there is nothing in the air again',
+        still() && Math.abs(flew - Math.ceil(D / FRAMES)) <= 1 && $('mnRock').classList.contains('burst'),
+        'grit off after ' + flew + 'ms of a ' + D + 'ms swing, wall marked='
+        + $('mnRock').classList.contains('burst'));
       ok('one stone is one burst and not a loop', !until(flying, D * 2),
         bursting() + ' flying');
 
       // THREE STONES, ONE A SWING. Four is the ceiling and the reason is measured: four at the
-      // slowest rung is 7.0s, inside extension.js's ten-second push interval, and five is 8.8s
+      // slowest tier is 5.6s, and 7.0s with the wait for the first blow, inside extension.js's
+      // ten-second push interval
       digStones(3);
       ok('three more stones broke on one push', seeNow().depth === 4, 'depth ' + seeNow().depth);
       let bursts = 0;
@@ -1412,11 +1439,9 @@ module.exports = {
       // halved, so the same reply breaks three stones where it used to break one. The figure is the
       // engine's and the count is the host's, so putting the ruler back fails this line.
       // THE BOUNDARY IS READ OUT OF THE PANEL rather than typed here, which is the same pairing
-      // MN_GLOW and MN_CHIPS already have: a panel cannot be required from node, so the one number
+      // MN_SWING and MN_CHIPS already have: a panel cannot be required from node, so the one number
       // that decides between bursts and a dash is lifted out of its source
-      const BURST = Number((/MN_BURST = (\d+)/
-        .exec(require('fs').readFileSync(path.join(EXT, 'games', 'mine', 'panel.js'), 'utf8'))
-        || [0, 0])[1]);
+      const BURST = Number((/MN_BURST = (\d+)/.exec(panelSrc) || [0, 0])[1]);
       const replyStones = Math.floor(engine.REPLY_TOK / engine.workOf(stepOf()));
       // AND IT IS THE ENGINE'S FIGURE TOO since 1.41.0: two of mine.js's load-time invariants are
       // about this number, so the panel and the engine holding different fours would be a screen
@@ -1738,106 +1763,17 @@ module.exports = {
       return;
     }
 
-    // --- the light on the pick --------------------------------------------------------------------
-    //
-    // Five hundred steps and ten drawings, so between two drawings the only thing a purchase can
-    // show is a light (docs/mine-mockup/spec-dig.md, section 5). This page climbs the whole ladder
-    // and reads the LIGHT, which is a different axis from the drawing the page above reads: five
-    // bands of `step / steps` against ten thresholds, and the two are deliberately not in step
-    if (MODE === 'mine-glow') {
-      openDoor('mine');
-      skipAhead(61000);
-      drivePush(2.5);
-      const tools = require(path.join(EXT, 'games', 'mine', 'tools.js'));
-      // FIVE BANDS, AND THE FIRST ONE IS NOTHING. An unlit tool is the baseline, and a baseline
-      // that is itself a value leaves the other four with nothing to be read against
-      ok('the stylesheet draws four lights over an unlit baseline',
-        tools.GLOW.length === 5 && tools.GLOW[0] === 0
-        && tools.GLOW.slice(1).every((r) => r > 0),
-        JSON.stringify(tools.GLOW));
-      ok('and none of the four is a box: they follow the tool\'s own shape',
-        [1, 2, 3, 4].every((i) => /drop-shadow/.test(rule('.mn-pick.g' + i))
-          && !/box-shadow/.test(rule('.mn-pick.g' + i))),
-        rule('.mn-pick.g4'));
-      // gold WITH A cream KEYLINE, and cream alone would outshine the relic it is lighting the way
-      // to. ember was this band's signature until 1.41.0 took the reach line out and is now unused
-      // in the drift, which is why it is still checked for: the light is what the ladder buys, and
-      // a light in the colour of a mark that has gone is a mark coming back by the side door
-      ok('the light is gold over a cream keyline, and never ember',
-        [1, 2, 3, 4].every((i) => /#fcecdc/.test(rule('.mn-pick.g' + i))
-          && /#e8b23a/.test(rule('.mn-pick.g' + i)) && !/e8895a/.test(rule('.mn-pick.g' + i))),
-        rule('.mn-pick.g1'));
-      // 6px IS THE LAST RADIUS AT WHICH A 28px PICK IS STILL A PICK
-      ok('the radii rise to six pixels and stop there',
-        tools.GLOW[4] === 6 && /6px/.test(rule('.mn-pick.g4')),
-        JSON.stringify(tools.GLOW));
-
-      // THE BANDS ARE A READING OF `step`, in fifths of `steps`, which is spec-dig.md 5-4's table
-      // written as one division. THE EDGES ARE DERIVED AND NOT LISTED (1.42.0): the ladder went
-      // from a hundred rungs to five hundred and the five bands are the same five fifths of it, so
-      // what is walked here is the last step of each fifth and the first step of the next
-      const climb = (to) => {
-        let n = 0;
-        while (stepOf() < to && n <= engine.STEPS) { $('mnBuy').click(); advance(20); n += 1; }
-        advance(200);
-      };
-      const want = (step) => Math.min(4, Math.floor(step / engine.STEPS * 5));
-      const edges = [];
-      for (let b = 1; b <= 5; b++) {
-        edges.push(Math.floor(engine.STEPS * b / 5) - 1);
-        edges.push(Math.min(engine.STEPS, Math.floor(engine.STEPS * b / 5)));
-      }
-      climb(1);
-      ok('step 1 of ' + engine.STEPS + ' is unlit, which is what the other four are read against',
-        stepOf() === 1 && glowOf() === 0 && want(1) === 0, 'step ' + stepOf() + ' g' + glowOf());
-      for (const edge of edges) {
-        climb(edge);
-        if (stepOf() < edge) { ok('the ladder reaches step ' + edge, false, 'stopped at ' + stepOf()); break; }
-        ok('step ' + edge + ' of ' + engine.STEPS + ' is light ' + want(edge),
-          glowOf() === want(edge) && glowOf() === want(seeNow().step),
-          'g' + glowOf() + ' at step ' + stepOf() + ', wanted g' + want(edge));
-      }
-      // TWO AXES AND THEY ARE NOT THE SAME NUMBER. The light is five bands of `step / steps` and
-      // the drawing is one of ten thresholds, so the top of the ladder is the fifth light and the
-      // tenth drawing: that pair being different is what lets five hundred steps show at all
-      ok('the top of the ladder is the top light and the tenth drawing',
-        stepOf() === engine.STEPS && glowOf() === 4 && rungOf('mnPick') === engine.TIERS.length,
-        'step ' + stepOf() + ' t' + rungOf('mnPick') + ' g' + glowOf());
-      // ...AND THE BUTTON GOES, because a purchase that changes nothing is not offered at all
-      // (mine.js, `sealed`). That is the host's judgment and the screen only hides the button
-      ok('and there is nothing left to buy, so the button is not there',
-        $('mnBuy').hidden && seeNow().offer === null,
-        [$('mnBuy').hidden, JSON.stringify(seeNow().offer)].join(' / '));
-
-      // THE LIGHT IS NOT MOTION. It is a filter that never changes within a step, so a reader who
-      // asked for less motion keeps every bit of what four hundred thousand credits bought them.
-      // Checked in the stylesheet, because that is where it would be switched off
-      // every page on the floor has one of these blocks, so what is read is the mine's own
-      const quiet = (css().match(/@media \(prefers-reduced-motion:reduce\)\{(?:[^{}]|\{[^{}]*\})*\}/g)
-        || []).filter((b) => /\.mn-/.test(b)).join(' ');
-      ok('reduced motion stops the crab, the pick, the step and the grit',
-        /\.mn-crab\.dig/.test(quiet) && /\.mn-pick\.dig/.test(quiet)
-        && /\.mn-dig\.step/.test(quiet) && /\.mn-chip\.burst/.test(quiet),
-        JSON.stringify(quiet));
-      ok('...and does not touch the light, which is not a movement',
-        !/mn-pick\.g/.test(quiet) && !/filter/.test(quiet), JSON.stringify(quiet));
-      ok('no handler threw', errors.length === 0, errors.map((e) => e && e.message).join(' | '));
-      return;
-    }
-
-    // --- a new tool in the claw (1.45.0) ----------------------------------------------------------
+    // --- a new tool in hand (1.45.0) -------------------------------------------------------------
     //
     // THE EVENT THIS SCREEN LOST AND GOT BACK. "A new pick" was struck off the panel's own table of
     // moments in 1.41.0 because what it used to draw was a line sliding outward and there is no
-    // line; the event itself was never the problem, and with four drawings there was not much of
-    // one to draw -- the last of them was fitted on day 8 of a 94-day ladder. There are ten now,
-    // each with a name, so a purchase that changes the tool has two things to say and this page is
-    // where both are read: the PLATE (which tool, and which number of ten, in words) and the FLARE
-    // (that it happened, at the claw).
+    // line; the event itself was never the problem. There are ten tools, each with a name, so a
+    // purchase that changes the tool has two things to say and this page is where both are read:
+    // the PLATE (which tool, and which number of ten, in words) and the FLARE (that it happened, at
+    // the miner's grip). Since 1.60.0 there is a third thing, and it is not a drawing: the swing
+    // gets faster (games/mine/panel.js, MN_SWING).
     //
-    // THE BAND IS BUSY ON THIS PAGE, not resting, which is the harder of the two states: at rest
-    // the claw also comes up for its 1,400ms (games/mine/idle.js, .mn-pick.lift) and the purchase
-    // would be visible without any of this
+    // THE BAND IS BUSY ON THIS PAGE, not resting, which is the state where the speed shows
     if (MODE === 'mine-rank' || MODE === 'mine-rank-reduce') {
       const less = MODE === 'mine-rank-reduce';
       const idleArt = require(path.join(EXT, 'games', 'mine', 'idle.js'));
@@ -1850,11 +1786,13 @@ module.exports = {
       const flaring = () => !!($('mnFlare') && $('mnFlare').classList.contains('fire'));
       const plate = () => [text('mnRankName'), text('mnRankNth')].join(' ').trim();
       // THE STYLESHEET AND THE PANEL CARRY THE SAME 1,400, and neither can read the other: the
-      // sheet is built in node and the panel runs in the page. Same duplication as MN_BURST, the
-      // chips and the lights, held together here
+      // sheet is built in node and the panel runs in the page. Same duplication as MN_BURST and
+      // the chips, held together here
       ok('the plate and the stylesheet agree about how long the name stands',
-        RANK === idleArt.RANK_MS && RANK === idleArt.LIFT_MS,
+        RANK === idleArt.RANK_MS && idleArt.LIFT_MS === undefined,
         'MN_T.rank ' + RANK + ', RANK_MS ' + idleArt.RANK_MS + ', LIFT_MS ' + idleArt.LIFT_MS);
+      ok('and the bare-handed miner is paced at the slowest speed',
+        digMs() === tierMs(0) && seeNow().tier === 0, digMs() + ' at tier ' + seeNow().tier);
       ok('nothing is announced before anything is bought',
         !shown() && !flaring() && plate() === '',
         [shown(), flaring(), JSON.stringify(plate())].join(' / '));
@@ -1873,13 +1811,15 @@ module.exports = {
         shown() && text('mnRankName') === engine.TIER_NAMES[0]
         && text('mnRankNth') === '1/' + engine.TIERS.length,
         JSON.stringify(plate()) + ' shown=' + shown());
-      ok('...and the drawing in the claw is that tool',
-        rungOf('mnPick') === 1 && !$('mnPick').hidden,
-        't' + rungOf('mnPick') + ' hidden=' + $('mnPick').hidden);
+      // THE TOOL IS A SPEED AND NOT A DRAWING (1.60.0). The user's miner holds its own pick at
+      // every tier, so what the purchase changes on the band is how fast it comes down
+      ok('...and the swing is that tool\'s speed, with no pick drawn over the miner',
+        seeNow().tier === 1 && digMs() === tierMs(1) && rockMs() === tierMs(1) && noPick(),
+        digMs() + ' / ' + rockMs() + ' at tier ' + seeNow().tier);
       // THE FLARE IS THE HALF THAT GOES UNDER REDUCED MOTION. The words are the information and
       // they stay; a burst of light is a burst of light (games/mine/idle.js's own split)
       ok(less ? 'the flare does not go off for a reader who asked for less motion'
-        : 'the flare goes off at the claw', flaring() === !less, 'fire=' + flaring());
+        : 'the flare goes off at the grip', flaring() === !less, 'fire=' + flaring());
       // the band is aria-hidden art, so the name is read out as well as drawn
       ok('the name is read out, with the number said in full',
         /New pick: /.test(text('mnLive')) && text('mnLive').indexOf(engine.TIER_NAMES[0]) >= 0
@@ -1903,8 +1843,8 @@ module.exports = {
         && !shown() && !flaring(),
         'step ' + stepOf() + ' look ' + engine.tierOf(stepOf())
         + ' shown=' + shown() + ' fire=' + flaring());
-      ok('...and the drawing has not changed either',
-        rungOf('mnPick') === 1, 't' + rungOf('mnPick'));
+      ok('...and the speed has not changed either',
+        seeNow().tier === 1 && digMs() === tierMs(1), digMs() + ' at tier ' + seeNow().tier);
 
       // A PUSH NOBODY ASKED FOR MAY NOT REPLAY IT. Every advance on this screen arrives on a push
       // (the reader presses nothing here), so the one way this event can go wrong is by being
@@ -1955,8 +1895,10 @@ module.exports = {
 
     // --- 2. the band at the surface ---------------------------------------------------------------
     //
-    // A reader who has never dug: no pick, which is `tool: 'claw'` and an empty claw. There is no
-    // line and no veil to draw, because a pick has no distance at which it stops cutting (1.41.0)
+    // A reader who has never dug: no pick, which is `tool: 'claw'`, tier 0 and the slowest swing
+    // (1.60.0: the miner holds its own pick at every tier, so bare hands are a speed and not an
+    // empty hand). There is no line and no veil to draw, because a pick has no distance at which
+    // it stops cutting (1.41.0)
     const first = engine.seamsAhead(0);
     ok('the drift is one band: dug ground, a lookahead, and the crab standing at the face',
       !!doc.querySelector('#mnDrift .mn-cut') && !!doc.querySelector('#mnDrift .mn-rock')
@@ -1996,8 +1938,8 @@ module.exports = {
     // in a browser and the only reading at all in this harness
     const bandStyle = $('mnDrift').getAttribute('style') || '';
     const hasArt = (f) => new RegExp('--mn-[a-z]+:url\\("[^"]*' + f + '"\\)').test(bandStyle);
-    ok('the crab is drawn from the 16-frame strip the register handed over',
-      hasArt('mine-dig\\.png'), bandStyle);
+    ok('the miner is drawn from the four-frame strip the register handed over',
+      hasArt('mine-swing\\.png') && !hasArt('mine-dig\\.png'), bandStyle);
     ok('and the rock, the cap, the post and the sleeper are cut from the door\'s own picture',
       ['mine-rock', 'mine-beam', 'mine-post', 'mine-sill'].every((f) => hasArt(f + '\\.png')),
       bandStyle);
@@ -2026,17 +1968,17 @@ module.exports = {
       && !/\.mn-(reach|veil)\{/.test(css()),
       [!!$('mnReach'), !!$('mnVeil'), /\.mn-(reach|veil)\{/.test(css())].join(' / '));
     // ...AND NOTHING SAYS IT IN WORDS ANY MORE (1.41.0). "The pick is gone. Bare hands dig,
-    // slowly" was a sentence over a picture that already said it. What is left is the empty claw,
+    // slowly" was a sentence over a picture that already said it. What is left is the slow swing,
     // and the one place it is still in words is where there is no picture at all
-    ok('and the empty claw says it, with no sentence under the band',
+    ok('and the slow swing says it, with no sentence under the band',
       !$('mnNote') && /No pick: digging by hand/.test($('mnDrift').getAttribute('aria-label')),
       [!!$('mnNote'), $('mnDrift').getAttribute('aria-label')].join(' / '));
     ok('nothing has come out yet, and the bag is an empty shelf rather than a sentence',
       !!$('mnHeap') && sack().length === 0 && text('mnHeap') === '' && $('mnSell').hidden,
       [sack().length + ' pile(s)', JSON.stringify(text('mnHeap')), $('mnSell').hidden].join(' / '));
-    ok('and bare hands carry no pick, while the crab keeps swinging',
-      $('mnPick').hidden && rungOf('mnPick') === 0,
-      [$('mnPick').hidden, 't' + rungOf('mnPick')].join(' / '));
+    ok('and bare hands are the slowest swing, with no pick drawn over the miner',
+      seeNow().tier === 0 && digMs() === tierMs(0) && noPick(),
+      digMs() + ' at tier ' + seeNow().tier);
 
     // THE THINGS THAT MAY NOT BE ON THIS SCREEN (5-15, and spec-dig.md section 3). The drive is a
     // swing, so a figure for it is the screen answering a question it was built not to ask -- and
@@ -2096,18 +2038,17 @@ module.exports = {
       !!gs.data.creditLedgerV1.mine && gs.data.creditLedgerV1.mine.step === 1,
       JSON.stringify(gs.data.creditLedgerV1.mine));
     advance(400);
-    ok('and the pick is in the claw the moment it is bought, with nothing to warn about',
-      !$('mnPick').hidden && !$('mnReach') && !$('mnVeil'),
-      [$('mnPick').hidden, !!$('mnReach'), !!$('mnVeil')].join(' / '));
+    ok('and the swing is the new tool\'s the moment it is bought, with nothing to warn about',
+      digMs() === tierMs(1) && noPick() && !$('mnReach') && !$('mnVeil'),
+      [digMs(), !!$('mnReach'), !!$('mnVeil')].join(' / '));
     // the next step's own price, off the engine: the ladder is priced against what each step can
     // take out of the wall (mine.js), so a literal here would be a figure typed twice
     ok('the button now offers the next step up',
       text('mnBuy').indexOf(String(engine.priceOf(2))) >= 0, JSON.stringify(text('mnBuy')));
-    // ...AND THE FIRST STEP IS NOT LIT. The light is the top four fifths of the ladder, so step 1
-    // of 100 is the baseline an unlit tool has to be for any of the four to mean anything
-    ok('and the first step of a hundred is the unlit baseline',
-      rungOf('mnPick') === 1 && glowOf() === 0,
-      't' + rungOf('mnPick') + ' g' + glowOf());
+    // ...AND THE FIRST STEP IS THE FIRST TOOL, which is one row up the speed table and no more
+    ok('and the first step is the first tool, one row up the speed table',
+      seeNow().tier === 1 && rockMs() === tierMs(1),
+      rockMs() + ' at tier ' + seeNow().tier);
 
     // --- 4. the ground moves on a push nobody asked for -------------------------------------------
     //
@@ -2164,10 +2105,10 @@ module.exports = {
       want.depth === DUG_M && want.seam.length > 0,
       'depth ' + want.depth + ' of ' + DUG_M + ', ' + want.seam.length + ' marker(s)');
     // ...AND THE TOOL IS UNTOUCHED BY THE DIGGING, which is the state that replaced the three the
-    // line used to have: the pick that was bought seven hundred metres ago is the pick in the claw
+    // line used to have: the pick that was bought seven hundred metres ago swings as fast as it did
     ok('the pick is the same pick after seven hundred metres of it',
-      want.tool === 'pick' && want.step === 1 && !$('mnPick').hidden && rungOf('mnPick') === 1,
-      [want.tool, 'step ' + want.step, 't' + rungOf('mnPick')].join(' / '));
+      want.tool === 'pick' && want.step === 1 && want.tier === 1 && digMs() === tierMs(1) && noPick(),
+      [want.tool, 'step ' + want.step, digMs()].join(' / '));
 
     // The find: it goes into the BAG now (1.41.0) rather than onto a chip, and the pacing is the
     // same 240ms with the reduced-motion page having it at once (docs/game-panels.md, section 6)
@@ -2296,12 +2237,16 @@ module.exports = {
       text('mnSide') === deep.claim.depth.toLocaleString('en-US') + ' m',
       JSON.stringify(text('mnSide')) + ' vs ' + deep.claim.depth);
 
-    // --- 6. the swing is the window's rung ---------------------------------------------------------
+    // --- 6. whether it swings is the window's rung ------------------------------------------------
     //
     // Not a reading of this screen's own: the Usage tab draws a crab from the same rung, and two
     // crabs in one window that disagreed about whether it is quiet would be two answers to one
     // question (5-15, the mascot axis). So the drive is pushed the way the host pushes it and the
     // only thing checked here is that the swing followed.
+    // THE RUNG NO LONGER SETS THE SPEED (1.60.0). It used to (MN_DIG: 1,320ms working, 990ms flat
+    // out), and then an upgrade became a faster swing: two inputs onto one duration would make a
+    // pick bought at a quiet hour look like nothing happened. So the rung says swing or rest, and
+    // the tier says how fast
     // THE DWELL FLOOR IS A MINUTE (webview.js, DWELL_MS), so the clock is stepped between rungs
     const DWELL = 61000;
     const push = (drive, quiet) => {
@@ -2322,22 +2267,23 @@ module.exports = {
     skipAhead(DWELL); push(2.5, false);
     ok('a window being worked swings the strip' + (reduce ? ', unless the reader asked for less motion' : ''),
       dig() === !reduce, 'dig=' + dig() + ' ' + digMs());
-    // THE THREE STOP AND START TOGETHER, which is the same rule as the one duration: a pick that
-    // kept swinging beside a crab that had stopped would be worse than either one moving alone,
+    // THE LAYERS STOP AND START TOGETHER, which is the same rule as the one duration: grit that
+    // kept flying beside a miner that had stopped would be worse than either one moving alone,
     // and a reader who asked for less motion asked for all of it
-    ok(reduce ? 'and the pick and the step stop with it, not just the crab'
-      : 'and the pick and the step swing with it, on one duration',
+    ok(reduce ? 'and the step and the grit stop with it, not just the miner'
+      : 'and the step and the grit ride the same duration',
       swinging().every((v) => v === !reduce) && (reduce || new Set(swingMs()).size === 1),
       swinging().join() + ' / ' + swingMs().join());
     if (!reduce) {
-      ok('and at the pace the rung says, off the asset\'s own 1,760ms', digMs() === '1320ms', digMs());
+      const tier = seeNow().tier;
+      ok('and at the speed of the tool in hand, not of the rung',
+        digMs() === tierMs(tier), digMs() + ' at tier ' + tier);
       skipAhead(DWELL); push(6, false);
-      ok('a window flat out swings faster', digMs() === '990ms', digMs());
-      // SPENT IS BURNING'S FIGURE, which is this panel's own decision: anything faster would draw
-      // "out of it" as "trying harder than ever" (games/mine/panel.js, MN_DIG)
+      ok('a window flat out swings, and no faster than the tool allows',
+        dig() && digMs() === tierMs(tier), 'dig=' + dig() + ' ' + digMs());
       skipAhead(DWELL); push(3.4, false);
-      ok('and the top two rungs are the same speed, so the last one is not the keenest',
-        digMs() === '990ms', digMs());
+      ok('and the spent rung is the same speed again, so no rung is the keenest',
+        dig() && digMs() === tierMs(tier), 'dig=' + dig() + ' ' + digMs());
     }
     skipAhead(DWELL); push(0, true);
     ok('and a quiet window stops it on the frame where the crab is standing', !dig(), digMs());

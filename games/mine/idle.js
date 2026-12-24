@@ -1,18 +1,19 @@
-// WHAT THE CRAB DOES WHEN THERE IS NOTHING TO HIT, AND WHAT IT DOES WHEN SOMETHING IS BOUGHT.
+// WHAT THE CRAB DOES WHEN THERE IS NOTHING TO HIT, AND WHAT IT DOES WHEN A NEW PICK IS BOUGHT.
 //
-// THE SECOND HALF OF THAT TITLE IS WHY THE LIFT IS IN HERE, and since 1.45.0 there are three
-// drawings of it rather than one: the claw comes up (the tool, held where it can be seen), the
-// flare goes off at the pivot (something happened to it) and the plate says its name (which one).
-// They are together because they are one moment and because the millisecond they share is one
-// figure -- 1,400, which is also the only figure in this file that is not about idling at all.
+// THE SECOND HALF OF THAT TITLE IS TWO DRAWINGS: the flare goes off at the hands (something
+// happened to the pick) and the plate says its name (which one). Until 1.60.0 there was a third,
+// the claw lifting the overlaid tool into view for one beat whenever a step was bought while the
+// window was quiet. That tool and its ten drawings are gone (games/mine/tools.js): the miner is
+// the user's drawing and holds the pick it was drawn with, and what an upgrade buys is a faster
+// swing (games/mine/panel.js, MN_SWING), so there is no second element left to lift.
 //
 // THE GAP WAS NOT ENOUGH, AND THAT IS A READING AND NOT A GUESS. Until now the whole of "the work
 // has stopped" was the crab standing 12.6px back from the face with rock showing in between
 // (games/mine/meta.js, .mn-drift.rest), and the argument for it was that it is a STATE rather
 // than a switch: nothing turns grey, nothing is drawn that was not already there, and a reader
 // who asked for less motion keeps it. All of that still holds. What it does not survive is the
-// MOMENT: a swing that was running at 1,760ms stops between one frame and the next, and from then
-// on nothing on the band moves at all. A screen on which nothing moves is a screen that has
+// MOMENT: a swing that was running stops between one frame and the next, and from then on
+// nothing on the band moves at all. A screen on which nothing moves is a screen that has
 // crashed -- that is what the reader said about it, in those words -- and a 12.6px gap is not a
 // loud enough answer to carry an entire still picture.
 //
@@ -36,9 +37,9 @@
 // the band is role="img" with its own aria-label, so nothing in here reaches the reader of a
 // screen reader at all. The panel still prints no sentence (games/mine/panel.js).
 //
-// AND NOTHING HERE IS A NEW COLOUR. The bubble is cream on ink, which is the pick's own keyline
-// and the hole's own floor, and the drop is steel in an ink ring, which is the grit's exact
-// prescription (games/mine/tools.js) and is argued there against every face of this wall.
+// AND NOTHING HERE IS A NEW COLOUR. The bubble is cream on ink, which is the plate's own pair
+// (.mn-rank, below) and the hole's own floor, and the drop is cream in an ink ring, which is the
+// grit's prescription (games/mine/tools.js) and is argued there against every face of this wall.
 //
 // NO SEMICOLON AND NO BRACE may appear in the SVG strings, for games/mine/ore.js's reason: they
 // are spliced into a stylesheet and test/panel-css.test.js parses it by splitting on those two.
@@ -53,13 +54,13 @@ const { C, uri } = require('./ore');
 //
 // THE CORNERS ARE CUT AND NOT ROUNDED. Two pixels off each one, drawn as two straight segments:
 // a border-radius at this size is three shades of anti-aliased cream and reads as a smudge, and
-// the strip beneath it is whole pixels (games/mine/tools.js draws its tool the same way).
+// the miner beneath it is drawn in square blocks.
 //
 // THE TAIL POINTS DOWN AND RIGHT, at the crab's head, which is where the speaker is: the bubble
 // stands over the crab's left shoulder because that is the only part of this band with room in it
-// (the face is 11.9px to the crab's right at rest and that gap is the resting signal itself, so
-// nothing may be drawn in it). It is a straight triangle rather than a curl, for the corners'
-// reason.
+// (at rest the face is 16.8px to the body's right and 6.6px past the pick's head, and that gap is
+// the resting signal itself, so nothing may be drawn in it). It is a straight triangle rather than
+// a curl, for the corners' reason.
 const BUBBLE = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 28 22'>"
   + "<path d='M2 0 L24 0 L24 2 L26 2 L26 13 L24 13 L24 15 L22 15 L22 19 L18 15 L2 15 L2 13"
   + " L0 13 L0 2 L2 2 Z' fill='" + C.cream + "' stroke='" + C.ink
@@ -93,10 +94,10 @@ const DROP = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 10'>"
 // crab sweats, and THEN it settles in to wait. Reversed, the bubble is already up while the drop
 // is still falling and the two read as one busy instant rather than as a sequence.
 //
-// NONE OF THESE IS MN_DIG. Every other millisecond on this band is one swing at the current rung
-// (games/mine/panel.js), and it has to be: the grit, the step and the bite are parts OF a swing.
-// These two are not. They happen because the swinging has stopped, so there is no rung to ride --
-// the rung is zero, which is the whole reason they are on screen.
+// NONE OF THESE IS THE SWING. Every other millisecond on this band is one swing at the current
+// tier (games/mine/panel.js, MN_SWING), and it has to be: the grit, the step and the bite are parts
+// OF a swing. These two are not. They happen because the swinging has stopped, so there is no swing
+// to ride, which is the whole reason they are on screen.
 const DROP_MS = 760;
 const BUB_MS = 420;
 const BUB_WAIT = 380;
@@ -105,26 +106,24 @@ const BUB_WAIT = 380;
 // whole frames and a smoothly dimming dot is a dot from another screen
 const DOT_MS = 1500;
 const DOT_GAP = 180;
-// ...and how long the claw comes up for when a step is bought while the window is quiet. It is
-// the longest figure in this file on purpose: it is the only sight of a thing that was paid for,
-// and it has to outlast a reader's glance back at the button they just pressed
-const LIFT_MS = 1400;
-// ...AND THE LIGHT AT THE CLAW WHEN THE TOOL ITSELF CHANGES (1.45.0). THE SAME FIGURE AS THE DROP
+// ...AND THE LIGHT AT THE HANDS WHEN THE TIER CHANGES (1.45.0). THE SAME FIGURE AS THE DROP
 // AND FOR THE SAME REASON: it is a one-shot that happens at a MOMENT, and 760ms is this band's
 // answer to how long such a thing may be on screen before it reads as a loop. It is a quarter of
 // the notice's own 1,400 (games/mine/panel.js, MN_T.rank), so the plate is still standing when the
-// flare is over, which is the order the two want: the light draws the eye to the claw and the
+// flare is over, which is the order the two want: the light draws the eye to the pick and the
 // words are there when it gets to them
 const FLARE_MS = DROP_MS;
-// ...AND HOW LONG THE NAME STANDS. The same 1,400 as the lift, which is also the fever's read-out
-// (games/mine/panel.js, MN_T.dashChip): this screen has one figure for "a thing that is read" and
-// this is a thing that is read. The panel carries it too, because a panel cannot require a module
-// built in node -- test/webview/games/mine.js holds the pair together, the way it already does for
-// the chips, the lights and the markers' widths.
+// ...AND HOW LONG THE NAME STANDS. 1,400, which is the fever's read-out (games/mine/panel.js,
+// MN_T.dashChip): this screen has one figure for "a thing that is read" and this is a thing that
+// is read. It is the longest figure in this file on purpose: it is the only sight of a thing that
+// was paid for, and it has to outlast a reader's glance back at the button they just pressed.
+// The panel carries it too, because a panel cannot require a module built in node --
+// test/webview/games/mine.js holds the pair together, the way it already does for the chips and
+// the markers' widths.
 // THE TWO STOPS INSIDE IT ARE BORROWED AND NOT CHOSEN: 160ms in is games/casino.js's `bjPop`, the
 // floor's own pop for a plate arriving, and 240 out is the find (MN_T.find). So there is no new
 // millisecond in the whole event
-const RANK_MS = LIFT_MS;
+const RANK_MS = 1400;
 const RANK_IN = 160;
 const RANK_OUT = 240;
 const RANK_P = {
@@ -134,19 +133,23 @@ const RANK_P = {
 };
 
 const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with the crab rather than hanging
-     where the crab used to be -- the same reason the pick is in that box (games/mine/meta.js).
-     Every figure below is where the drawing lands AFTER that step.
-     WHERE IT STANDS, and there was one place available. The band is 72px tall, the crab's shell
-     tops out at y20.4 and the hole's ceiling is at y12, so there are 20 pixels of air above the
-     head and 8 of them are inside the hole: a 22px bubble fits there and nowhere else. To the
-     crab's left there is 9.2px of floor at a 250px sidebar, which is not a bubble, and to its
-     right is the gap at the face, which is the resting signal and may not be drawn in.
+     where the crab used to be (games/mine/meta.js).
+     WHERE IT STANDS, and there was one place available. The band is 72px tall, the miner's head
+     tops out at y21.9 and the hole's ceiling is at y12, so there are 22 pixels of air above the
+     head and 10 of them are inside the hole: a 22px bubble fits there and nowhere else. To the
+     crab's left there are about 2px of floor at a 250px sidebar while it rests, which is not a
+     bubble, and to its right is the gap at the face, which is the resting signal and may not be
+     drawn in.
+     ITS PLACE AGAINST THE HEAD IS THE OLD ONE: centred 7px behind the middle of the head block
+     (frame 1's block is face - 41.5px to face - 7.8px), which is a left edge of face - 45.6px, and
+     the tail lands over the top of the head. Stepped back with the crab it starts 58.2px behind
+     the face, which at F0 on a 250px sidebar (the face 62.4px in) leaves it 4.2px inside the band.
      SO IT OVERLAPS THE UNDUG ROCK, and the 2px ink outline is what carries it there: cream on the
      brightest wall is 3.3:1 and the outline is 4.58:1 on the same wall, so the shape holds its
      edge whatever the grain is doing underneath it (games/mine/tools.js, the grit's measurement).
      opacity 0 AND NOT hidden, because what brings it in is an animation and an element that is
      display:none has nothing to animate */
-  .mn-wait{position:absolute;left:calc(40% - 42.4px);top:0;width:28px;height:22px;z-index:6;
+  .mn-wait{position:absolute;left:calc(40% - 45.6px);top:0;width:28px;height:22px;z-index:6;
     opacity:0;pointer-events:none;background-image:url("${uri(BUBBLE)}");
     background-repeat:no-repeat;background-position:0 0;background-size:28px 22px;}
   /* ...AND IT IS A STATE, so .rest alone is what sets it standing. The animation is the pop and
@@ -180,38 +183,11 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
   /* THE DROP, which is the only thing in this file the panel has to arm by hand: it plays ONCE as
      the work stops, so there is no class that is simply true for as long as the state lasts.
      IT FALLS ACROSS THE HEAD AND NOT INTO THE GAP. It beads at y14, which is in the dark hole
-     above the shell, and lands at y26, which is on the shell itself. The gap at the face is 11.9px
-     of rock to the crab's right and nothing is ever drawn there, resting being the one thing that
-     band of rock says */
-  /* A STEP BOUGHT WHILE NOBODY IS WORKING, WHICH IS WHEN IT IS BOUGHT. The rung is the WINDOW's
-     (webview.js, driveStep) and this screen is opened because a reply is slow, so the band a
-     reader is looking at while they press Upgrade is almost always the resting one. With the tool
-     down, the one thing 12,500 credits changes is a drawing nobody can see: the number on the
-     button goes up and the band does not move. That was measured on a render at band 4, step 440,
-     and the resting picture was identical to bare hands at step 1.
-     SO THE CLAW COMES UP FOR ONE BEAT. The new tool, at its new band, under its new light, for
-     1,400ms, and then it goes back down and the crab is resting again. This is not the resting
-     state blinking: it is the purchase being shown, in the only place the purchase is visible.
-     NO TIMER AND NO FILL, which is what lets the panel leave the class on (games/mine/panel.js,
-     mnLift). The last stop is opacity 0 and there is no fill, so when it is over the base rule
-     above is what is in force again -- the tool is down because resting is what is true, not
-     because something took a class off in time.
-     IT IS NOT UNDER THE MOTION QUERY. A tool held up for a second and then put down is an opacity
-     step and not a movement, and it is the only drawing of a thing the reader just paid for: a
-     reader who asked for less motion did not ask to stop being shown what they bought */
-  .mn-drift.rest .mn-pick.lift{animation:mnLift ${LIFT_MS}ms linear 1;}
-  /* linear AND NOT step-end, which every other curve in this file is. The strip's whole-frame
-     habit is about things that are drawn beside the crab's own sixteen frames, and this is the
-     tool going up and coming down the way it does when the window goes quiet: the 160ms fade on
-     .mn-pick is the same movement and the two have to agree (games/mine/meta.js). 10% of 1,400 is
-     140ms up and the last 20% is 280ms down */
-  @keyframes mnLift{
-    0%{opacity:0;}
-    10%{opacity:1;}
-    80%{opacity:1;}
-    100%{opacity:0;}
-  }
-  .mn-sweat{position:absolute;left:calc(40% - 9.4px);top:11px;width:7px;height:10px;z-index:5;
+     above the head, and lands at y26, which is on the head itself; it overlaps the head block's
+     right edge (face - 7.8px) by 2.8px, which is where the old drop stood against the old head.
+     The gap at the face is rock to the crab's right and nothing is ever drawn there, resting being
+     the one thing that band of rock says */
+  .mn-sweat{position:absolute;left:calc(40% - 10.6px);top:11px;width:7px;height:10px;z-index:5;
     opacity:0;pointer-events:none;background-image:url("${uri(DROP)}");
     background-repeat:no-repeat;background-position:0 0;background-size:7px 10px;}
   .mn-sweat.drip{animation:mnSweat ${DROP_MS}ms ease-in 1 both;}
@@ -223,24 +199,21 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
     78%{opacity:1;transform:translateY(9px) scale(1);}
     100%{opacity:0;transform:translateY(14px) scale(.9);}
   }
-  /* --- A NEW TOOL IN THE CLAW (1.45.0) ------------------------------------------------------------
-     THE FLARE, which is the other half of the lift above: that one shows the tool and this one
-     says something just happened to it. It is needed because the lift alone cannot carry the
-     event at ten tiers -- the lift fires on EVERY step bought while the window is quiet (490 of
-     the 500 of them change no drawing at all), so it cannot also mean "the tool changed".
-     IT IS PINNED TO THE PIVOT AND NOT TO THE HEAD, and that is the whole of its geometry. The
-     head's place on the band is the pick's own rotation, which runs through sixteen angles a swing
-     (games/mine/meta.js, @keyframes mnPick), so a light nailed to where the head RESTS would be
-     somewhere else for fifteen of them. The pivot is transform-origin 7.5px 25.9px of a 28px box
-     at left calc(40% - 16.8px) top 8px, which is (40% - 9.3px, 33.9px): the figures below are a
-     36px box centred on exactly that, and the claw does not move at any angle.
-     A RADIAL GRADIENT AND NOT AN ELEMENT WITH A drop-shadow. The glow bands are already a filter
-     on .mn-pick (games/mine/tools.js) and a second animated filter on the same element would
-     replace it rather than add to it -- one property, one animation -- so this is its own box and
-     the light on the ladder is untouched while it plays.
-     CREAM INTO GOLD, which is the pick's own keyline into the colour value means in this panel
-     (tools.js, GLOW). Nothing here is a new colour */
-  .mn-flare{position:absolute;left:calc(40% - 27.3px);top:15.9px;width:36px;height:36px;z-index:4;
+  /* --- A NEW PICK (1.45.0) ----------------------------------------------------------------------
+     THE FLARE, which is the half of the moment that says something just happened to the pick (the
+     plate below says which one). It fires only when the tier changes, which is when a purchase
+     buys a faster swing (games/mine/panel.js, MN_SWING), and never on a step that leaves the tier
+     where it was.
+     IT IS PINNED TO THE HANDS ON FRAME 1, measured: the haft is hidden under the hands between
+     face - 18.7px and face - 14.8px at band y44.5 to y50.2, so the grip's centre is (face - 16.7px,
+     y47.3) and the figures below are a 36px box centred on exactly that. Frame 1 is the frame a
+     resting miner holds, and steps are bought while the window is quiet, so that is where the
+     hands are when it fires; while the miner swings they leave it for the other three frames.
+     A RADIAL GRADIENT ON ITS OWN BOX AND NOT A FILTER ON THE MINER. The miner is one background
+     on .mn-crab, so a filter there would light the whole crab rather than the pick in its hands.
+     CREAM INTO GOLD, which is the plate's own cream into the colour value means in this panel
+     (the header coin, the relic). Nothing here is a new colour */
+  .mn-flare{position:absolute;left:calc(40% - 34.7px);top:29.3px;width:36px;height:36px;z-index:4;
     opacity:0;pointer-events:none;border-radius:50%;
     background:radial-gradient(circle,rgba(252,236,220,.92) 0%,rgba(232,178,58,.5) 38%,rgba(232,178,58,0) 72%);}
   .mn-flare.fire{animation:mnFlare ${FLARE_MS}ms ease-out 1;}
@@ -253,9 +226,9 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
     100%{opacity:0;transform:scale(1.45);}
   }
   /* THE NOTICE, WHICH IS THE ONLY WORD THIS SCREEN PRINTS AND IS ONLY THERE FOR A MOMENT
-     (games/mine/panel.js's header has the argument for why a word is allowed here at all: ten
-     drawings cannot rank themselves, so the name is what says the gold one is sixth of ten rather
-     than last of four).
+     (games/mine/panel.js's header has the argument for why a word is allowed here at all: the
+     drawing of the pick is the same at every tier, so the name is the only thing that says which
+     pick the swing is now coming from).
      CREAM ON INK IN AN INK RING, which is the bubble's own prescription with the fill and the line
      swapped: cream is 11.66:1 on the brightest face of this wall, so the plate holds its own edge
      whatever the grain is doing, and ink on cream is 16.30:1 for the words. It is the same pair of
@@ -264,7 +237,7 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
      it and the floor already has one of those. The bubble's "corners are cut and not rounded" rule
      is about a 26px pixel-art box and does not reach a text plate four times its width.
      AT THE TOP AND CENTRED, which is the one place on the band with room. The hole's ceiling is at
-     y12 and the crab's shell tops out at y20.4, so a 20px plate at y5 stands in the air above the
+     y12 and the miner's head tops out at y21.9, so a 20px plate at y5 stands in the air above the
      head; put it in the middle and it covers the crab mid-swing, and put it at the bottom and it
      covers the sleepers. It DOES cover the waiting bubble for its 1,400ms, which is correct and
      not a collision: the bubble says "nothing is arriving" and the plate says "you just bought
@@ -309,7 +282,7 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
      own right for exactly this -- take the animation away and the bubble is still standing.
      THE DROP IS NOTHING BUT ITS FALL, so what is left of it with the animation gone is its base
      opacity 0, which is absent. That is correct and not a loss: the moment it draws is a moment,
-     and a reader who asked for less motion has the gap and the bubble for the state */
+     and a reader who asked for less motion has the gap and the bubble for the state.
      THE FLARE GOES THE DROP'S WAY and the notice does not. The flare is nothing but a burst of
      light, so what is left of it with the animation gone is its base opacity 0, which is absent --
      and the half of that event that carries the information is the PLATE, which says the tool's
@@ -320,6 +293,6 @@ const CSS = `  /* THE BUBBLE. Inside .mn-dig, so it steps back the 12.6px with t
   }`;
 
 module.exports = {
-  CSS, BUBBLE, DROP, DROP_MS, BUB_MS, BUB_WAIT, DOT_MS, DOT_GAP, LIFT_MS, FLARE_MS,
+  CSS, BUBBLE, DROP, DROP_MS, BUB_MS, BUB_WAIT, DOT_MS, DOT_GAP, FLARE_MS,
   RANK_MS, RANK_IN, RANK_OUT
 };

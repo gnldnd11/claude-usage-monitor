@@ -10,11 +10,11 @@
 // THIS SCREEN COMPUTES NOTHING. The depth, where every seam is, what is in the bag,
 // what the bag is worth and what the next step costs all arrive on the reply (games/mine/meta.js).
 // Three readings below turn a figure the host declared into a unit this file draws in -- a depth
-// into per cent of the lookahead, a step into one of five lights, a depth into a background offset
-// in pixels -- and every one of them is a change of unit rather than a decision. A screen that
-// nudged a marker aside to stop it overlapping would be drawing a seam at a depth it is not at
-// (the spacing is mine.js's job, seamAt), and a screen that multiplied a count by a price would be
-// pricing the game (the total is `worth`, which arrives finished).
+// into per cent of the lookahead, a tier into the length of a swing, a depth into a background
+// offset in pixels -- and every one of them is a change of unit rather than a decision. A screen
+// that nudged a marker aside to stop it overlapping would be drawing a seam at a depth it is not
+// at (the spacing is mine.js's job, seamAt), and a screen that multiplied a count by a price would
+// be pricing the game (the total is `worth`, which arrives finished).
 //
 // IT PACES REPLIES NOBODY ASKED FOR, which is the one place it departs from the floor's rule that
 // an unasked reply is drawn as it stands (games/README.md, section 5). It has to: the reader presses
@@ -35,10 +35,11 @@
 //
 // THE ONE EXCEPTION IS A PLATE THAT IS ONLY THERE FOR A MOMENT (1.45.0, mnRank). A purchase that
 // changes the tool prints its name for 1,400ms and then there is nothing again, and the reason a
-// word is allowed there when none is allowed anywhere else is that the ten drawings cannot rank
-// themselves: a reader sees one pick at a time, so the name is the only thing that says the gold
-// one is sixth of ten rather than last of four (mine.js, TIER_NAMES). Nothing STANDS on the band
-// at any time, which is the rule that was being kept.
+// word is allowed there when none is allowed anywhere else is that the pick cannot rank itself:
+// it is the same drawing at every tier (1.60.0, the user's own), and a faster swing says "better"
+// without saying which, so the name is the only thing that says this is the sixth pick of ten
+// (mine.js, TIER_NAMES). Nothing STANDS on the band at any time, which is the rule that was being
+// kept.
 //
 // WHAT IT STILL WILL NOT DRAW. `stone: {at, of}` arrives on every reply (how many swings into the
 // current stone the work has got) and is deliberately not drawn, in any form. A bar for it is a
@@ -62,19 +63,17 @@
   //
   // `pick` AND `dim` WENT WITH THE LINE (1.41.0). They were the line sliding outward when a pick
   // was fitted and the veil closing when one wore out, and neither event exists: nothing wears
-  // out, and what a purchase changes is the tool in the claw, which is a drawing and not a distance
+  // out, and what a purchase changes is how fast the pick swings, which is not a distance
   //
   // `rank` IS THE FIFTH MOMENT AND IT CAME BACK (1.45.0). "A new pick" was struck off this table in
   // 1.41.0 because the event it drew was a line sliding outward and there is no line; the event
-  // itself was never the problem. The reader's words were that the tool "ends at the glowing gold
-  // one", and the measurement under that is in mine.js (TIERS): the last of the four drawings was
-  // fitted on day 8 of a 94-day ladder. There are ten drawings now and a name on each, so a
-  // purchase that changes the tool has something to say -- and it says it HERE rather than in the
-  // button, which prints no name for three measured reasons (mnButton).
+  // itself was never the problem. There are ten tiers with a name on each, so a purchase that
+  // changes the tier has something to say -- and it says it HERE rather than in the button, which
+  // prints no name for three measured reasons (mnButton).
   //
-  // 1,400 IS NOT A NEW FIGURE. It is the fever's read-out (`dashChip`) and the claw's own lift
-  // (games/mine/idle.js, LIFT_MS), and the lift's argument is this one exactly: the only sight of
-  // a thing that was paid for has to outlast a reader's glance back at the button they pressed.
+  // 1,400 IS NOT A NEW FIGURE. It is the fever's read-out (`dashChip`), and its argument is this
+  // one exactly: the only sight of a thing that was paid for has to outlast a reader's glance back
+  // at the button they pressed (games/mine/idle.js, RANK_MS).
   // The plate's own stops are the two figures already in this table -- 160ms in (games/casino.js's
   // `bjPop`, the floor's own pop) and 240 out (`find`) -- so nothing between them is invented
   var MN_T = {
@@ -87,29 +86,40 @@
     noReply: 4000
   };
 
-  // HOW FAST THE CRAB SWINGS, BY THE RUNG THE MASCOT IS ON. The rungs are the window's one answer
-  // about how hard the machine is working (webview.js, driveStep) and this screen reads it rather
-  // than counting anything of its own: there are two crabs in this window and they may not disagree
-  // about whether it is quiet (5-15, the mascot axis).
+  // HOW LONG ONE SWING TAKES, BY THE TIER IN HAND (1.60.0), in milliseconds for the strip's four
+  // frames. An upgrade makes the miner swing faster and does not change how the pick looks: that
+  // is the user's decision (2026-12-24), and the pick is the one they drew. `tier` is the host's
+  // (mine.view, 0 for bare hands up to 10), so this screen reads which row and decides nothing.
   //
-  // 1,760ms IS THE ASSET'S OWN TIME, not a number chosen here: the strip's frame delay is 110ms and
-  // there are 16 frames, six of which are the crab standing, so one swing is followed by 660ms of
-  // rest. That is the bottom of the three working rungs and the ladder is 0.75 of the one below it.
+  //   tier   0     1     2     3     4     5     6     7     8     9     10
+  //   ms    1400  1250  1116  996   889   794   709   633   565   504   450
   //
-  // 0.75 AND NOT LESS, AND IT STOPS AT THREE VALUES. At 990ms a frame is 61.9ms, the swing is ten
-  // frames (619ms) and the rest is six (371ms), which still reads as a swing and a pause. One more
-  // rung down (742ms) makes the whole swing 464ms and the rest 278ms, and at that point the crab
-  // has stopped swinging and started vibrating.
+  // GEOMETRIC, so every tier is the same step faster (x0.893, about 11%) rather than the same
+  // number of milliseconds: a tempo is heard as a ratio, so equal millisecond steps would be
+  // nothing at the bottom and a jump at the top. The table is (450/1400)^(t/10) x 1400, rounded.
+  // 1,400 AT THE BOTTOM is 350ms a frame, a deliberate plod that leaves the ladder room to climb
+  // (the drawing's own GIF runs at 180ms a frame, 720ms a swing, which is about tier 6 here).
+  // 450 AT THE TOP is 112ms a frame and is where it stops: the old sixteen-frame strip was judged
+  // to have "stopped swinging and started vibrating" at 46ms a frame, and four poses at 112ms each
+  // are still four poses.
   //
-  // SPENT IS BURNING'S FIGURE, and that is a decision rather than an omission: the spec left it
-  // blank because anything faster would draw "out of it" as "trying harder than ever". Holding the
-  // top speed says the thing itself, which is that there is nothing faster than this left.
-  // Quiet is 0, which is no animation at all: frame 0 of the strip is the crab standing.
+  // ACTIVITY NO LONGER SETS THE SPEED. Until 1.60.0 the window's rung (typing / work / burn) chose
+  // the duration and the pick's drawing carried the tier; now the tier is the speed, and the rung
+  // only says WHETHER the miner swings (MN_BUSY, below). Two inputs onto one duration would make
+  // an upgrade invisible whenever the rung happened to move the other way.
   //
-  // FIVE THINGS RIDE THIS ONE NUMBER and that is the whole reason it is read in one place: the
-  // crab's strip, the pick's angle, the step into the hole, the grit off the wall and the mark the
-  // blow leaves in it are one movement cut into five layers (mnSwing).
-  var MN_DIG = { quiet: 0, typing: 1760, work: 1320, burn: 990, spent: 990 };
+  // FOUR THINGS RIDE THIS ONE NUMBER and that is the whole reason it is read in one place: the
+  // strip, the step into the hole, the grit off the wall and the mark the blow leaves in it are one
+  // movement cut into four layers (mnSwing). test/webview/games/mine.js reads this table out of
+  // the source and holds it to the tiers the engine has
+  var MN_SWING = [1400, 1250, 1116, 996, 889, 794, 709, 633, 565, 504, 450];
+
+  // WHETHER THE MINER SWINGS AT ALL, by the rung the mascot is on. The rungs are the window's one
+  // answer about how hard the machine is working (webview.js, driveStep), and this screen reads it
+  // rather than counting anything of its own: there are two crabs in this window and they may not
+  // disagree about whether it is quiet (5-15, the mascot axis). Every rung that is work swings;
+  // quiet, and any rung this build does not know, rests
+  var MN_BUSY = { typing: true, work: true, burn: true, spent: true };
 
   // The kinds the host can send. A kind this build does not know draws as a gem rather than as
   // nothing: a hole in the rock where a marker should be is a seam the reader cannot see coming
@@ -127,25 +137,23 @@
   // boxes are all in one file already
   var MN_ART = ['dig', 'rock', 'beam', 'post', 'sill'];
 
-  // HOW MANY LIGHTS THERE ARE ON THE LADDER, and HOW MANY PIECES COME OFF THE WALL. Both are drawn
-  // by games/mine/tools.js and counted here, which is the one duplication on this screen: that
-  // file is the host's (a stylesheet is built in node) and this one is the page's, so neither can
-  // read the other. test/webview/games/mine.js holds the two pairs together.
-  // FIVE LIGHTS is 5-4's: the ladder cannot be a drawing a step, the radius ladder runs out
-  // of pick at the fourth lit band, and five is the number of rungs the mascot already uses
-  var MN_GLOW = 5;
+  // HOW MANY PIECES COME OFF THE WALL. They are drawn by games/mine/tools.js and counted here,
+  // which is one duplication on this screen: that file is the host's (a stylesheet is built in
+  // node) and this one is the page's, so neither can read the other. test/webview/games/mine.js
+  // holds the pair together
   var MN_CHIPS = 5;
 
   // THE CEILING ON HOW MANY TIMES THE STONE BREAKS ON SCREEN. See mnBreak for the two measurements
   var MN_BURST = 4;
 
-  // THE SWING, IN FRAMES, and the frame the stone's breaking is over on. The strip is 16 frames
-  // (the asset's own), the grit is frames 7 to 10 and the step is back at zero on frame 11, which
-  // is what games/mine/tools.js draws and what @keyframes mnStep is written in. The panel needs
-  // the figure to know when to take the one-shot classes off again, and it is written as frames
-  // rather than as a percentage so it reads as the same fact the keyframes are built on
-  var MN_FRAMES = 16;
-  var MN_DONE = 11;
+  // THE SWING, IN FRAMES, and the frame the blow lands on. The strip is 4 frames (the drawing's
+  // own) and the head meets the rock on the fourth, index 3, so a stone breaking is lined up to the
+  // moment that frame comes up: the grit flies for that one frame and the step is back at zero by
+  // the next, which is what games/mine/tools.js draws (CHIP_END is 100 / MN_FRAMES) and what
+  // @keyframes mnStep is written in. It is written as frames rather than as a percentage so it
+  // reads as the same fact the keyframes are built on
+  var MN_FRAMES = 4;
+  var MN_HIT = 3;
 
   // The horizontal period of mine-rock.png, in pixels. It is 420 wide and it is A beside flip(A),
   // so the tile is seamless at every multiple of this and the grain may be panned to any offset
@@ -188,7 +196,7 @@
   var MN_SILL_J = [0, 0.32, -0.32, 0.32, 0, -0.32, 0];
 
   // HOW WIDE A MARKER IS, by kind, in pixels. It is games/mine/ore.js's figure and this is the
-  // second place it is written, which is the same duplication MN_GLOW and MN_CHIPS already carry
+  // second place it is written, which is the same duplication MN_CHIPS already carries
   // and for the same reason: that file is built in node and this one runs in the page, so neither
   // can read the other. test/webview/games/mine.js holds the pair together.
   // WHAT IT IS FOR is the only arithmetic on this screen that needs a pixel: a seam is kept when
@@ -210,11 +218,10 @@
     adv: 0,
     timberAt: '',
     rest: false,         // the gap is open: the window is quiet and nothing is being cut
-    bought: null,        // how far up the ladder the last draw was. null is "no draw yet"
     pan: null,           // the grain's offset on screen, so a dash can run to the next one
     art: '',             // the host's picture URIs, as declarations, kept to be rewritten with
     step: 'quiet',       // the rung, off the floor
-    swingAt: null,       // when phase 0 of the swing loop last was, for lining a burst up with it
+    swingAt: null,       // when frame 1 of the swing loop last came up, to line a burst up with
     swingMs: 0,
     sell: 0,             // rows of the bag still to be sold on this press (mnSell)
     popping: false,      // ...and the piles are in the air, so the row is not redrawn under them
@@ -348,25 +355,21 @@
       +   '<div class="mn-slide" id="mnSlide"></div>'
       + '</div>'
       // EVERYTHING THAT STANDS AT THE FACE, in one box that carries how far the crab has got
-      // (section 1-2). Inside it nothing knows about the advance: the crab, the shadow, the tool
-      // and the grit are all placed from the 40% mark exactly as they were
+      // (section 1-2). Inside it nothing knows about the advance: the crab, the shadow and the
+      // grit are all placed from the 40% mark exactly as they were
       + '<div class="mn-adv" id="mnAdv">'
       +   '<i class="mn-shade"></i>'
-      // THE CRAB AND THE PICK IN ONE BOX, because the step into the hole is a transform and the
-      // pick's own transform is its angle: two animations on one property is one animation
-      // (games/mine/meta.js, .mn-dig). The shadow is outside it, since the earth does not step
+      // THE MINER IN A BOX OF ITS OWN, because the step into the hole and the step back from the
+      // face move the miner and everything pinned to it together (games/mine/meta.js, .mn-dig).
+      // The shadow is outside it, since the earth does not step.
       // ...AND WHAT IT DOES WHEN THERE IS NOTHING TO HIT, in the same box for the same reason:
-      // both are pinned to the crab's head and both have to step back the 12.6px with it
-      // (games/mine/idle.js). They are in the markup from the start and shown by a class, because
-      // the state they draw can be true on the very first paint
+      // the drop and the bubble are pinned to the miner's head and the flare to its hands, and all
+      // three have to step back the 12.6px with it (games/mine/idle.js). They are in the markup
+      // from the start and shown by a class, because the state they draw can be true on the very
+      // first paint. THE PICK IS IN THE DRAWING (1.60.0), so there is no element for it
       +   '<div class="mn-dig" id="mnDig">'
       +     '<div class="mn-crab" id="mnCrab"></div>'
-      +     '<i class="mn-pick" id="mnPick" hidden></i>'
       +     '<i class="mn-sweat" id="mnSweat"></i>'
-      // THE FLARE, pinned to the CLAW and not to the head. The head's place on the band is the
-      // pick's own rotation, which runs through 16 angles a swing, so a burst nailed to where the
-      // head rests would be somewhere else for fifteen of them. The pivot does not move at any
-      // angle, and a light at the pivot is the tool flashing in the hand
       +     '<i class="mn-flare" id="mnFlare"></i>'
       +     '<div class="mn-wait" id="mnWait"><i></i><i></i><i></i></div>'
       +   '</div>'
@@ -555,112 +558,36 @@
   }
   function wrapTile(px) { return ((px % MN_TILE) + MN_TILE) % MN_TILE; }
 
-  // THE SWING, AND FIVE LAYERS RIDE ONE NUMBER. The crab is a strip, the pick is a rotation, the
-  // step is a translate on the box holding both, the grit is five little flights and the bite is a
-  // hole in the wall, but they are ONE movement cut into five, so the duration is read ONCE here
-  // and written to all of them in one
-  // loop. Two places that could be given different values are two places that eventually will be,
-  // and a pick a frame behind the arm holding it is the one defect on this screen with no innocent
-  // reading.
+  // THE SWING, AND FOUR LAYERS RIDE ONE NUMBER. The miner is a strip, the step is a translate on
+  // the box holding it, the grit is five little flights and the bite is a hole in the wall, but
+  // they are ONE movement cut into four, so the duration is read ONCE here and written to all of
+  // them in one loop. Two places that could be given different values are two places that
+  // eventually will be, and grit flying on a frame the head is not on the rock is the one defect
+  // on this screen with no innocent reading.
   //
-  // Reduced motion and a quiet window take the class off, which leaves frame 0 of the strip (the
-  // crab standing), the pick at its resting -12 degrees, the step at 0 and no grit. That is why
+  // THE LENGTH IS THE TIER AND WHETHER IT SWINGS IS THE RUNG (MN_SWING, MN_BUSY). They are two
+  // facts from two places -- the host's `tier` and the window's rung -- and neither can change the
+  // other: a quiet window rests at every tier, and a busy one swings at its tier's speed whatever
+  // the rung is.
+  //
+  // Reduced motion and a quiet window take the class off, which leaves frame 1 of the strip (the
+  // miner standing with the head of the pick on the floor), the step at 0 and no grit. That is why
   // this screen needs no still drawing of its own -- and since the camera a quiet window ALSO opens
   // the gap at the face, which is what tells those two apart (`rest` below).
-  //
-  // WHICH BAND IS IN HAND IS THE HOST'S (`tier`) AND SO IS WHICH LIGHT (`step`, `steps`). A reader
-  // who has bought nothing arrives as step 0, which is bare hands: the crab keeps swinging and
-  // there is simply no tool in the claw, because 5-15's rule is that the main character is never
-  // switched off. The screen does NOT work the band out from the price.
-  //
-  // THE LIGHT IS NOT IN THE `dig` CLASS, deliberately. It is a filter, it never blinks, and it is
-  // the whole of what the ladder bought: a reader who asked for less motion keeps all of it
   function mnSwing() {
-    var ms = MN_DIG[mn.step] || 0;
-    var on = !!ms && !CUC.reduceMotion();
-    // TWO CAUSES, TWO BOOLEANS (section 7-7). There used to be one: `on` went false both
-    // when the window was quiet and when the reader had asked for less motion, and both left the
-    // very same still frame -- frame 0 of the strip with the pick at its resting angle. So "it has
-    // stopped digging", "I turned the animations off" and "it is broken" were one picture, and the
-    // reader read it as the third one twice ("there is a bug where the pick does not move").
+    var ms = swingMs(mn.st);
+    // TWO CAUSES, TWO BOOLEANS (section 7-7). There used to be one: `on` went false both when the
+    // window was quiet and when the reader had asked for less motion, and both left the very same
+    // still frame. So "it has stopped digging", "I turned the animations off" and "it is broken"
+    // were one picture, and the reader read it as the third one twice.
     // `rest` IS ABOUT THE WORK AND NOT ABOUT MOTION, so reduceMotion is not in it: a reader who
-    // asked for less motion while the machine is busy gets a crab standing ON the face, and a
-    // quiet window gets one standing 12.6px back from it with rock showing in between. Different
-    // pictures for different facts, which is all section 7 is asking for. The gap is still the
-    // signal; what the tool does is no longer nothing (spec-idle.md 13, which reversed 7-4): it
-    // goes down over 160ms while the window is quiet, and it comes up for one beat if a step is
-    // bought in the meantime, which is when steps are bought
-    var rest = !ms;
-    var st = mn.st;
-    var tier = (st && st.tier) | 0;
-    var c = el('mnCrab'), p = el('mnPick'), wrap = el('mnDig'), chips = el('mnChips');
-    var all = [c, p, wrap].concat(chips ? [].slice.call(chips.children) : []);
-    var i;
-    // WHEN PHASE 0 OF THE LOOP LAST WAS, which is what a one-shot burst has to line up with: the
-    // grit belongs to frames 7 to 10 of a swing, so a burst dropped in at an arbitrary moment
-    // would break the stone with the pick over the crab's head (spec-dig.md, 2-6).
-    //
-    // AND THE LOOP IS PUT BACK FROM THE START WHENEVER THAT NUMBER CHANGES. Writing a new
-    // animation-duration onto a RUNNING animation does not restart it: the browser keeps the
-    // start time and the progress jumps to (elapsed / the new duration). The stamp below would
-    // then say phase 0 at a moment that is not phase 0, and every burst scheduled off it would
-    // land on the wrong frame -- which is the rung changing while somebody types, not an edge
-    // case. Taken off and put back (the trick mnBurst already uses), the two agree again
-    var again = on && mn.swingMs !== ms;
-    if (again) {
-      if (c) c.className = 'mn-crab';
-      if (p) p.className = 'mn-pick';
-      reflow(c || p);
-    }
-    for (i = 0; i < all.length; i++) {
-      if (all[i] && ms) all[i].style.animationDuration = ms + 'ms';
-    }
-    // ...AND A FIFTH LAYER THAT CANNOT BE WRITTEN TO DIRECTLY. The mark a blow leaves in the wall
-    // is .mn-rock::after (games/mine/tools.js, BITE) and a pseudo-element has no style attribute,
-    // so the one duration reaches it as a custom property on the element it hangs off.
-    // IT GOES ON .mn-rock AND NOT ON THE BAND, which is the only subtlety here: the band's whole
-    // style attribute is rewritten on every draw (mnStyle writes art, pan, adv, slip and panms as
-    // one string), so a property set there separately would be wiped by the next push
-    var rock = el('mnRock');
-    if (rock && ms) rock.setAttribute('style', '--mn-digms:' + ms + 'ms');
-    if (!on) { mn.swingAt = null; mn.swingMs = 0; }
-    else if (again) { mn.swingAt = Date.now(); mn.swingMs = ms; }
-    if (c) c.className = 'mn-crab' + (on ? ' dig' : '');
-    // the band is written as the whole class, so a drop from band 3 to bare hands cannot leave
-    // last reply's `t3` behind on an element nobody is looking at. Same for the light
-    var rung = tier >= 1 ? ' t' + tier : '';
-    var lit = mnGlow(st);
-    if (p) {
-      // THE LIFT IS CARRIED OVER, and it is the one class on this element the draw does not own.
-      // The band is written as the WHOLE class on every draw so a drop from band 3 to bare hands
-      // cannot leave last reply's `t3` behind, and that same sweep would cut a claw that is in
-      // the middle of coming up for a purchase -- the tool would snap away mid-beat on whatever
-      // reply happened to land next. Reading it back is what makes the sweep safe for the rest
-      var up = p.classList.contains('lift') ? ' lift' : '';
-      p.className = 'mn-pick' + rung + (lit ? ' g' + lit : '') + (on ? ' dig' : '') + up;
-      // NO TOOL IS DRAWN WHEN NONE HAS BEEN BOUGHT, which is `hidden` and is about OWNERSHIP:
-      // there is no pick, so there is no element. Resting is a different sentence said with a
-      // different property (opacity, under .rest) and the two do not interfere -- bare hands and
-      // the top step still rest alike, which is why the weakness 7-5 used to carry is gone.
-      // THE ORDER MATTERS ON THE WAY UP: a step bought from bare hands turns `hidden` off and
-      // raises the claw in the same draw, so the lift below is armed after this line
-      p.hidden = tier < 1;
-      // ...AND A STEP BOUGHT WHILE THE WINDOW IS QUIET IS SHOWN. With the tool down, a purchase
-      // changes nothing a reader can see on the band, and the band is where the purchase lives
-      // (games/mine/idle.js, .mn-pick.lift).
-      // IT IS THE STEP AND NOT THE BAND. `tier` is one of four drawings over five hundred steps
-      // and the light is one of five, so an ordinary purchase moves neither: triggering off the
-      // band would raise the claw on four of the five hundred and the other 496 would still buy
-      // a screen that does not move. What is shown is the tool as it stands, which is the true
-      // answer to "what did I just get" even when the answer is the same drawing as before.
-      // ON THE WAY UP ONLY. The step cannot fall, but a reply that arrived out of order could
-      // say so, and a claw raised for a loss that did not happen is worse than a still band
-      var sold = st ? st.step | 0 : 0;
-      if (rest && mn.bought != null && sold > mn.bought) mnLift();
-      mn.bought = sold;
-    }
-    // THE GAP, which is a class on the band because three boxes read it (the crab, its shadow and
-    // the tool) and because the band is the only element all three can see.
+    // asked for less motion while the machine is busy gets the miner standing ON the face, and a
+    // quiet window gets one standing 12.6px back from it with rock showing in between
+    var rest = !MN_BUSY[mn.step];
+    var on = !rest && !CUC.reduceMotion();
+    mnTempo(ms, on);
+    // THE GAP, which is a class on the band because two boxes read it (the miner's box and its
+    // shadow) and because the band is the only element both can see.
     // GOING IN, THE GRIT IS CLEARED ONCE. A quiet window means no tokens are arriving, so there is
     // no stone left to break (spec-dig.md, 2-6); what can be in flight is the tail of the last
     // push's burst, and a piece of rock hanging in the air beside a crab that has stepped away
@@ -671,24 +598,41 @@
     if (band) band.classList.toggle('rest', rest);
   }
 
-  // WHICH OF THE FIVE LIGHTS, off `step` and `steps`. A CHANGE OF UNIT AND NOT A DECISION: it is
-  // "how far up the ladder is this, in fifths", which is the same arithmetic pctOf does to a depth.
-  // The bands are spec-dig.md 5-4's (the five fifths of the ladder, which were 0-19 / 20-39 /
-  // 40-59 / 60-79 / 80-100 when it was a hundred steps long and are 0-99 / 100-199 / 200-299 /
-  // 300-399 / 400-500 at the five hundred it is now) and
-  // they are written as a fraction of `steps` rather than as four literal thresholds, so a ladder
-  // of a different length lights evenly without this line being found again.
+  // ONE SWING AT THE TIER IN HAND. A tier past the end of the table is drawn at the last row
+  // rather than as nothing: a host with more tiers than this build knows is still a fast pick
+  function swingMs(st) {
+    var tier = (st && st.tier) | 0;
+    return MN_SWING[Math.max(0, Math.min(MN_SWING.length - 1, tier))];
+  }
+
+  // THE ONE DURATION, ONTO EVERY LAYER, and the loop put back from the start when it changes.
   //
-  // THE HOST DOES NOT SEND A BAND. 5-4 asked for `glow: 0..4` and the engine sends `step` and
-  // `steps` (mine.view). Both are the host's figures and the reading is one division, so this is
-  // not the screen deciding what a step is worth -- but if the price curve is ever meant to light
-  // unevenly, the band belongs on the reply and this function becomes a read of it
-  function mnGlow(st) {
-    if (!st) return 0;
-    var steps = st.steps > 0 ? st.steps : 0;
-    var step = st.step | 0;
-    if (!steps || step < 1) return 0;
-    return Math.max(0, Math.min(MN_GLOW - 1, Math.floor(step / steps * MN_GLOW)));
+  // WHEN FRAME 1 LAST CAME UP is what a one-shot burst has to line up with: the grit belongs to
+  // the strike frame, so a burst dropped in at an arbitrary moment would break the stone with the
+  // pick over the crab's head (spec-dig.md, 2-6).
+  //
+  // AND THE LOOP IS PUT BACK FROM THE START WHENEVER THAT NUMBER CHANGES. Writing a new
+  // animation-duration onto a RUNNING animation does not restart it: the browser keeps the start
+  // time and the progress jumps to (elapsed / the new duration). The stamp below would then say
+  // frame 1 at a moment that is not frame 1, and every burst scheduled off it would land on the
+  // wrong frame -- which is an upgrade bought while the miner works, not an edge case. Taken off
+  // and put back (the trick mnBurst already uses), the two agree again
+  function mnTempo(ms, on) {
+    var c = el('mnCrab'), wrap = el('mnDig'), chips = el('mnChips');
+    var all = [c, wrap].concat(chips ? [].slice.call(chips.children) : []);
+    var again = on && mn.swingMs !== ms;
+    if (again && c) { c.className = 'mn-crab'; reflow(c); }
+    for (var i = 0; i < all.length; i++) if (all[i]) all[i].style.animationDuration = ms + 'ms';
+    // ...AND THE FOURTH LAYER, WHICH CANNOT BE WRITTEN TO DIRECTLY. The mark a blow leaves in the
+    // wall is .mn-rock::after (games/mine/tools.js, BITE) and a pseudo-element has no style
+    // attribute, so the one duration reaches it as a custom property on the element it hangs off.
+    // IT GOES ON .mn-rock AND NOT ON THE BAND: the band's whole style attribute is rewritten on
+    // every draw (mnStyle), so a property set there separately would be wiped by the next push
+    var rock = el('mnRock');
+    if (rock) rock.setAttribute('style', '--mn-digms:' + ms + 'ms');
+    if (!on) { mn.swingAt = null; mn.swingMs = 0; }
+    else if (again) { mn.swingAt = Date.now(); mn.swingMs = ms; }
+    if (c) c.className = 'mn-crab' + (on ? ' dig' : '');
   }
 
   // A STONE BREAKING: the grit flies off the wall and the crab steps into the hole, both inside one
@@ -697,9 +641,10 @@
   function mnBurst() {
     // ...AND NOT WHILE THE CRAB IS RESTING. A burst is scheduled up to four swings ahead, and the
     // rung can go quiet in between (webview.js hands this panel the rung without a reply, so there
-    // is no redraw to clear the queue): a stone breaking beside a crab that has put its tool down
-    // is two states at once. The schedule is left alone rather than emptied, because mn.timers is
-    // shared with the pacing of a sale and clearing it would abandon a walk the reader pressed for
+    // is no redraw to clear the queue): a stone breaking beside a crab that has stepped back from
+    // the face is two states at once. The schedule is left alone rather than emptied, because
+    // mn.timers is shared with the pacing of a sale and clearing it would abandon a walk the
+    // reader pressed for
     if (mn.rest) return mnCalm();
     var wrap = el('mnDig'), box = el('mnChips'), rock = el('mnRock');
     var kids = box ? [].slice.call(box.children) : [];
@@ -707,27 +652,27 @@
     reflow(box || wrap);
     for (var i = 0; i < kids.length; i++) kids[i].classList.add('burst');
     if (wrap) wrap.classList.add('step');
-    // ...AND THE WALL, which is the one of the four that is not in the air (games/mine/tools.js,
+    // ...AND THE WALL, which is the one of the three that is not in the air (games/mine/tools.js,
     // BITE). The reader's second line was that the stone does not feel cut, and the measurement
-    // behind it was that nothing in the ROCK ever changed: the step, the grit and the strip's own
-    // arc all happen in front of it, and the face advances by about a pixel. This class is the
-    // only thing on this band that marks the wall itself
+    // behind it was that nothing in the ROCK ever changed: the step, the grit and the drawing's
+    // own debris all happen in front of it, and the face advances by about a pixel. This class is
+    // the only thing on this band that marks the wall itself
     if (rock) rock.classList.add('burst');
   }
-  // THE GRIT AND THE STEP, WHICH ARE OVER ON FRAME 11. They come off when the flight is over rather
-  // than being left on: left on, nothing on the band says whether a stone is breaking RIGHT NOW,
-  // and the next one would have to be told apart from the last one's leftovers
+  // THE GRIT AND THE STEP, WHICH ARE OVER WHEN FRAME 1 COMES UP. They come off when the flight is
+  // over rather than being left on: left on, nothing on the band says whether a stone is breaking
+  // RIGHT NOW, and the next one would have to be told apart from the last one's leftovers
   function mnGritOff() {
     var wrap = el('mnDig'), box = el('mnChips');
     var kids = box ? [].slice.call(box.children) : [];
     for (var i = 0; i < kids.length; i++) kids[i].classList.remove('burst');
     if (wrap) wrap.classList.remove('step');
   }
-  // ...and nothing breaking at all, the wall included. THE BITE OUTLIVES THE GRIT BY FOUR FRAMES
-  // and that is the whole reason these are two functions: the mark's own keyframes are 7 (contact),
-  // 12 (half gone) and 15 (gone), so taking its class off on frame 11 with the grit would cut it
-  // away at full opacity and the one drawing that says the wall was cut would never be seen to
-  // fade. mnBreak schedules this at the END of the swing for that reason
+  // ...and nothing breaking at all, the wall included. THE BITE OUTLIVES THE GRIT BY THREE FRAMES
+  // and that is the whole reason these are two functions: the mark is full from contact, half gone
+  // three frames later and gone at the next strike (games/mine/tools.js, BITE_F), so taking its
+  // class off with the grit would cut it away at full opacity and the one drawing that says the
+  // wall was cut would never be seen to fade. mnBreak schedules this at the END of the burst
   function mnCalm() {
     mnGritOff();
     var rock = el('mnRock');
@@ -757,29 +702,13 @@
     d.classList.add('drip');
   }
 
-  // THE CLAW COMES UP FOR ONE BEAT, when a step is bought and the window is quiet. Same shape as
-  // the drop above and for the same two reasons: there is no class that stays true afterwards
-  // (the purchase is a moment), and the keyframes have no fill, so the resting rule is back in
-  // force the instant they are over and no timer has to be right about when that is.
-  //
-  // reduceMotion IS NOT CHECKED HERE and is checked in mnDrip, which is the one difference
-  // between them. The drop is decoration and has nothing to say; this is the only drawing of a
-  // thing the reader has just paid for, and a reader who asked for less motion did not ask to
-  // stop being shown what they bought (games/mine/idle.js, .mn-pick.lift)
-  function mnLift() {
-    var p = el('mnPick'); if (!p || p.hidden) return;
-    p.classList.remove('lift');
-    reflow(p);
-    p.classList.add('lift');
-  }
-
-  // A NEW TOOL IN THE CLAW. Two drawings and one moment: the plate says WHAT it is in words and
-  // the flare says WHERE it is, which is the only thing on this band a purchase changes.
+  // A NEW PICK. Two drawings and one moment: the plate says WHAT it is in words and the flare says
+  // WHERE it is. What it changes on the band is how fast the miner swings (MN_SWING).
   //
   // THE NAME AND THE ORDINAL ARE BOTH THE HOST'S (mine.view's `fitted` and `tiers`). This screen
   // cannot work out which drawing a step wears -- the threshold table is the engine's, for the
   // same reason the gate and the price are (games/README.md section 2) -- and it may not count the
-  // looks either: `t7` is a class it is handed, not a conclusion it draws.
+  // tiers either: `tier` is a figure it is handed, not a conclusion it draws.
   //
   // IT IS AN EVENT AND NOT A STATE, so the class comes OFF on every reply that does not carry one.
   // A plate left standing would be the second thing in this panel's history to say "the tool just
@@ -809,22 +738,24 @@
     reflow(box);
     box.classList.add('show');
     mn.timers.at(MN_T.rank, function () { box.classList.remove('show'); });
-    // ...AND THE LIGHT AT THE CLAW, which is the half a reader who asked for less motion does not
+    // ...AND THE LIGHT AT THE HANDS, which is the half a reader who asked for less motion does not
     // get: the words are the information and they stay, and a burst of light is a burst of light
     // (games/mine/idle.js makes the same split for the drop). The class is left on and taken off
     // by the next reply above, its own keyframes having no fill
     if (f && !CUC.reduceMotion()) { reflow(f); f.classList.add('fire'); }
   }
 
-  // How long until phase 0 of the `i`th swing from now. A burst runs for one whole swing and the
-  // grit is frames 7 to 10 of it, so starting it on a boundary is what puts the stone's breaking at
-  // the moment of contact. The wait is at most one swing (1,760ms at the slowest rung), and that
-  // wait is itself honest: the work arrived, and the stone goes on the next blow
-  function nextSwing(i) {
+  // How long until the `i`th blow from now lands: the moment frame 4 (index MN_HIT) comes up,
+  // which is the head on the rock. A burst starts there and runs for one whole swing, so the
+  // stone breaks at the moment of contact and its grit is gone when the strip turns to frame 1.
+  // The wait is at most one swing (1,400ms at the slowest tier), and that wait is itself honest:
+  // the work arrived, and the stone goes on the next blow
+  function nextHit(i) {
     var d = mn.swingMs;
     if (!d || mn.swingAt == null) return 0;
-    var k = Math.ceil((Date.now() - mn.swingAt) / d);
-    return Math.max(0, mn.swingAt + (k + i) * d - Date.now());
+    var hit = mn.swingAt + d * MN_HIT / MN_FRAMES;
+    var k = Math.max(0, Math.ceil((Date.now() - hit) / d));
+    return Math.max(0, hit + (k + i) * d - Date.now());
   }
 
   // HOW MANY TIMES THE STONE BREAKS ON SCREEN, which is `broke` with a ceiling on it. The host
@@ -833,10 +764,12 @@
   // what a screen can draw.
   //
   //   0        nothing at all. The ground pans by the real distance and that is what happened
-  //   1 .. 4   one burst a swing, in a row. Four at the slowest rung is 7.0s, which is inside
-  //            extension.js's 10s push interval (setInterval(push, 10000)), so every one of them
-  //            is shown before the next reply replaces the queue. Five would be 8.8s and six
-  //            10.6s: a sixth burst is a burst promised to a reader who will never see it
+  //   1 .. 4   one burst a swing, in a row. Four at the slowest tier is 5.6s, and 7.0s with the
+  //            wait for the first blow, which is inside extension.js's 10s push interval
+  //            (setInterval(push, 10000)), so every one of them is shown before the next reply
+  //            replaces the queue. The four was set when the slowest swing was 1,760ms and is kept
+  //            at 1,400: it is also the engine's condition below, and a burst a sixth swing away
+  //            runs past the interval and is promised to a reader who will never see it
   //   5 +      ONE burst, and the ground RUNS instead (1,200ms, the fever's own figure). Not five
   //            and not fifty, for two reasons. One to four is a number the eye reads; five is a
   //            number the eye has to count, and a quantity that has to be counted cannot be drawn
@@ -859,17 +792,17 @@
   function mnBreak(n) {
     mnCalm();          // whatever the last reply left mid-flight: this push's stones are its own
     if (!(n > 0) || !mn.swingMs || CUC.reduceMotion()) return;
-    var over = Math.ceil(mn.swingMs * MN_DONE / MN_FRAMES);
+    var over = Math.ceil(mn.swingMs / MN_FRAMES);
     for (var i = 0; i < n; i++) {
-      var at = nextSwing(i);
+      var at = nextHit(i);
       mn.timers.at(at, mnBurst);
-      // ...and the grit off again on frame 11, which is where both keyframes have already put
-      // everything back. Taking it off at the END of the swing instead would leave no instant
-      // between two bursts in which nothing is flying, and then the band could not say which blow
-      // broke what
+      // ...and the grit off again one frame later, when the strip turns to frame 1, which is where
+      // both keyframes have already put everything back. Taking it off at the END of the burst
+      // instead would leave no instant between two bursts in which nothing is flying, and then the
+      // band could not say which blow broke what
       mn.timers.at(at + over, mnGritOff);
-      // ...AND THE WALL AT THE END OF THE SWING, four frames later, because the mark the blow left
-      // is still fading at frame 11 (tools.js's BITE is at .55 from frame 12 and gone at 15). The
+      // ...AND THE WALL AT THE END OF THE BURST, which is the next strike, because the mark the
+      // blow left is still fading until then (tools.js's BITE is at .55 for the last quarter). The
       // order at the boundary is not luck: a run of stones schedules this burst's end before the
       // next burst's start, and setTimeout keeps two callbacks due at the same moment in the order
       // they were asked for, so the wall is cleared and then marked again rather than the other way
@@ -1097,19 +1030,21 @@
       + ' credits: ' + (o.name ? o.name + ', ' : '') + rate);
   }
 
-  // The band is a picture, so it says in words what it shows: where the face is, what is in the
-  // claw and what is standing in front of it. No per cent and no rate, here either.
-  // TWO THINGS ARE SAID THAT THE BAND SAYS WITH A SHAPE. The empty claw is "no pick", and the rock
-  // lying over a marker is "wrong key", and a reader on a screen reader has neither shape.
-  // `tool` IS THE HOST'S WORD for the first of them (mine.view), which is the same figure the claw
-  // is drawn from: a label worked out some other way would eventually say the other thing
+  // The band is a picture, so it says in words what it shows: where the face is, what is in
+  // hand and what is standing in front of it. No per cent and no rate, here either.
+  // TWO THINGS ARE SAID THAT THE BAND DOES NOT SAY IN WORDS. Bare hands are "no pick" -- the band
+  // draws the user's miner with its pick at every tier and says bare hands only with the slowest
+  // swing -- and the rock lying over a marker is "wrong key", which a reader on a screen reader has
+  // no shape for. `tool` IS THE HOST'S WORD for the first of them (mine.view), the same figure
+  // the swing's speed comes from: a label worked out some other way would eventually say the other
+  // thing
   function mnSaid(st) {
     var u = st.unit || '';
     var out = 'Depth ' + fmtInt(st.depth) + ' ' + u + '. ';
-    // WHICH TOOL, BY NAME, and it is the host's word (mine.view's `name`). The claw is a shape and
-    // the ten drawings are ten shapes, so a reader on a screen reader had neither until 1.45.0:
-    // "no pick" was the only thing the label could say about the tool, and the other ten states
-    // were one silence. Said once, in the same place and off the same figure the claw is drawn from
+    // WHICH TOOL, BY NAME, and it is the host's word (mine.view's `name`). The band says the tier
+    // with the speed of the swing, which a reader on a screen reader does not have: "no pick" was
+    // the only thing the label could say about the tool until 1.45.0, and the other ten states were
+    // one silence. Said once, in the same place and off the same figure the swing is timed from
     if (st.tool !== 'pick') out += 'No pick: digging by hand. ';
     else if (st.name) out += st.name + '. ';
     if (!st.seam.length) return out + 'Bare rock ahead.';
@@ -1376,6 +1311,9 @@
     enter: function () {
       mn.wantFocus = true;
       mn.step = CUC.step ? CUC.step() : mn.step;
+      // The panel was display:none while away, so its CSS loops restart at 0 on show; forget the
+      // old tempo so mnSwing restarts too and stamps swingAt now, or the grit lands off the strike
+      mn.swingMs = 0;
       mnSwing();
       mnLock(true);
       mnSend('open');

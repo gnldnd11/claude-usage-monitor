@@ -53,7 +53,7 @@ Press **Details** on the Weekly meter for seven days by project, model, agent an
 Every 10K tokens earn a credit, weighted like API prices. Your tokens dig a mine where nothing is wagered, and coins trade on a candle chart that nothing you do can move.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mine.png" width="290" alt="The mine: a Claude swinging a glowing pickaxe at the rock face, the depth in metres above it and the bag of gems with a Sell button below" />
+  <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/mine.png" width="290" alt="The mine: a Claude swinging a pickaxe at the rock face, the depth in metres above it and the bag of gems with a Sell button below" />
   &nbsp;
   <img src="https://raw.githubusercontent.com/gnldnd11/claude-usage-monitor/main/media/market-coin.png" width="290" alt="Coin Market: a candle chart for one coin, the position's profit and an amount box" />
 </p>

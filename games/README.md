@@ -120,7 +120,7 @@ module.exports = {
   order: 70,                      // WHERE ON THE LIST. See below
   rowTitle: '',                   // optional tooltip on the list row
   door: 'mine',                   // optional: WHICH DOOR, if not the list's. See below
-  art: { dig: 'mine-dig.png' },   // optional: your own pictures, by your own names (CUC.art)
+  art: { dig: 'mine-swing.png' }, // optional: your own pictures, by your own names (CUC.art)
 
   // EITHER a round-based game (games/tables.js drives it)...
   table: {
