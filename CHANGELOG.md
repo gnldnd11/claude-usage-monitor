@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.3: Folding that folds
+
+- **The chevron now really shrinks the Usage tab.** Folded, the card drops to the bars alone (header, tabs, three readings) instead of keeping its full height and the charts.
+
 ## 1.60.2: A clean shop door
 
 - **The market-stall shop door has no black box round it.** Its background is now transparent, so it sits on the card like the other doors.

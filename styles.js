@@ -116,7 +116,12 @@ module.exports = `
      rounds it up to 578, so the panel scrolls by one pixel it does not have. One pixel of slack
      covers any fraction, because the fraction is always under one. The gap is at the bottom of a
      card that is already as tall as the panel, so there is nothing to see. (2026-12-02) */
-  body.tab-usage[data-theme]:not([data-theme=""]) .card{min-height:calc(100vh - 21px);}
+  /* NOT WHILE FOLDED (1.60.3). Because the free theme carries an id too, this pin was on for every
+     reader, so the chevron could never shrink the card: measured at a 300px sidebar it was 1292px
+     open and 1292px folded. The owner pressed it, saw nothing get smaller, and then lost the big
+     crab under a fold they did not know was on ("if it folds, fold it for real", 2026-12-30). Folded, the
+     card is its own height, and a short card is the answer the chevron was asked for. */
+  body.tab-usage:not(.compact)[data-theme]:not([data-theme=""]) .card{min-height:calc(100vh - 21px);}
   /* ===========================================================================================
      THE PANEL THEME'S LAYERS. The boxes are here; what goes in them is each theme's
      (themes/<id>/meta.js) and this file never learns a theme's name -- the only thing it knows is
@@ -423,9 +428,10 @@ module.exports = `
         tab and this box was inside it.
         FOLDED, the crab was collapsed along with the ring: .compact .ringbox goes to max-height:0
         with overflow:hidden and this box was inside it. It is NOT restored here to save card
-        height, and that correction is worth keeping -- on a themed Usage tab the min-height pins
-        the card, so folding does not shrink it at all (probed at 294, forest: 1292 tall folded and
-        unfolded, with .inner going 265 to 153 inside it). What the fold buys there is the readings
+        height, and that correction is worth keeping -- until 1.60.3 the min-height pinned the card on
+        every Usage tab, so folding did not shrink it at all (probed at 294, forest: 1292 tall folded
+        and unfolded, with .inner going 265 to 153 inside it); folded, the card is its own height now
+        (the pin near the top of this sheet). What the fold buys is the readings
         getting out of the way, and a 74px crab standing in a folded panel is the one thing on it
         that is not a reading and did not get out of the way. The chevron means show me less of
         this; it did not use to have to say so about the crab, and this is that sentence.
@@ -980,6 +986,12 @@ module.exports = `
   .compact .inner{padding:0;background:transparent;border-width:0;}
   .compact .head{margin-bottom:10px;}
   .compact .meter{margin-bottom:9px;}
+  /* FOLDED IS THE BARS AND NOTHING UNDER THEM (1.60.3). The two charts came in with 1.56.0 and the
+     fold never learned about them, so they stayed: 213px of the 384 a folded tab still held. The
+     lines under the bars go too (the reset countdown, "/ 200K"), except one that carries the WALL,
+     because that row only appears when the limit will run out before it resets, and folding must
+     not be a way to lose an alarm. Each bar keeps its label, its percentage and its length. */
+  .compact #pm_bars,.compact .msub:not(.wall){display:none;}
   @keyframes flash{0%{opacity:0;transform:translateY(5px);}12%{opacity:1;transform:translateY(0);}70%{opacity:1;}100%{opacity:0;transform:translateY(-3px);}}
   @keyframes roll{0%{opacity:.25;transform:translateY(6px);}100%{opacity:1;transform:translateY(0);}}
   @keyframes pulse{0%,100%{opacity:.4;}50%{opacity:1;}}

@@ -1126,6 +1126,23 @@ ok('folding does not shut the only door into the games', shutsTheDoor.length ===
 // drawing the same readings, so folding may not be a way to lose the warning about them
 const hidesFreshness = compactHides.filter((g) => ['#uhead', '.upd', '#upd', '.ihead'].indexOf(lastCompound(g)) >= 0);
 ok('and it does not hide the notice that the readings are old', hidesFreshness.length === 0, hidesFreshness.join(' | '));
+// FOLDING HAS TO MAKE THE CARD SMALLER (1.60.3). The card's full-height pin matches the free
+// theme's id too, so it was on for everyone, and the folded card stayed 1292px tall at a 300px
+// sidebar, exactly what it was open. The owner pressed the chevron, saw nothing shrink, and lost
+// the big crab under a fold they did not know was on. The pin has to step aside while folded.
+const pins = RULES.filter((r) => !r.at && /min-height\s*:\s*calc\(\s*100vh/.test(r.body))
+  .flatMap((r) => groups(r.sel)).filter((g) => /\.card$/.test(g));
+ok('folded, nothing pins the card to the sidebar height',
+  pins.length > 0 && pins.every((g) => /:not\(\.compact\)/.test(g)), pins.join(' | ') || '(no pin found)');
+// ...and what a folded tab holds is the bars. The two charts (1.56.0) were left standing under a
+// fold that predates them, 213px of it; the lines under the bars go too, but not the WALL row,
+// which only appears when the limit will run out before it resets
+const foldHidden = RULES.filter((r) => !r.at && /display\s*:\s*none/.test(r.body))
+  .flatMap((r) => groups(r.sel)).filter((g) => /\.compact/.test(g));
+ok('folded, the charts go', foldHidden.indexOf('.compact #pm_bars') >= 0, foldHidden.join(' | '));
+ok('and the lines under the bars go, except the one that warns the limit will run out first',
+  foldHidden.indexOf('.compact .msub:not(.wall)') >= 0 && !foldHidden.some((g) => /\.wall/.test(lastCompound(g)) && !/:not\(\.wall\)/.test(g)),
+  foldHidden.join(' | '));
 
 // ---------------------------------------------------------------------------------------------
 // 8. the freshness row: nothing to say, nothing on the screen

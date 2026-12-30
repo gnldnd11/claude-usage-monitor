@@ -267,9 +267,9 @@ module.exports = {
     // `.compact .ringbox{max-height:0;overflow:hidden}` folded it away with the ring and nothing
     // had to say so. A3 made it a child of the CARD to give it the empty band under a themed
     // panel, and that cut the fold's hold on it. NOT as card height, which is a figure that does
-    // not hold here: on a themed Usage tab the min-height pins the card, so folding does not
-    // shrink it at all (probed at a 294px sidebar, forest: 1292 tall folded and unfolded, with
-    // .inner going 265 to 153 inside it). It is cut as the thing the chevron is FOR -- a 74px crab
+    // did not hold here: until 1.60.3 the min-height pinned the card on every Usage tab, so folding
+    // did not shrink it at all (probed at a 294px sidebar, forest: 1292 tall folded and unfolded,
+    // with .inner going 265 to 153 inside it). It is cut as the thing the chevron is FOR -- a 74px crab
     // left standing in a folded panel is the one thing on it that is not a reading and did not get
     // out of the way. The same move cut the other hold -- it was inside #panelUsage, which
     // applyView() hides outright off this tab, and off this tab there is no .th-floor for it to
