@@ -1394,10 +1394,11 @@ module.exports = `
   /* THE SHOP'S DOOR MOVES (1.60.0) and its picture is wrapped in the element that swaps in the
      first frame for a reader without motion (html.js, doorArt). The wrapper takes no box of its
      own, so the image is laid out against the art box exactly as the other three are.
-     ITS GROUND IS BLACK AND THAT IS PART OF THE DRAWING: the file is opaque, unlike the other
-     three. Only the black margin round the stall was cut away, and nothing was made transparent,
-     which was the owner's call (2026-12-24), so on a light card it is a dark picture and on a dark
-     card its edge all but disappears. Not rounded: the image box
+     ITS GROUND IS TRANSPARENT SINCE 1.60.2, like the other three. It came opaque black and shipped
+     that way in 1.60.0; the owner then saw a black box round it on the card (2026-12-30) and the
+     black was keyed out: every near-black patch reachable from the edge or showing through a gap
+     (between the legs, the lantern hook) went to alpha 0, and Claude's eyes, the only black
+     enclosed by his face, were kept, in all four frames. Not rounded: the image box
      is wider than the painted picture, so a radius here would round corners nobody can see */
   .cr-art picture{display:contents;}
   .cr-cap{display:block;margin-top:8px;font-size:12.5px;font-weight:700;color:var(--text);}

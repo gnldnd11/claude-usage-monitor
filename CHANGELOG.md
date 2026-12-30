@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.60.2: A clean shop door
+
+- **The market-stall shop door has no black box round it.** Its background is now transparent, so it sits on the card like the other doors.
+
 ## 1.60.1: The gift scene, fixed
 
 - **The two Claudes by the gift stand where they belong.** They were drawn tiny and half under the snow in VS Code; now they stand beside the box at every panel width.

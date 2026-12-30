@@ -893,27 +893,18 @@ const heroFill = HEROES.map((f) => {
 ok('and every hero fills its own canvas, so the box fits the drawing and not a margin round it',
   heroFill.every((p) => p.w > 0.99 && p.h > 0.99),
   heroFill.map((p) => p.say + ' (' + (p.h * 100).toFixed(1) + '% tall)').join(', '));
-// ...AND A DRAWING ON BLACK HAS NO BLACK MARGIN EITHER. The market stall is opaque (its ground is
-// part of the drawing and stays, the owner's call of 2026-12-24), so its alpha fills
-// the canvas whatever the margin is and the check above cannot see one. Its margin is a COLOUR, and
-// a black border round the stall would shrink it inside the box exactly as an alpha one did in
-// 1.45.0. Black here is every channel at 12 or under, which is where the drawing's ground sits
-const opaqueFill = HEROES.map((f) => {
+// ...AND NO HERO STANDS ON AN OPAQUE GROUND (1.60.2). The market stall came on opaque black and
+// shipped that way in 1.60.0, which drew a black box round it on the card; the owner asked for it
+// gone (2026-12-30) and the black was keyed out. The check above reads alpha, so a door that came
+// back opaque would pass it with a full canvas of black: this is the one that catches that. A
+// corner is where a ground shows first, and every hero's four are fully transparent
+const opaqueGround = HEROES.filter((f) => {
   const s = apng.still(path.join(ROOT, f));
-  let opaque = true, top = Infinity, bottom = -1, left = Infinity, right = -1;
-  for (let y = 0; y < s.h; y++) {
-    for (let x = 0; x < s.w; x++) {
-      const o = (y * s.w + x) * 4;
-      if (s.px[o + 3] < 255) { opaque = false; continue; }
-      if (Math.max(s.px[o], s.px[o + 1], s.px[o + 2]) <= 12) continue;
-      if (y < top) top = y; if (y > bottom) bottom = y; if (x < left) left = x; if (x > right) right = x;
-    }
-  }
-  return { f, opaque, w: (right - left + 1) / s.w, h: (bottom - top + 1) / s.h };
-}).filter((p) => p.opaque);
-ok('and a hero drawn on black is cut to the edge of its drawing, not to the edge of the black',
-  opaqueFill.length >= 1 && opaqueFill.every((p) => p.w > 0.99 && p.h > 0.99),
-  opaqueFill.map((p) => p.f + ' ' + (p.w * 100).toFixed(1) + '% wide, ' + (p.h * 100).toFixed(1) + '% tall').join(', '));
+  return [[0, 0], [s.w - 1, 0], [0, s.h - 1], [s.w - 1, s.h - 1]]
+    .some(([x, y]) => s.px[(y * s.w + x) * 4 + 3] !== 0);
+});
+ok('and no hero is drawn on an opaque ground: every corner of every door is transparent',
+  opaqueGround.length === 0, opaqueGround.join(', ') || HEROES.length + ' heroes');
 // the heroes are smooth-scaled and the pixel art is not: these two carry 1px outlines and
 // dithering rather than a pixel grid, and nearest-neighbour at this scale drops most of them
 ok('and the crossroads art is scaled smoothly, unlike the mascot and the tiles',
